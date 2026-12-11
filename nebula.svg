@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="position:fixed;top:0;left:0;width:100%;height:100%;margin:0;">
+  <foreignObject x="0" y="0" width="100%" height="100%">
+    <iframe xmlns="http://www.w3.org/1999/xhtml" id="f" title="Nebula" allow="fullscreen; autoplay; display-capture; clipboard-write; clipboard-read; gamepad; pointer-lock; microphone; camera" allowfullscreen="true" style="border:0;display:block;width:100%;height:100%;background:#05040a;"></iframe>
+  </foreignObject>
+  <script type="text/javascript"><![CDATA[
+    // Runs inside every page we load (the OS itself and every app / game window).
+    // jsDelivr and GitHub serve .html files as plain text, so an <iframe src="...html">
+    // pointing at them shows source code. This shim catches those iframes, downloads the
+    // page, and shows it with srcdoc instead (with a <base> so its relative links work).
+    function nebulaShim() {
+      if (window.__nebShimmed) return;
+      window.__nebShimmed = true;
+
+      var RealURL = window.URL;
+      var SHIM_SRC = "(" + nebulaShim.toString() + ")();";
+
+      // In a srcdoc page location.href is "about:srcdoc", which breaks new URL(x, location.href).
+      // Resolve against the page's real base instead.
+      function fixBase(b) {
+        if (b === undefined || b === null) return b;
+        var s = String(b);
+        return s.indexOf("about:srcdoc") === 0 || s === "about:blank" ? document.baseURI : b;
+      }
+      function PatchedURL(u, b) {
+        return arguments.length > 1 ? new RealURL(u, fixBase(b)) : new RealURL(u);
+      }
+      PatchedURL.prototype = RealURL.prototype;
+      ["createObjectURL", "revokeObjectURL", "canParse", "parse"].forEach(function (k) {
+        if (RealURL[k]) PatchedURL[k] = function (a, b) {
+          return arguments.length > 1 && (k === "canParse" || k === "parse") ? RealURL[k](a, fixBase(b)) : RealURL[k].apply(RealURL, arguments);
+        };
+      });
+      try { window.URL = PatchedURL; } catch (e) {}
+
+      function abs(u) { try { return new RealURL(u, document.baseURI).href; } catch (e) { return null; } }
+      function isPage(u) { return /\.html?(?:[?#]|$)/i.test(u); }
+      function needsProxy(u) {
+        return !!u && isPage(u) && (u.indexOf("https://cdn.jsdelivr.net/gh/") === 0 || u.indexOf("https://raw.githubusercontent.com/") === 0);
+      }
+      // jsDelivr refuses files over 20 MB: retry any failed request on GitHub's raw host.
+      function toRaw(u) {
+        var m = u && /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^\/]+)\/([^@\/]+)@([^\/]+)\/(.*)$/.exec(u);
+        return m ? "https://raw.githubusercontent.com/" + m[1] + "/" + m[2] + "/" + m[3] + "/" + m[4] : null;
+      }
+      var realFetch = window.fetch;
+      window.fetch = function (input, init) {
+        var u = abs(typeof input === "string" || input instanceof RealURL ? String(input) : input && input.url);
+        var alt = toRaw(u);
+        var p = realFetch.apply(window, arguments);
+        if (!alt) return p;
+        var retry = function () { return realFetch.call(window, alt, init); };
+        return p.then(function (r) { return r.ok ? r : retry(); }, retry);
+      };
+      // A <video>, <img>, <audio> or <source> that fails on jsDelivr: use GitHub's raw host.
+      // A <script> or stylesheet that fails (jsDelivr can hiccup on a fresh commit): try once more
+      // on jsDelivr, since browsers refuse to run scripts/styles from GitHub's raw host.
+      window.addEventListener("error", function (e) {
+        var el = e.target;
+        if (!el || !el.getAttribute || el.__nebRetried) return;
+        var tag = el.tagName;
+        if (tag === "SCRIPT" || (tag === "LINK" && /stylesheet/i.test(el.rel))) {
+          var attr = tag === "SCRIPT" ? "src" : "href";
+          var u = abs(el.getAttribute(attr) || "");
+          if (!u || u.indexOf("https://cdn.jsdelivr.net/gh/") !== 0) return;
+          var tries = (el.__nebTries || 0) + 1;
+          if (tries > 3) return;
+          var copy = document.createElement(tag);
+          for (var i = 0; i < el.attributes.length; i++) copy.setAttribute(el.attributes[i].name, el.attributes[i].value);
+          copy.setAttribute(attr, u.replace(/[?&]retry=\d+$/, "") + (u.replace(/[?&]retry=\d+$/, "").indexOf("?") < 0 ? "?" : "&") + "retry=" + tries);
+          copy.__nebTries = tries;
+          if (tag === "SCRIPT") {
+            copy.async = false;
+            // The page already finished loading, so the script would miss DOMContentLoaded.
+            copy.addEventListener("load", function () {
+              if (document.readyState !== "loading") document.dispatchEvent(new Event("DOMContentLoaded"));
+            });
+          }
+          setTimeout(function () { el.parentNode ? el.parentNode.insertBefore(copy, el.nextSibling) : document.head.appendChild(copy); }, [1000, 3000, 6000][tries - 1]);
+          el.__nebRetried = true;
+          return;
+        }
+        if (!/^(IMG|VIDEO|AUDIO|SOURCE)$/.test(tag)) return;
+        var alt = toRaw(abs(el.getAttribute("src") || ""));
+        if (!alt) return;
+        el.__nebRetried = true;
+        el.setAttribute("src", alt);
+        if (tag === "SOURCE" && el.parentNode && el.parentNode.load) el.parentNode.load();
+      }, true);
+
+      // A srcdoc page can't change its address; apps that try (e.g. Spotify's router) would crash.
+      ["pushState", "replaceState"].forEach(function (k) {
+        var real = history[k];
+        if (!real) return;
+        history[k] = function (state, title, url) {
+          try { return real.apply(history, arguments); }
+          catch (e) { try { return real.call(history, state, title); } catch (e2) {} }
+        };
+      });
+
+      function fetchText(u) {
+        return window.fetch(u.split("#")[0]).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); });
+      }
+      function prepare(html, url) {
+        // Keep a page's own <base> if it has one (only the first <base> counts).
+        var base = /<base\s[^>]*href\s*=/i.test(html) ? "" : '<base href="' + url.split("#")[0].replace(/"/g, "&quot;") + '">';
+        var inject = base + "<script>" + SHIM_SRC + "</scr" + "ipt>";
+        if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, function (m) { return m + inject; });
+        else if (/<html[^>]*>/i.test(html)) html = html.replace(/<html[^>]*>/i, function (m) { return m + "<head>" + inject + "</head>"; });
+        else html = inject + html;
+        if (!/^\s*<!doctype/i.test(html)) html = "<!DOCTYPE html>\n" + html;
+        return html;
+      }
+      function errorPage(msg) {
+        return "<body style='background:#05040a;color:#fff;font-family:sans-serif;padding:2rem'>Failed to load: " + String(msg).replace(/</g, "&lt;") + "</body>";
+      }
+      var LOADING = "<body style='background:#05040a;margin:0'></body>";
+
+      function handle(f) {
+        var raw = f.getAttribute("src");
+        var u = raw ? abs(raw) : null;
+        if (!needsProxy(u)) {
+          if (f.__nebSrc) { f.__nebSrc = null; f.removeAttribute("srcdoc"); }
+          return;
+        }
+        if (f.__nebSrc === u) return;
+        f.__nebSrc = u;
+        f.srcdoc = LOADING;
+        fetchText(u).then(function (html) {
+          if (f.__nebSrc === u) f.srcdoc = prepare(html, u);
+        }).catch(function (e) {
+          if (f.__nebSrc === u) f.srcdoc = errorPage(e);
+        });
+      }
+      function scan(node) {
+        if (!node || node.nodeType !== 1) return;
+        if (node.tagName === "IFRAME") handle(node);
+        if (node.querySelectorAll) {
+          var list = node.querySelectorAll("iframe");
+          for (var i = 0; i < list.length; i++) handle(list[i]);
+        }
+      }
+      new MutationObserver(function (muts) {
+        muts.forEach(function (m) {
+          if (m.type === "attributes") handle(m.target);
+          else for (var i = 0; i < m.addedNodes.length; i++) scan(m.addedNodes[i]);
+        });
+      }).observe(document.documentElement || document, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+      scan(document.documentElement);
+
+      // window.open(".../page.html") would also show code: open a blank tab and write the page.
+      var realOpen = window.open;
+      window.open = function (u) {
+        var a = u ? abs(String(u)) : null;
+        if (!needsProxy(a)) return realOpen.apply(window, arguments);
+        var w = realOpen.call(window, "about:blank", arguments[1] || "_blank", arguments[2]);
+        if (w) fetchText(a).then(function (html) { w.document.open(); w.document.write(prepare(html, a)); w.document.close(); })
+          .catch(function (e) { w.document.body.innerHTML = errorPage(e); });
+        return w;
+      };
+    }
+
+    var REPO = "lego61109/Nebula-OS", BRANCH = "main";
+    var frame = document.getElementById("f");
+    // Use the same shim from this SVG to load the OS into the frame above.
+    nebulaShim();
+
+    // jsDelivr caches "@main" for up to 12 hours, file by file, so it can serve old files
+    // mixed with new ones. Load from the latest commit instead: that is always up to date
+    // and consistent. If GitHub can't be asked (e.g. rate limit), fall back to @main.
+    function start(ref) {
+      frame.setAttribute("src", "https://cdn.jsdelivr.net/gh/" + REPO + "@" + ref + "/index.html");
+    }
+    var done = false;
+    var timer = setTimeout(function () { if (!done) { done = true; start(BRANCH); } }, 4000);
+    fetch("https://api.github.com/repos/" + REPO + "/commits/" + BRANCH, { headers: { Accept: "application/vnd.github.sha" }, cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .then(function (sha) { sha = sha.trim(); if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("bad sha"); return sha; })
+      .then(function (sha) { if (!done) { done = true; clearTimeout(timer); start(sha); } })
+      .catch(function () { if (!done) { done = true; clearTimeout(timer); start(BRANCH); } });
+  ]]></script>
+</svg>
