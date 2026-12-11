@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wallpapers</title>
+<style>
+    :root {
+        --bg: #0b0b0d; --panel: #151518; --line: #2a2a30; --text: #f5f5f7; --muted: #8e8e96;
+        --accent: #b44bff;
+        --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+    body { overflow-y: auto; }
+    body::-webkit-scrollbar { width: 10px; }
+    body::-webkit-scrollbar-thumb { background: #2a2a30; border-radius: 10px; border: 3px solid var(--bg); }
+
+    header { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; padding: 20px 28px; background: rgba(11,11,13,0.85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
+    .title { flex: 1; min-width: 200px; }
+    .title h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.4px; }
+    .title p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .title a { color: var(--accent); text-decoration: none; }
+    .title a:hover { text-decoration: underline; }
+
+    .seg { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+    .seg button { background: none; border: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
+    .seg button.is-on { background: #2c2c33; color: #fff; }
+    .search { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; color: var(--text); font: inherit; font-size: 14px; width: 200px; outline: none; }
+    .search:focus { border-color: #444; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px; padding: 26px 28px 50px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; cursor: pointer; transition: transform 0.2s ease, border-color 0.2s; }
+    .card:hover { transform: translateY(-3px); border-color: #3a3a42; }
+    .card.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .thumb { position: relative; aspect-ratio: 16/9; background: #000; }
+    .thumb img, .thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .thumb video { opacity: 0; transition: opacity 0.4s; }
+    .card:hover .thumb video.ready { opacity: 1; }
+    .badge { position: absolute; top: 10px; left: 10px; z-index: 2; font-size: 11px; font-weight: 700; background: var(--accent); color: #fff; padding: 3px 9px; border-radius: 20px; display: none; }
+    .card.is-current .badge { display: block; }
+    .info { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+    .info strong { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .set { flex-shrink: 0; background: #2c2c33; color: #fff; border: none; border-radius: 14px; font: inherit; font-size: 12px; font-weight: 700; padding: 6px 14px; cursor: pointer; }
+    .set:hover { background: var(--accent); }
+    .empty { color: var(--muted); padding: 40px 28px; font-size: 14px; }
+
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 30px); opacity: 0; background: rgba(40,40,46,0.95); border: 1px solid var(--line); padding: 10px 18px; border-radius: 12px; font-size: 14px; transition: all 0.3s ease; pointer-events: none; z-index: 10; }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+    <div class="title">
+        <h1>Wallpapers</h1>
+    </div>
+    <input class="search" id="search" type="text" placeholder="Search wallpapers" autocomplete="off">
+    <div class="seg" id="mode">
+        <button data-mode="both" class="is-on">Both</button>
+        <button data-mode="home">Home</button>
+        <button data-mode="lock">Lock</button>
+    </div>
+</header>
+<main class="grid" id="grid"></main>
+<div class="toast" id="toast"></div>
+
+<script src="wallpapers.js"></script>
+<script>
+(function() {
+
+    var grid = document.getElementById('grid');
+    var mode = 'both';
+    var current = { home: null, lock: null };
+    var query = '';
+
+    // ---------- Talk to Nebula-OS (postMessage works from a server and from file://) ----------
+    var pending = {}, seq = 0;
+    function call(method, arg) {
+        return new Promise(function(resolve, reject) {
+            if(window.parent === window) { reject(new Error('standalone')); return; }
+            var id = ++seq;
+            pending[id] = resolve;
+            window.parent.postMessage({ nebula: 'call', api: 'walls', method: method, arg: arg, id: id }, '*');
+            setTimeout(function() { if(pending[id]) { delete pending[id]; reject(new Error('timeout')); } }, 5000);
+        });
+    }
+    window.addEventListener('message', function(e) {
+        var m = e.data;
+        if(e.source !== window.parent || !m || m.nebula !== 'reply' || !pending[m.id]) return;
+        pending[m.id](m.result);
+        delete pending[m.id];
+    });
+
+    function toast(msg) {
+        var t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(function() { t.classList.remove('show'); }, 2200);
+    }
+
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
+    }
+
+    function isCurrent(w) {
+        if(mode === 'home') return current.home === w.video;
+        if(mode === 'lock') return current.lock === w.video;
+        return current.home === w.video || current.lock === w.video;
+    }
+
+    function render() {
+        var q = query.toLowerCase();
+        var list = WALLPAPERS.filter(function(w) { return w.title.toLowerCase().indexOf(q) !== -1; });
+        if(!list.length) { grid.innerHTML = '<div class="empty">No wallpapers match “' + esc(query) + '”.</div>'; return; }
+        grid.innerHTML = list.map(function(w) {
+            var i = WALLPAPERS.indexOf(w);
+            return '<div class="card' + (isCurrent(w) ? ' is-current' : '') + '" data-i="' + i + '">' +
+                '<div class="thumb"><span class="badge">Current</span><img src="' + esc(w.thumb) + '" alt="" loading="lazy"></div>' +
+                '<div class="info"><strong title="' + esc(w.title) + '">' + esc(w.title) + '</strong>' +
+                '<button class="set" data-i="' + i + '">Set</button></div></div>';
+        }).join('');
+    }
+
+    function apply(i) {
+        var w = WALLPAPERS[i];
+        call('set', { url: w.video, mode: mode }).then(function(ok) {
+            if(!ok) { toast('Could not set that wallpaper.'); return; }
+            if(mode !== 'lock') current.home = w.video;
+            if(mode !== 'home') current.lock = w.video;
+            render();
+            var where = mode === 'both' ? 'home and lock screen' : (mode === 'home' ? 'home screen' : 'lock screen');
+            toast('“' + w.title + '” set as ' + where + ' wallpaper.');
+        }).catch(function() {
+            toast('Open Wallpapers from Nebula-OS to set wallpapers.');
+        });
+    }
+
+    // Hover preview: load the video only when the pointer is on the card.
+    grid.addEventListener('mouseover', function(e) {
+        var card = e.target.closest('.card');
+        if(!card || card.querySelector('video')) return;
+        var w = WALLPAPERS[+card.dataset.i];
+        var v = document.createElement('video');
+        v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+        v.src = w.video;
+        v.addEventListener('playing', function() { v.classList.add('ready'); });
+        card.querySelector('.thumb').appendChild(v);
+        v.play().catch(function() {});
+        card.addEventListener('mouseleave', function leave() {
+            card.removeEventListener('mouseleave', leave);
+            v.pause(); v.removeAttribute('src'); v.load(); v.remove();
+        });
+    });
+
+    grid.addEventListener('click', function(e) {
+        var el = e.target.closest('[data-i]');
+        if(el) apply(+el.dataset.i);
+    });
+
+    document.getElementById('mode').addEventListener('click', function(e) {
+        var b = e.target.closest('button[data-mode]');
+        if(!b) return;
+        mode = b.dataset.mode;
+        document.querySelectorAll('#mode button').forEach(function(x) { x.classList.toggle('is-on', x === b); });
+        render();
+    });
+
+    document.getElementById('search').addEventListener('input', function(e) { query = e.target.value.trim(); render(); });
+
+    render();
+    call('current').then(function(c) { if(c) { current = c; render(); } }).catch(function() {});
+})();
+</script>
+</body>
+</html>

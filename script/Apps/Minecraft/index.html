@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minecraft Launcher</title>
+<style>
+    :root {
+        --bg: #1e1e1e; --side: #141414; --panel: #262626; --line: #333; --text: #fff; --muted: #a0a0a0;
+        --green: #3c8527; --green-hi: #52a535; --green-dark: #2a641c;
+        --font: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; }
+    button { font-family: inherit; }
+
+    .launcher { display: flex; height: 100%; }
+
+    /* ---------- Sidebar ---------- */
+    .side { width: 230px; flex-shrink: 0; background: var(--side); display: flex; flex-direction: column; border-right: 1px solid #000; }
+    .profile { display: flex; align-items: center; gap: 10px; padding: 16px 16px 14px; border-bottom: 1px solid #222; }
+    .profile img { width: 34px; height: 34px; border-radius: 4px; image-rendering: pixelated; }
+    .profile strong { display: block; font-size: 14px; }
+    .profile small { font-size: 11px; color: var(--muted); }
+    .editions { list-style: none; padding: 10px 8px; flex: 1; }
+    .editions button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; background: none; border: none; border-radius: 4px; color: var(--text); text-align: left; cursor: pointer; }
+    .editions button:hover { background: #222; }
+    .editions button.is-on { background: #2e2e2e; }
+    .editions img { width: 36px; height: 36px; border-radius: 4px; flex-shrink: 0; }
+    .editions .lbl small { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; color: var(--muted); text-transform: uppercase; }
+    .editions .lbl strong { display: block; font-size: 14px; font-weight: 700; }
+    .side-foot { padding: 12px 16px; font-size: 11px; color: #666; border-top: 1px solid #222; }
+
+    /* ---------- Main ---------- */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar { display: flex; align-items: flex-end; gap: 26px; padding: 14px 26px 0; background: #1a1a1a; border-bottom: 1px solid #000; }
+    .topbar h2 { font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); position: absolute; top: 8px; }
+    .tabs { display: flex; gap: 24px; padding-top: 18px; }
+    .tabs button { background: none; border: none; color: var(--muted); font-size: 14px; padding: 6px 0 10px; border-bottom: 3px solid transparent; cursor: pointer; }
+    .tabs button:hover { color: #fff; }
+    .tabs button.is-on { color: #fff; border-bottom-color: #fff; }
+    .topwrap { position: relative; }
+
+    .view { flex: 1; min-height: 0; overflow-y: auto; }
+    .hero { position: relative; height: calc(100% - 92px); min-height: 260px; background: #000; overflow: hidden; }
+    .hero video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 35%, rgba(0,0,0,0) 65%, rgba(0,0,0,0.75) 100%); }
+    .wordmark { position: absolute; top: 26px; left: 0; right: 0; z-index: 2; text-align: center; font-family: "Arial Black", Impact, var(--font); font-weight: 900; font-size: clamp(30px, 6vw, 60px); letter-spacing: 3px; color: #e8e8e8; text-shadow: 0 4px 0 #555, 0 8px 18px rgba(0,0,0,0.7); text-transform: uppercase; }
+    .wordmark small { display: block; font-family: var(--font); font-size: 13px; letter-spacing: 5px; font-weight: 800; color: #fff; text-shadow: 0 2px 6px #000; margin-top: 6px; }
+
+    .playbar { height: 92px; display: flex; align-items: center; gap: 20px; padding: 0 26px; background: #1a1a1a; border-top: 1px solid #000; }
+    .ver { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .ver img { width: 34px; height: 34px; border-radius: 4px; }
+    .ver select { background: #2a2a2a; color: #fff; border: 1px solid #3a3a3a; border-radius: 4px; padding: 6px 8px; font: inherit; font-size: 13px; max-width: 220px; }
+    .ver small { display: block; font-size: 11px; color: var(--muted); }
+    .play { margin: 0 auto; min-width: 230px; height: 56px; border: none; border-radius: 4px; background: var(--green); color: #fff; font-size: 20px; font-weight: 800; letter-spacing: 1px; cursor: pointer; box-shadow: inset 0 -5px 0 var(--green-dark); transition: background 0.15s; }
+    .play:hover { background: var(--green-hi); }
+    .play:active { box-shadow: inset 0 -2px 0 var(--green-dark); transform: translateY(2px); }
+    .play:disabled { background: #444; box-shadow: inset 0 -5px 0 #333; cursor: not-allowed; }
+    .player { font-size: 13px; color: var(--muted); text-align: right; min-width: 120px; }
+
+    .list { padding: 26px; display: flex; flex-direction: column; gap: 10px; max-width: 900px; }
+    .inst { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; }
+    .inst img { width: 40px; height: 40px; border-radius: 4px; }
+    .inst .meta { flex: 1; min-width: 0; }
+    .inst strong { display: block; font-size: 15px; }
+    .inst small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .inst .btn { background: var(--green); color: #fff; border: none; border-radius: 3px; padding: 8px 18px; font-weight: 700; cursor: pointer; }
+    .inst .btn:hover { background: var(--green-hi); }
+    .tag { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 3px; background: #333; color: var(--muted); }
+    .tag.ok { background: rgba(82,165,53,0.2); color: #7fd35a; }
+
+    .missing { position: absolute; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.7); }
+    .missing.show { display: flex; }
+    .missing .box { max-width: 460px; background: #1f1f1f; border: 1px solid #3a3a3a; border-radius: 6px; padding: 22px 24px; font-size: 14px; line-height: 1.55; color: #ddd; }
+    .missing h3 { font-size: 17px; margin-bottom: 8px; color: #fff; }
+    .missing code { background: #111; padding: 2px 6px; border-radius: 3px; font-size: 12px; color: #9fd67f; word-break: break-all; }
+
+    /* ---------- Game ---------- */
+    .game { position: fixed; inset: 0; z-index: 50; background: #000; display: none; }
+    .game.show { display: block; }
+    .game iframe { width: 100%; height: 100%; border: none; display: block; }
+    .back { position: absolute; top: 8px; right: 8px; z-index: 2; background: rgba(20,20,20,0.75); color: #fff; border: 1px solid #444; border-radius: 4px; padding: 5px 12px; font-size: 12px; cursor: pointer; opacity: 0.35; transition: opacity 0.2s; }
+    .back:hover { opacity: 1; }
+
+    @media (max-width: 700px) {
+        .side { width: 64px; }
+        .profile div, .editions .lbl, .side-foot { display: none; }
+        .player { display: none; }
+        .play { min-width: 150px; }
+    }
+</style>
+</head>
+<body>
+<div class="launcher">
+    <aside class="side">
+        <div class="profile">
+            <img src="icon.jpg" alt="">
+            <div><strong>Player</strong><small>Nebula-OS</small></div>
+        </div>
+        <ul class="editions" id="editions"></ul>
+        <div class="side-foot">Minecraft Launcher · Nebula-OS</div>
+    </aside>
+
+    <section class="main">
+        <div class="topwrap">
+            <div class="topbar">
+                <h2 id="ed-title">Minecraft: Java Edition</h2>
+                <nav class="tabs" id="tabs">
+                    <button data-tab="play" class="is-on">Play</button>
+                    <button data-tab="installs">Installations</button>
+                </nav>
+            </div>
+        </div>
+
+        <div class="view" id="view-play" style="position:relative;">
+            <div class="hero" style="height:100%;">
+                <video id="hero-video" autoplay muted loop playsinline></video>
+                <div class="wordmark" id="wordmark">Minecraft<small>Java Edition</small></div>
+                <div class="missing" id="missing">
+                    <div class="box">
+                        <h3>This version isn't installed yet</h3>
+                        <p id="missing-text"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="view" id="view-installs" style="display:none;">
+            <div class="list" id="install-list"></div>
+        </div>
+
+        <div class="playbar">
+            <div class="ver">
+                <img src="icon.jpg" alt="">
+                <div>
+                    <select id="version"></select>
+                    <small id="ver-note"></small>
+                </div>
+            </div>
+            <button class="play" id="play">PLAY</button>
+            <div class="player">Saved worlds stay<br>in this browser</div>
+        </div>
+    </section>
+</div>
+
+<div class="game" id="game">
+    <button class="back" id="back">✕ Back to launcher</button>
+</div>
+
+<script>
+(function() {
+    // Each version is a single Eaglercraft HTML file in the Games folder at the top of Nebula-OS.
+    // Game files are added by hand and never uploaded to GitHub (see Games/README.md).
+    var GAMES = '../../../Games/';
+    var VERSIONS = [
+        {
+            id: 'java-26.2', edition: 'java', name: 'Eaglercraft 26.2', file: 'eaglercraft.html',
+            note: 'Latest release'
+        },
+        {
+            id: 'eagler-1.8.8', edition: 'classic', name: 'Eaglercraft 1.8.8', file: 'eaglercraft-1.8.8.html',
+            note: 'Classic 1.8.8'
+        }
+    ];
+    var EDITIONS = [
+        { id: 'java', small: 'Minecraft', name: 'Java Edition', title: 'Minecraft: Java Edition', video: '../../../Videos/Minecraft01.mp4' },
+        { id: 'classic', small: 'Minecraft', name: 'Eaglercraft 1.8.8', title: 'Minecraft: Eaglercraft 1.8.8', video: '../../../Videos/Minecraft02.mp4' }
+    ];
+
+    var edition = localStorage.getItem('nebula_mc_edition') || 'java';
+    if(!EDITIONS.some(function(e) { return e.id === edition; })) edition = 'java';
+    var available = {};   // file -> true / false / null (unknown, e.g. opened from file://)
+
+    function $(id) { return document.getElementById(id); }
+    function versionsFor(ed) { return VERSIONS.filter(function(v) { return v.edition === ed; }); }
+    function currentVersion() { return VERSIONS.filter(function(v) { return v.id === $('version').value; })[0]; }
+
+    // Check whether a version's file is in the folder. From file:// this cannot be checked,
+    // so the launcher just tries to start it.
+    function check(v) {
+        return fetch(GAMES + v.file, { method: 'HEAD', cache: 'no-store' }).then(function(r) {
+            available[v.file] = r.ok;
+        }).catch(function() { available[v.file] = null; });
+    }
+
+    function renderEditions() {
+        $('editions').innerHTML = EDITIONS.map(function(e) {
+            return '<li><button data-ed="' + e.id + '" class="' + (e.id === edition ? 'is-on' : '') + '">' +
+                '<img src="icon.jpg" alt=""><span class="lbl"><small>' + e.small + '</small><strong>' + e.name + '</strong></span></button></li>';
+        }).join('');
+    }
+
+    function renderPlay() {
+        var ed = EDITIONS.filter(function(e) { return e.id === edition; })[0];
+        $('ed-title').textContent = ed.title;
+        $('wordmark').innerHTML = 'Minecraft<small>' + ed.name + '</small>';
+        var hv = $('hero-video');
+        if(hv.getAttribute('src') !== ed.video) { hv.setAttribute('src', ed.video); hv.play().catch(function() {}); }
+
+        var list = versionsFor(edition);
+        $('version').innerHTML = list.map(function(v) { return '<option value="' + v.id + '">' + v.name + '</option>'; }).join('');
+        updateState();
+    }
+
+    function updateState() {
+        var v = currentVersion();
+        var ok = available[v.file];
+        $('ver-note').textContent = ok === false ? 'Not installed' : v.note;
+        $('play').disabled = ok === false;
+        $('missing').classList.toggle('show', ok === false);
+        $('missing-text').innerHTML = 'Add the <b>' + v.name + '</b> HTML file to the Games folder in Nebula-OS, named<br><code>Games/' + v.file + '</code><br>Then reopen the launcher and press PLAY.';
+    }
+
+    function renderInstalls() {
+        $('install-list').innerHTML = VERSIONS.map(function(v) {
+            var ok = available[v.file];
+            var tag = ok === false ? '<span class="tag">Not installed</span>' : '<span class="tag ok">Ready</span>';
+            return '<div class="inst"><img src="icon.jpg" alt=""><div class="meta"><strong>' + v.name + '</strong>' +
+                '<small>' + v.note + ' · ' + v.file + '</small></div>' + tag +
+                (ok === false ? '' : '<button class="btn" data-play="' + v.id + '">Play</button>') + '</div>';
+        }).join('');
+    }
+
+    function launch(v) {
+        if(!v || available[v.file] === false) return;
+        $('hero-video').pause();
+        var f = document.createElement('iframe');
+        f.src = GAMES + v.file;
+        f.setAttribute('allow', 'fullscreen; autoplay; gamepad; pointer-lock; clipboard-read; clipboard-write');
+        f.setAttribute('allowfullscreen', '');
+        $('game').appendChild(f);
+        $('game').classList.add('show');
+        f.focus();
+    }
+
+    function quit() {
+        var f = $('game').querySelector('iframe');
+        if(f && !confirm('Quit the game and go back to the launcher? Anything you haven\'t saved in-game will be lost.')) return;
+        if(f) f.remove();
+        $('game').classList.remove('show');
+        $('hero-video').play().catch(function() {});
+    }
+
+    $('editions').addEventListener('click', function(e) {
+        var b = e.target.closest('button[data-ed]');
+        if(!b) return;
+        edition = b.dataset.ed;
+        localStorage.setItem('nebula_mc_edition', edition);
+        renderEditions();
+        renderPlay();
+    });
+    $('tabs').addEventListener('click', function(e) {
+        var b = e.target.closest('button[data-tab]');
+        if(!b) return;
+        document.querySelectorAll('#tabs button').forEach(function(x) { x.classList.toggle('is-on', x === b); });
+        $('view-play').style.display = b.dataset.tab === 'play' ? '' : 'none';
+        $('view-installs').style.display = b.dataset.tab === 'installs' ? '' : 'none';
+        if(b.dataset.tab === 'installs') renderInstalls();
+    });
+    $('install-list').addEventListener('click', function(e) {
+        var b = e.target.closest('[data-play]');
+        if(b) launch(VERSIONS.filter(function(v) { return v.id === b.dataset.play; })[0]);
+    });
+    $('version').addEventListener('change', updateState);
+    $('play').addEventListener('click', function() { launch(currentVersion()); });
+    $('back').addEventListener('click', quit);
+
+    renderEditions();
+    renderPlay();
+    Promise.all(VERSIONS.map(check)).then(function() { updateState(); renderInstalls(); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# Game files are added by hand and never uploaded (see Games/README.md).
+Games/*
+!Games/README.md

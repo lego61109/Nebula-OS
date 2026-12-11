@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Geometry Dash</title>
+<style>
+    html, body { margin: 0; height: 100%; background: #0a1a3a; overflow: hidden; font-family: "Segoe UI", -apple-system, Roboto, Arial, sans-serif; }
+    iframe { width: 100%; height: 100%; border: none; display: block; }
+    .missing { height: 100%; display: none; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
+    .missing.show { display: flex; }
+    .box { max-width: 440px; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 24px; color: #e6ecff; font-size: 14px; line-height: 1.55; text-align: center; }
+    .box img { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 10px; }
+    .box h2 { margin: 0 0 8px; font-size: 18px; color: #fff; }
+    .box code { background: #000; color: #ffd84a; padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="missing" id="missing">
+    <div class="box">
+        <img src="icon.jpg" alt="">
+        <h2>Geometry Dash isn't installed yet</h2>
+        Add the game's HTML file to the Games folder in Nebula-OS, named<br>
+        <code>Games/geometry-dash.html</code><br>
+        then open this app again.
+    </div>
+</div>
+<script>
+    // The game file lives in the Games folder, which is never uploaded to GitHub (see Games/README.md).
+    var GAME = '../../../Games/geometry-dash.html';
+
+    function start() {
+        var f = document.createElement('iframe');
+        f.src = GAME;
+        f.setAttribute('allow', 'fullscreen; autoplay; gamepad; pointer-lock');
+        f.setAttribute('allowfullscreen', '');
+        document.body.appendChild(f);
+        f.focus();
+    }
+
+    // From a web server we can check the file is there first. From file:// we can't, so just start it.
+    fetch(GAME, { method: 'HEAD', cache: 'no-store' }).then(function(r) {
+        if(r.ok) start(); else document.getElementById('missing').classList.add('show');
+    }).catch(start);
+</script>
+</body>
+</html>
