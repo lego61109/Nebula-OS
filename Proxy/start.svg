@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="background:#07060f">
+  <rect width="100%" height="100%" fill="#07060f"/>
+  <text id="t" x="50%" y="50%" fill="#9a93c4" font-family="Segoe UI, sans-serif" font-size="16" text-anchor="middle">Starting Nebula Proxy...</text>
+  <script type="text/javascript"><![CDATA[
+    // Launcher for Nebula Proxy. jsDelivr serves .html as plain text but runs .svg scripts,
+    // so this file installs the proxy's service worker here on jsDelivr; the service worker
+    // then serves index.html as a real page, and we go there.
+    (function () {
+      var t = document.getElementById("t");
+      function fail(e) { t.textContent = "Nebula Proxy could not start: " + (e && e.message || e); t.setAttribute("fill", "#fca5a5"); }
+      if (!("serviceWorker" in navigator)) return fail("service workers are blocked in this browser");
+      navigator.serviceWorker.register("sw.js", { scope: "./" })
+        .then(function () { return navigator.serviceWorker.ready; })
+        .then(function () { location.replace("index.html"); }, fail);
+    })();
+  ]]></script>
+</svg>
