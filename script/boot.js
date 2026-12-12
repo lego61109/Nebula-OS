@@ -118,32 +118,60 @@
     }
 
     // ---------- Fake Edge / Chrome windows that pop open and close during the code dump ----------
+    // They are drawn inside the page (new-tab pages, stacked like real windows); no real windows open.
     var WINS = [];
-    (function () {
-        var spots = [[6, 8], [52, 6], [28, 30], [54, 42], [10, 46], [40, 14], [20, 22], [56, 26], [34, 48]];
-        for (var i = 0; i < spots.length; i++) {
-            var edge = i % 2 === 0;
-            WINS.push({
-                edge: edge, left: spots[i][0], top: spots[i][1],
-                open: 8.45 + i * 0.2,
-                close: 10.05 + (spots.length - 1 - i) * 0.09,
-                url: 'nebula://bypass/patch-' + ('0' + (i + 1)).slice(-2),
-                title: edge ? 'New tab - Microsoft Edge' : 'New Tab - Google Chrome'
-            });
-        }
-    })();
+    for (var wi0 = 0; wi0 < 9; wi0++) {
+        WINS.push({ edge: wi0 % 2 === 0, i: wi0, open: 8.45 + wi0 * 0.2, close: 10.05 + (8 - wi0) * 0.09 });
+    }
+
+    function fa(name) { return '<i class="fa-solid fa-' + name + '" aria-hidden="true"></i>'; }
+    function far(name) { return '<i class="fa-regular fa-' + name + '" aria-hidden="true"></i>'; }
+    var CONTROLS = '<span class="psb-wc">' + fa('minus') + '</span><span class="psb-wc">' + far('square') + '</span><span class="psb-wc psb-wcx">' + fa('xmark') + '</span>';
+    var FAVS = [['cube', 'Minecraft'], ['music', 'Nebula Music'], ['gamepad', 'Geometry Dash'], ['store', 'Nebula Store'], ['image', 'Wallpapers'], ['globe', 'New tab']];
+
+    function edgeWindow() {
+        var favs = '', tiles = '';
+        for (var f = 0; f < FAVS.length; f++) favs += '<span class="psb-fav">' + fa(FAVS[f][0]) + FAVS[f][1] + '</span>';
+        for (var k = 0; k < 5; k++) tiles += '<span class="psb-tile"><b>' + fa(FAVS[k][0]) + '</b>' + FAVS[k][1] + '</span>';
+        tiles += '<span class="psb-tile"><b>' + fa('plus') + '</b>Add shortcut</span>';
+        return '<div class="psb-wtop"><span class="psb-wbtn">' + fa('chevron-down') + '</span>' +
+                '<span class="psb-tab">' + far('window-maximize') + '<em>New tab</em>' + fa('xmark') + '</span>' +
+                '<span class="psb-wbtn psb-plus">' + fa('plus') + '</span><span class="psb-grow"></span>' + CONTROLS + '</div>' +
+            '<div class="psb-tool">' + fa('arrow-left') + fa('rotate-right') +
+                '<span class="psb-addr">' + fa('magnifying-glass') + '<em>Search or enter web address</em></span>' +
+                fa('puzzle-piece') + far('star') + fa('download') + '<span class="psb-ava"></span>' + fa('ellipsis') +
+                '<span class="psb-chat">' + fa('comment-dots') + 'Chat</span></div>' +
+            '<div class="psb-favs">' + fa('table-cells-large') + '<span class="psb-sep"></span>' + favs + '</div>' +
+            '<div class="psb-page psb-edgepage">' +
+                '<div class="psb-weather">Nebula ' + fa('moon') + ' 51°F</div>' +
+                '<div class="psb-search">' + fa('magnifying-glass') + '<em>Search the web</em></div>' +
+                '<div class="psb-tiles">' + tiles + '</div></div>';
+    }
+
+    function chromeWindow() {
+        var marks = '', tiles = '';
+        for (var f = 0; f < FAVS.length; f++) marks += '<span class="psb-fav">' + fa(FAVS[f][0]) + FAVS[f][1] + '</span>';
+        for (var k = 0; k < 5; k++) tiles += '<span class="psb-tile"><b>' + fa(FAVS[k][0]) + '</b>' + FAVS[k][1] + '</span>';
+        tiles += '<span class="psb-tile"><b>' + fa('plus') + '</b>Add shortcut</span>';
+        return '<div class="psb-wtop"><span class="psb-tab">' + fa('globe') + '<em>New Tab</em>' + fa('xmark') + '</span>' +
+                '<span class="psb-wbtn psb-plus">' + fa('plus') + '</span><span class="psb-grow"></span>' +
+                '<span class="psb-wbtn">' + fa('chevron-down') + '</span>' + CONTROLS + '</div>' +
+            '<div class="psb-tool">' + fa('arrow-left') + fa('arrow-right') + fa('rotate-right') +
+                '<span class="psb-addr">' + fa('magnifying-glass') + '<em>Search Google or type a URL</em>' + far('star') + '</span>' +
+                fa('puzzle-piece') + '<span class="psb-ava"></span>' + fa('ellipsis-vertical') + '</div>' +
+            '<div class="psb-favs">' + marks + '</div>' +
+            '<div class="psb-page psb-chromepage">' +
+                '<div class="psb-search">' + fa('magnifying-glass') + '<em>Search Google or type a URL</em>' + fa('microphone') + '</div>' +
+                '<div class="psb-tiles">' + tiles + '</div>' +
+                '<span class="psb-custom">' + fa('pen') + 'Customize Chrome</span></div>';
+    }
 
     function buildWindows(layer) {
         var html = '';
         for (var i = 0; i < WINS.length; i++) {
             var w = WINS[i];
-            html += '<div class="psb-win ' + (w.edge ? 'psb-edge' : 'psb-chrome') + '" style="left:' + w.left + '%;top:' + w.top + '%;z-index:' + (i + 1) + '">' +
-                '<div class="psb-wtabs"><span class="psb-wtab"><i class="psb-wico"></i>' + w.title.split(' - ')[0] + '</span>' +
-                '<span class="psb-wctl">&#8212;</span><span class="psb-wctl">&#9744;</span><span class="psb-wctl psb-wclose">&#10005;</span></div>' +
-                '<div class="psb-waddr"><span>' + esc(w.url) + '</span></div>' +
-                '<div class="psb-wbody"><div class="psb-wspin"></div><div class="psb-wtext">Running Bypass 3 (' + (i + 1) + '/' + WINS.length + ')...</div>' +
-                '<div class="psb-wprog"><div style="animation-delay:-' + (i * 0.13).toFixed(2) + 's"></div></div></div>' +
-            '</div>';
+            html += '<div class="psb-win ' + (w.edge ? 'psb-edge' : 'psb-chrome') + '" style="left:calc(3% + ' + (i * 34) + 'px);top:calc(3% + ' + (i * 26) + 'px);z-index:' + (i + 1) + '">' +
+                (w.edge ? edgeWindow() : chromeWindow()) + '</div>';
         }
         layer.innerHTML = html;
         return layer.children;
