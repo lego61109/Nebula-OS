@@ -234,7 +234,15 @@ if(!sysConfig.wallpaperFix1) {
 if(sysConfig.idleLock === undefined) sysConfig.idleLock = false; 
 if(sysConfig.redirectConfirm === undefined) sysConfig.redirectConfirm = false; 
 if(!sysConfig.panicKey) sysConfig.panicKey = '`';
-if(!sysConfig.homeWallpaper) sysConfig.homeWallpaper = 'Default';
+// Default desktop wallpaper: "Minecraft Candy Cane Christmas Window" (online, from the Wallpapers app).
+var DEFAULT_HOME_WALLPAPER = 'https://play.wallsflow.com/files/2026-11/b30afa10d1_minecraft-winter-christmas-window-view-wallsflow-com.mp4';
+if(!sysConfig.homeWallpaper) sysConfig.homeWallpaper = DEFAULT_HOME_WALLPAPER;
+// One time: anyone still on the old default (Snake Skeleton) moves to the new default.
+if(!sysConfig.defaultWp2) {
+    if(sysConfig.homeWallpaper === 'Default') sysConfig.homeWallpaper = DEFAULT_HOME_WALLPAPER;
+    sysConfig.defaultWp2 = true;
+    localStorage.setItem('nebula_sys_config', JSON.stringify(sysConfig));
+}
 if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
 if(!sysConfig.cloak) sysConfig.cloak = 'none';
 
@@ -352,10 +360,34 @@ function renderUI() {
         }
     }
     
+    // Windows 11 style system tray on the right of the taskbar.
+    dHTML += '<div class="tb-tray"><span class="tb-tray-btn" title="Show hidden icons"><i class="fas fa-chevron-up"></i></span><span class="tb-tray-btn tb-lang">ENG<br>US</span><span class="tb-tray-btn" title="Network and volume"><i class="fas fa-wifi"></i><i class="fas fa-volume-high"></i><i class="fas fa-battery-three-quarters"></i></span><span class="tb-tray-btn tb-clock"><span id="tb-time"></span><span id="tb-date"></span></span></div>';
     dock.innerHTML = dHTML;
     pGrid.innerHTML = pHTML;
+    updateTaskbarClock();
+    updateTaskbarIndicators();
     populateDrawer();
 }
+
+// Taskbar clock (bottom right, like Windows 11).
+function updateTaskbarClock() {
+    let t = document.getElementById('tb-time'), d = document.getElementById('tb-date');
+    if(!t || !d) return;
+    let now = new Date();
+    t.textContent = now.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+    d.textContent = now.toLocaleDateString();
+}
+setInterval(updateTaskbarClock, 10000);
+
+// Taskbar app indicators: a short line under open apps, a longer one under the app in front.
+function updateTaskbarIndicators() {
+    document.querySelectorAll('#dock-container .dock-item[data-id]').forEach(function(el) {
+        let w = document.getElementById('win-' + el.dataset.id);
+        el.classList.toggle('tb-open', !!w);
+        el.classList.toggle('tb-focus', !!w && w.classList.contains('active') && !w.classList.contains('minimized') && activeWindowId === el.dataset.id);
+    });
+}
+new MutationObserver(updateTaskbarIndicators).observe(document.getElementById('windows-layer'), {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
 
 function openDockCtx(e, id) {
     e.preventDefault(); e.stopPropagation();

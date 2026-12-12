@@ -274,44 +274,57 @@ body {
 .txt-highlight { font-weight: bold; color: #fff; }
 .sidebar__chevron { color: #888; }
 
-#fps-counter { position: fixed; bottom: 24px; left: 24px; background: #111; border: 1px solid #333; padding: 6px 12px; border-radius: 8px; font-family: var(--font-main); font-size: 12px; font-weight: bold; color: #fff; z-index: 99999; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.9); }
+#fps-counter { position: fixed; bottom: 60px; left: 16px; background: #111; border: 1px solid #333; padding: 6px 12px; border-radius: 8px; font-family: var(--font-main); font-size: 12px; font-weight: bold; color: #fff; z-index: 99999; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.9); }
 
+/* Taskbar: Windows 11 style (full width, centered icons, system tray on the right). */
 #dock-container {
     position: fixed;
-    bottom: 15px;
-    left: 50%;
-    transform: translateX(-50%);
-    height: 52px;
-    background: rgba(10,10,10,0.8);
-    backdrop-filter: blur(10px);
-    border: 1px solid #333;
-    border-radius: 18px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 48px;
+    background: rgba(28,28,32,0.82);
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    border-top: 1px solid rgba(255,255,255,0.08);
     z-index: var(--z-dock);
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 12px;
-    transition: transform 0.4s;
-    padding: 0 15px;
+    gap: 4px;
+    transition: transform 0.3s ease;
+    padding: 0 12px;
+    font-family: 'Segoe UI', system-ui, sans-serif;
 }
 
-.dock-hidden { transform: translate(-50%, 150%) !important; }
+.dock-hidden { transform: translateY(100%) !important; }
 
 .dock-item {
     width: 40px;
     height: 40px;
-    border-radius: 12px;
+    border-radius: 4px;
     display: flex;
     justify-content: center;
     align-items: center;
-    transition: all 0.2s ease;
+    transition: background 0.15s ease;
     cursor: pointer;
     position: relative;
 }
 
-.dock-item:hover { background: rgba(255,255,255,0.1); transform: translateY(-5px); }
-.dock-item img { width: 28px; height: 28px; object-fit: contain; border-radius: 6px; }
-.dock-sep { width: 1px; height: 24px; background: #555; margin: 0 4px; }
+.dock-item:hover { background: rgba(255,255,255,0.08); }
+.dock-item:active img { transform: scale(0.88); }
+.dock-item img { width: 24px; height: 24px; object-fit: contain; border-radius: 4px; transition: transform 0.1s; }
+.dock-item svg { width: 22px; height: 22px; }
+.dock-item.tb-open::after { content: ""; position: absolute; bottom: 2px; left: 50%; width: 6px; height: 3px; margin-left: -3px; border-radius: 2px; background: #9a9a9a; transition: width 0.2s, margin 0.2s; }
+.dock-item.tb-focus::after { width: 16px; margin-left: -8px; background: #60cdff; }
+.dock-sep { display: none; }
+
+.tb-tray { position: absolute; right: 8px; top: 0; bottom: 0; display: flex; align-items: center; gap: 2px; color: #fff; font-size: 12px; }
+.tb-tray-btn { height: 40px; padding: 0 8px; display: flex; align-items: center; gap: 8px; border-radius: 4px; cursor: default; }
+.tb-tray-btn:hover { background: rgba(255,255,255,0.08); }
+.tb-tray-btn i { font-size: 13px; }
+.tb-lang { font-size: 11px; line-height: 1.25; text-align: center; }
+.tb-clock { flex-direction: column; justify-content: center; align-items: flex-end; gap: 0; line-height: 1.35; }
 
 .desktop-app {
     position: absolute;
@@ -436,7 +449,7 @@ body {
 
 .os-menu {
     position: fixed;
-    bottom: 80px;
+    bottom: 60px;
     left: 50%;
     transform: translateX(-50%) translateY(20px);
     width: 550px;
