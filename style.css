@@ -874,3 +874,24 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 .tbf-day:hover { background: rgba(255,255,255,0.08); }
 .tbf-day.dim { color: #777; }
 .tbf-day.today { background: #60cdff; color: #000; font-weight: 600; }
+
+
+/* ---------- First-time tutorial ---------- */
+#tut { position: fixed; inset: 0; z-index: 2147483000; animation: tutIn .25s ease; }
+#tut.out { opacity: 0; transition: opacity .25s; }
+.tut-hole { position: absolute; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .68), 0 0 0 2px #8b5cf6, 0 0 24px 4px rgba(139, 92, 246, .6);
+    transition: all .35s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+.tut-box { position: absolute; width: min(360px, calc(100vw - 24px)); background: #15131f; color: #f2f0ff; border: 1px solid #2f2a48; border-radius: 16px;
+    padding: 18px 18px 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, .6); font-family: 'Segoe UI', system-ui, sans-serif; transition: left .35s, top .35s; }
+.tut-step { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #a78bfa; font-weight: 700; }
+.tut-box h3 { margin: 6px 0 6px; font-size: 19px; }
+.tut-box p { margin: 0; font-size: 14px; line-height: 1.5; color: #c9c5e0; }
+.tut-row { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.tut-sp { flex: 1; }
+.tut-row button { height: 34px; padding: 0 16px; border-radius: 8px; border: 1px solid #2f2a48; background: #ffffff0d; color: #f2f0ff; font: 600 13px 'Segoe UI', sans-serif; cursor: pointer; }
+.tut-row button:hover { background: #ffffff1a; }
+.tut-row .tut-next { background: #8b5cf6; border-color: #8b5cf6; }
+.tut-row .tut-next:hover { background: #7c4dff; }
+.tut-row .tut-skip { background: none; border: 0; color: #9b96b8; padding: 0 4px; }
+.tut-row .tut-skip:hover { color: #fff; background: none; text-decoration: underline; }
+@keyframes tutIn { from { opacity: 0; } to { opacity: 1; } }

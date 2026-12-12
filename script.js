@@ -619,7 +619,8 @@ function updateClock() {
     let dArr = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
     let mArr = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
     
-    let hrs = n.getHours().toString().padStart(2, '0');
+    let h12 = n.getHours() % 12 || 12;
+    let ampm = n.getHours() < 12 ? 'AM' : 'PM';
     let min = n.getMinutes().toString().padStart(2, '0');
     let dNum = n.getDate().toString().padStart(2, '0');
     let dName = dArr[n.getDay()];
@@ -633,7 +634,7 @@ function updateClock() {
     if(lDay) lDay.innerText = dName;
     if(hDay) hDay.innerText = dName;
     if(lDat) lDat.innerText = dNum + ' ' + mArr[n.getMonth()] + ', ' + yr + '.';
-    if(lTim) lTim.innerText = '- ' + hrs + ':' + min + ' -';
+    if(lTim) lTim.innerText = '- ' + h12 + ':' + min + ' ' + ampm + ' -';
 }
 setInterval(updateClock, 1000);
 

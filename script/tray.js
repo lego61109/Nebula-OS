@@ -72,6 +72,7 @@
             ['fa-image', 'Wallpapers', 'trayAction(\'walls\')'],
             ['fa-bag-shopping', 'Nebula Store', 'trayAction(\'store\')'],
             ['fa-globe', 'Nebula Proxy', 'trayAction(\'proxy\')'],
+            ['fa-graduation-cap', 'Tutorial', 'trayAction(\'tutorial\')'],
             ['fa-lock', 'Lock', 'trayAction(\'lock\')']
         ];
         return '<div class="tbf-grid">' + items.map(function (it) {
@@ -85,6 +86,8 @@
             var hide = fpsShown();
             if (f) f.style.display = hide ? 'none' : '';
             save('hideFps', hide);
+        } else if (a === 'tutorial') {
+            if (window.startTutorial) startTutorial();
         } else if (a === 'lock') {
             var scr = document.getElementById('lock-screen');
             window.isDesktopActive = false;
