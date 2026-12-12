@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebula Proxy (Beta)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%238b5cf6%22/%3E%3C/svg%3E">
+<style>
+	:root { --bg:#07060f; --panel:#120f24; --line:#2a2350; --text:#ece9ff; --dim:#9a93c4; --acc:#8b5cf6; --acc2:#38bdf8; }
+	* { box-sizing:border-box; }
+	html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:"Segoe UI", system-ui, sans-serif; overflow:hidden; }
+	button { font:inherit; color:inherit; }
+
+	#bar { position:fixed; inset:0 0 auto 0; height:48px; display:flex; align-items:center; gap:6px; padding:0 10px;
+		background:var(--panel); border-bottom:1px solid var(--line); z-index:5; }
+	.nb { width:34px; height:34px; border:0; border-radius:8px; background:transparent; cursor:pointer; display:grid; place-items:center; }
+	.nb:hover { background:#ffffff14; }
+	.nb svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+	#addr { flex:1; height:34px; border-radius:17px; border:1px solid var(--line); background:#0b0919; color:var(--text);
+		padding:0 16px; font-size:14px; outline:none; }
+	#addr:focus { border-color:var(--acc); }
+	#dot { width:9px; height:9px; border-radius:50%; background:#f59e0b; margin:0 4px; flex:none; }
+	#dot.ok { background:#22c55e; } #dot.bad { background:#ef4444; }
+
+	#frames { position:fixed; inset:48px 0 0 0; display:none; }
+	#frames iframe { width:100%; height:100%; border:0; background:#fff; display:block; }
+	body.browsing #frames { display:block; }
+	body.browsing #home { display:none; }
+
+	#home { position:fixed; inset:48px 0 0 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px;
+		background:radial-gradient(ellipse at 30% 20%, #2b1466 0%, transparent 55%), radial-gradient(ellipse at 75% 80%, #0c3a5e 0%, transparent 55%), var(--bg); padding:20px; }
+	#home h1 { margin:0; font-size:clamp(30px, 6vw, 56px); font-weight:800; letter-spacing:.04em;
+		background:linear-gradient(90deg, #c4b5fd, #8b5cf6 45%, #38bdf8); -webkit-background-clip:text; background-clip:text; color:transparent; }
+	#home h1 sup { font-size:.3em; -webkit-text-fill-color:#fbbf24; letter-spacing:.1em; vertical-align:super; margin-left:6px; }
+	#home p { margin:-12px 0 0; color:var(--dim); font-size:14px; }
+	#hq { width:min(620px, 92vw); height:52px; border-radius:26px; border:1px solid var(--line); background:#0d0b1dcc; color:var(--text);
+		padding:0 24px; font-size:16px; outline:none; box-shadow:0 10px 40px #0008; }
+	#hq:focus { border-color:var(--acc); }
+	#qlabel { margin:4px 0 -10px; font-size:12px; font-weight:600; letter-spacing:.18em; text-transform:uppercase; color:var(--dim); }
+	#quick { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; max-width:640px; }
+	#quick button { padding:9px 16px; border-radius:12px; border:1px solid var(--line); background:#ffffff0a; cursor:pointer; font-size:13px; }
+	#quick button:hover { background:#8b5cf633; border-color:var(--acc); }
+	#msg { min-height:18px; font-size:13px; color:#fca5a5; text-align:center; max-width:600px; }
+
+	#settings { position:fixed; top:56px; right:10px; width:320px; background:var(--panel); border:1px solid var(--line); border-radius:12px;
+		padding:14px; z-index:6; display:none; box-shadow:0 14px 40px #000a; font-size:13px; }
+	#settings.open { display:block; }
+	#settings label { display:block; color:var(--dim); margin:8px 0 4px; }
+	#settings input, #settings select { width:100%; height:32px; border-radius:8px; border:1px solid var(--line); background:#0b0919; color:var(--text); padding:0 10px; }
+	#settings .row { display:flex; gap:8px; margin-top:12px; }
+	#settings .row button { flex:1; height:32px; border-radius:8px; border:1px solid var(--line); background:#ffffff0d; cursor:pointer; }
+	#settings .row button.pri { background:var(--acc); border-color:var(--acc); }
+</style>
+</head>
+<body>
+<div id="bar">
+	<button class="nb" id="back" title="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+	<button class="nb" id="fwd" title="Forward"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+	<button class="nb" id="reload" title="Reload"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+	<button class="nb" id="homebtn" title="Home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></button>
+	<span id="dot" title="Connecting..."></span>
+	<input id="addr" placeholder="Search or type a URL" autocomplete="off" spellcheck="false">
+	<button class="nb" id="gear" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div>
+
+<div id="settings">
+	<b>Proxy settings</b>
+	<label for="wispIn">Wisp server</label>
+	<input id="wispIn" spellcheck="false">
+	<label for="engIn">Search engine</label>
+	<select id="engIn">
+		<option value="https://duckduckgo.com/?q=%s">DuckDuckGo</option>
+		<option value="https://www.google.com/search?q=%s">Google</option>
+		<option value="https://www.bing.com/search?q=%s">Bing</option>
+	</select>
+	<div class="row"><button id="reset">Reset</button><button class="pri" id="save">Save</button></div>
+</div>
+
+<div id="home">
+	<h1>NEBULA PROXY<sup>BETA</sup></h1>
+	<p>Powered by Scramjet 2</p>
+	<input id="hq" placeholder="Search the web or enter a URL" autocomplete="off" spellcheck="false" autofocus>
+	<div id="qlabel">Quick links</div>
+	<div id="quick">
+		<button data-u="https://www.google.com">Google</button>
+		<button data-u="https://www.youtube.com">YouTube</button>
+		<button data-u="https://www.wikipedia.org">Wikipedia</button>
+		<button data-u="https://www.reddit.com">Reddit</button>
+		<button data-u="https://github.com">GitHub</button>
+		<button data-u="https://duckduckgo.com">DuckDuckGo</button>
+	</div>
+	<div id="msg"></div>
+</div>
+
+<div id="frames"></div>
+
+<script src="scram/scramjet.js"></script>
+<script src="controller/controller.api.js"></script>
+<script src="utils/scramjet-utils.js"></script>
+<script>
+(() => {
+	const BASE = new URL("./", location.href).pathname;          // works at / or a sub-path (e.g. GitHub Pages)
+	const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+	const DEFAULT_WISP = LOCAL
+		? (location.protocol === "https:" ? "wss://" : "ws://") + location.host + BASE + "wisp/"
+		: "wss://wisp.mercurywork.shop/";
+	const $ = (id) => document.getElementById(id);
+
+	const cfg = {
+		wisp: localStorage.getItem("np-wisp") || DEFAULT_WISP,
+		engine: localStorage.getItem("np-engine") || "https://duckduckgo.com/?q=%s",
+	};
+
+	const setStatus = (state, text) => { $("dot").className = state; $("dot").title = text; };
+	const say = (t) => { $("msg").textContent = t || ""; };
+
+	const { Controller } = $scramjetController;
+	const { UrlWatcherPlugin } = $scramjetUtils;
+	let Epoxy = null, controller = null, frame = null;
+	const makeTransport = () => new Epoxy({ wisp: cfg.wisp });
+
+	const ready = (async () => {
+		if (!("serviceWorker" in navigator)) throw new Error("Service workers are not available here (open the proxy in its own tab over https or localhost).");
+		Epoxy = (await import(BASE + "epoxy/index.mjs")).default;
+		const reg = await navigator.serviceWorker.register(BASE + "sw.js", { scope: BASE });
+		await navigator.serviceWorker.ready;
+		controller = new Controller({
+			serviceworker: reg.active || navigator.serviceWorker.controller,
+			transport: makeTransport(),
+			config: {
+				prefix: BASE + "~/sj/",
+				scramjetPath: BASE + "scram/scramjet.js",
+				injectPath: BASE + "controller/controller.inject.js",
+				wasmPath: BASE + "scram/scramjet.wasm",
+			},
+		});
+		await controller.wait();
+		const el = document.createElement("iframe");
+		$("frames").appendChild(el);
+		frame = controller.createFrame(el, {
+			plugins: [new UrlWatcherPlugin((url) => { if (document.activeElement !== $("addr")) $("addr").value = url; })],
+		});
+		setStatus("ok", "Connected to " + cfg.wisp);
+	})().catch((err) => {
+		console.error(err);
+		setStatus("bad", "Proxy failed to start");
+		say("Proxy failed to start: " + (err && err.message || err));
+		throw err;
+	});
+
+	function toUrl(input) {
+		const s = input.trim();
+		if (!s) return null;
+		try { const u = new URL(s); if (u.protocol === "http:" || u.protocol === "https:") return u.href; } catch {}
+		if (/^[^\s]+\.[a-z]{2,}(\/.*)?$/i.test(s) && !s.includes(" ")) return "https://" + s;
+		return cfg.engine.replace("%s", encodeURIComponent(s));
+	}
+
+	async function go(input) {
+		const url = toUrl(input);
+		if (!url) return;
+		say("");
+		try { await ready; } catch { return; }
+		document.body.classList.add("browsing");
+		$("addr").value = url;
+		frame.go(url);
+	}
+
+	$("hq").addEventListener("keydown", (e) => { if (e.key === "Enter") go($("hq").value); });
+	$("addr").addEventListener("keydown", (e) => { if (e.key === "Enter") { go($("addr").value); $("addr").blur(); } });
+	$("addr").addEventListener("focus", () => $("addr").select());
+	document.querySelectorAll("#quick button").forEach((b) => b.addEventListener("click", () => go(b.dataset.u)));
+	$("back").onclick = () => frame && document.body.classList.contains("browsing") && frame.back();
+	$("fwd").onclick = () => frame && frame.forward();
+	$("reload").onclick = () => frame && document.body.classList.contains("browsing") && frame.reload();
+	$("homebtn").onclick = () => { document.body.classList.remove("browsing"); $("addr").value = ""; $("hq").value = ""; $("hq").focus(); };
+
+	$("wispIn").value = cfg.wisp;
+	$("engIn").value = cfg.engine;
+	$("gear").onclick = () => $("settings").classList.toggle("open");
+	$("reset").onclick = () => { $("wispIn").value = DEFAULT_WISP; $("engIn").value = "https://duckduckgo.com/?q=%s"; };
+	$("save").onclick = async () => {
+		cfg.wisp = $("wispIn").value.trim() || DEFAULT_WISP;
+		cfg.engine = $("engIn").value;
+		localStorage.setItem("np-wisp", cfg.wisp);
+		localStorage.setItem("np-engine", cfg.engine);
+		$("settings").classList.remove("open");
+		try { await ready; controller.setTransport(makeTransport()); setStatus("ok", "Connected to " + cfg.wisp); }
+		catch (err) { setStatus("bad", "Transport error"); say("Could not switch server: " + err.message); }
+	};
+})();
+</script>
+</body>
+</html>

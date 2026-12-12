@@ -43,6 +43,8 @@ var APPS = {
     'geodash': {title: 'Geometry Dash', path: 'script/Apps/GeometryDash/index.html', icon: 'script/Apps/GeometryDash/icon.jpg', allow: 'fullscreen; autoplay; gamepad; pointer-lock', pinned: false},
     'store': {title: 'Nebula Store', path: 'script/Apps/Store/index.html', icon: 'script/Apps/Store/icons/store.svg', pinned: true},
     'walls': {title: 'Wallpapers', path: 'script/Apps/Walls/index.html', icon: 'script/Apps/Walls/icon.svg', pinned: true},
+    // Scramjet web proxy. It needs a service worker, so it runs from GitHub Pages instead of jsDelivr.
+    'proxy': {title: 'Nebula Proxy', path: 'https://lego61109.github.io/Nebula-OS/Proxy/', icon: 'Proxy/icon.svg', allow: 'fullscreen; autoplay; clipboard-read; clipboard-write', pinned: true},
 };
 
 // ---------- Nebula Store ----------
