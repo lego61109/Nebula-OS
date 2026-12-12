@@ -821,3 +821,56 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 #ps-boot .psb-wterm { font-size: clamp(10px, 1.05vw, 14px); padding: 10px 14px; }
 #ps-boot .psb-win.psb-on { opacity: 1; transform: none; }
 @keyframes psbBlink { 50% { opacity: 0; } }
+
+/* ---------- Taskbar tray flyouts (Windows 11 style) ---------- */
+.tb-tray-btn { cursor: pointer; }
+.tb-tray-btn.on { background: rgba(255,255,255,0.1); }
+.tb-lang { flex-direction: column; justify-content: center; gap: 0; }
+.tb-tray i.tb-off { opacity: 0.35; }
+.tb-tray i.tb-low { color: #ff6b6b; }
+.tb-tray i.tb-charging { color: #7ee787; }
+#tb-dim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 2147482000; transition: opacity 0.15s; }
+#tb-fly { position: fixed; right: 12px; bottom: 60px; min-width: 260px; max-width: calc(100vw - 24px); padding: 16px; border-radius: 8px;
+    background: rgba(36,36,40,0.9); backdrop-filter: blur(30px) saturate(160%); -webkit-backdrop-filter: blur(30px) saturate(160%);
+    border: 1px solid rgba(255,255,255,0.09); box-shadow: 0 16px 48px rgba(0,0,0,0.55); color: #fff; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px;
+    z-index: 2147482500; opacity: 0; transform: translateY(14px); pointer-events: none; transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2,0.8,0.2,1); }
+#tb-fly.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
+#tb-fly button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+#tb-fly.tb-fly-hidden { min-width: 0; padding: 8px; }
+.tbf-grid { display: grid; grid-template-columns: repeat(3, 40px); gap: 4px; }
+.tbf-ico { width: 40px; height: 40px; border-radius: 4px; display: grid; place-items: center; font-size: 16px; }
+.tbf-ico:hover, .tbf-row:hover, .tbf-sico:hover { background: rgba(255,255,255,0.08); }
+#tb-fly.tb-fly-lang { width: 300px; padding: 8px; }
+.tbf-title { font-weight: 600; padding: 6px 8px 10px; }
+.tbf-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 4px; text-align: left; position: relative; }
+.tbf-row.sel { background: rgba(255,255,255,0.06); }
+.tbf-row.sel::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: #60cdff; }
+.tbf-row b { display: block; font-weight: 600; } .tbf-row small { color: #aaa; }
+.tbf-badge { min-width: 38px; height: 28px; border-radius: 4px; background: rgba(255,255,255,0.1); display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+#tb-fly.tb-fly-quick { width: 360px; }
+.tbf-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tbf-tile { height: 74px; border-radius: 6px; background: rgba(255,255,255,0.07) !important; border: 1px solid rgba(255,255,255,0.06) !important; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 0 12px; text-align: left; }
+.tbf-tile i { font-size: 15px; margin-bottom: 4px; }
+.tbf-tile span { font-weight: 600; font-size: 12px; } .tbf-tile small { font-size: 11px; color: #bbb; }
+.tbf-tile.on { background: #60cdff !important; color: #000 !important; } .tbf-tile.on small { color: #123; }
+.tbf-tile:hover { filter: brightness(1.15); }
+.tbf-net { margin: 12px 2px 4px; color: #ccc; font-size: 12px; } .tbf-net i { margin-right: 6px; }
+.tbf-slider { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.tbf-sico { width: 32px; height: 32px; border-radius: 4px; display: grid; place-items: center; flex: none; }
+.tbf-val { width: 28px; text-align: right; color: #ccc; font-size: 12px; }
+.tbf-slider input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #60cdff var(--p, 50%), rgba(255,255,255,0.25) var(--p, 50%)); outline: none; cursor: pointer; }
+.tbf-slider input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #60cdff; border: 4px solid #454545; box-shadow: 0 0 0 1px rgba(255,255,255,0.15); }
+.tbf-slider input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #60cdff; border: 4px solid #454545; }
+.tbf-foot { margin: 14px -16px -16px; padding: 8px 12px 8px 16px; border-top: 1px solid rgba(255,255,255,0.08); background: rgba(0,0,0,0.2); border-radius: 0 0 8px 8px; display: flex; align-items: center; justify-content: space-between; color: #ddd; font-size: 12px; }
+.tbf-foot i { margin-right: 6px; }
+#tb-fly.tb-fly-cal { width: 330px; padding: 0; }
+.tbf-caltop { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+#tbf-clock { font-size: 30px; font-weight: 300; } #tbf-fulldate { color: #60cdff; font-size: 13px; margin-top: 2px; }
+.tbf-calhead { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 4px 16px; }
+.tbf-calhead span { display: flex; gap: 2px; }
+.tbf-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; padding: 4px 12px 14px; text-align: center; }
+.tbf-dow { font-size: 11px; color: #aaa; padding: 6px 0; }
+.tbf-day { height: 38px; display: grid; place-items: center; border-radius: 50%; font-size: 13px; }
+.tbf-day:hover { background: rgba(255,255,255,0.08); }
+.tbf-day.dim { color: #777; }
+.tbf-day.today { background: #60cdff; color: #000; font-weight: 600; }

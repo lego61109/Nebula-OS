@@ -361,11 +361,12 @@ function renderUI() {
     }
     
     // Windows 11 style system tray on the right of the taskbar.
-    dHTML += '<div class="tb-tray"><span class="tb-tray-btn" title="Show hidden icons"><i class="fas fa-chevron-up"></i></span><span class="tb-tray-btn tb-lang">ENG<br>US</span><span class="tb-tray-btn" title="Network and volume"><i class="fas fa-wifi"></i><i class="fas fa-volume-high"></i><i class="fas fa-battery-three-quarters"></i></span><span class="tb-tray-btn tb-clock"><span id="tb-time"></span><span id="tb-date"></span></span></div>';
+    dHTML += window.trayHTML ? trayHTML() : '';
     dock.innerHTML = dHTML;
     pGrid.innerHTML = pHTML;
     updateTaskbarClock();
     updateTaskbarIndicators();
+    if(window.refreshTray) refreshTray();
     populateDrawer();
 }
 
@@ -816,7 +817,10 @@ document.getElementById('bottom-trigger').addEventListener('mouseenter', functio
 dEl.addEventListener('mouseleave', function() {
     let aw = document.querySelectorAll('.window.active:not(.minimized)');
     if(aw.length > 0) {
-        dockTimer = setTimeout(function() { dEl.classList.add('dock-hidden'); }, 1000);
+        dockTimer = setTimeout(function() {
+            // Only hide if an app is still open full screen (it may have been closed meanwhile).
+            if(document.querySelectorAll('.window.active:not(.minimized)').length > 0) dEl.classList.add('dock-hidden');
+        }, 1000);
     }
 });
 dEl.addEventListener('mouseenter', function() { clearTimeout(dockTimer); });
