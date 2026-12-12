@@ -116,7 +116,7 @@
         grid.innerHTML = list.map(function(w) {
             var i = WALLPAPERS.indexOf(w);
             return '<div class="card' + (isCurrent(w) ? ' is-current' : '') + '" data-i="' + i + '">' +
-                '<div class="thumb"><span class="badge">Current</span><img src="' + esc(w.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></div>' +
+                '<div class="thumb"><span class="badge">Current</span><img src="' + esc(w.thumb) + '" alt="" referrerpolicy="no-referrer"></div>' +
                 '<div class="info"><strong title="' + esc(w.title) + '">' + esc(w.title) + '</strong>' +
                 '<button class="set" data-i="' + i + '">Set</button></div></div>';
         }).join('');
