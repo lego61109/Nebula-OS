@@ -49,6 +49,18 @@
 	#settings .row { display:flex; gap:8px; margin-top:12px; }
 	#settings .row button { flex:1; height:32px; border-radius:8px; border:1px solid var(--line); background:#ffffff0d; cursor:pointer; }
 	#settings .row button.pri { background:var(--acc); border-color:var(--acc); }
+
+	/* Player mode (index.html#play=<url>): used by other Nebula apps such as Nebula Movies.
+	   Only the page is shown: no address bar, no home screen. */
+	body.player #bar, body.player #home, body.player #settings { display:none; }
+	body.player #frames { inset:0; display:block; }
+	body.player #frames iframe { background:#000; }
+	#pload { display:none; }
+	body.player #pload { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+		background:#000; color:#aaa; font-size:14px; z-index:3; pointer-events:none; transition:opacity .4s; }
+	body.player.loaded #pload { opacity:0; }
+	#pload i { width:38px; height:38px; border-radius:50%; border:3px solid #333; border-top-color:#e50914; animation:sp 0.9s linear infinite; }
+	@keyframes sp { to { transform:rotate(360deg); } }
 </style>
 </head>
 <body>
@@ -92,6 +104,7 @@
 </div>
 
 <div id="frames"></div>
+<div id="pload"><i></i><span id="ptext">Loading through Nebula Proxy...</span></div>
 
 <script src="scram/scramjet.js"></script>
 <script src="controller/controller.api.js"></script>
@@ -105,8 +118,11 @@
 	// on this browser is tried first.
 	const PUBLIC_WISPS = ["wss://anura.pro/", "wss://holywisp.fracit.al/", "wss://wisp.mercurywork.shop/"];
 	const lastGood = () => localStorage.getItem("np-wisp-good");
+	// Player mode (#play=..., used by Nebula Movies): anura.pro blocks the movie players,
+	// so holywisp goes first there.
+	const PLAYER = /^#play=/.test(location.hash);
 	const wispOrder = (skip) => {
-		const good = lastGood();
+		const good = PLAYER ? "wss://holywisp.fracit.al/" : lastGood();
 		const list = (good && PUBLIC_WISPS.includes(good) ? [good] : []).concat(PUBLIC_WISPS.filter((u) => u !== good));
 		return skip ? list.filter((u) => u !== skip).concat(skip) : list;
 	};
@@ -116,7 +132,7 @@
 	const $ = (id) => document.getElementById(id);
 
 	const cfg = {
-		wisp: localStorage.getItem("np-wisp") || DEFAULT_WISP,
+		wisp: PLAYER ? "auto" : (localStorage.getItem("np-wisp") || DEFAULT_WISP),
 		engine: localStorage.getItem("np-engine") || "https://duckduckgo.com/?q=%s",
 	};
 
@@ -133,6 +149,9 @@
 	// is repaired instead of breaking the page: reconnect and retry, and if the server keeps
 	// dropping us while on "auto", move on to the next public server.
 	const SOCKET_ERR = /WsImplSocketClosed|websocket (closed|did not open)|WebSocketConnectFailed|Wisp/i;
+	// Some Wisp servers block certain sites (a fake certificate or a cut-off handshake).
+	// On "auto" that means: try the same request on the next server.
+	const BLOCKED_ERR = /InvalidCertificate|tls handshake eof/i;
 	class ResilientTransport {
 		constructor() { this.ready = false; this.inner = null; this.fixing = null; this.drops = 0; }
 		async fresh() {
@@ -159,6 +178,19 @@
 			})().finally(() => { setTimeout(() => { this.fixing = null; }, 1500); });
 			return this.fixing;
 		}
+		// Move to the next public server that connects (this one is blocking the site).
+		switchServer() {
+			if (this.fixing) return this.fixing;
+			this.fixing = (async () => {
+				const bad = activeWisp;
+				if (lastGood() === bad) localStorage.removeItem("np-wisp-good");
+				const order = PUBLIC_WISPS.slice(PUBLIC_WISPS.indexOf(bad) + 1).concat(PUBLIC_WISPS.slice(0, PUBLIC_WISPS.indexOf(bad)));
+				for (const u of order) if (await probe(u)) { activeWisp = u; break; }
+				await this.fresh();
+				setStatus("ok", "Switched to " + activeWisp);
+			})().finally(() => { setTimeout(() => { this.fixing = null; }, 1500); });
+			return this.fixing;
+		}
 		async request(remote, method, body, headers, signal) {
 			await this.init();
 			if (body && typeof body.getReader === "function") body = await new Response(body).arrayBuffer();
@@ -170,7 +202,12 @@
 					if (cfg.wisp === "auto" && lastGood() !== activeWisp) localStorage.setItem("np-wisp-good", activeWisp);
 					return res;
 				} catch (err) {
-					if (attempt >= 3 || !SOCKET_ERR.test(String(err && err.message || err))) throw err;
+					const msg = String(err && err.message || err);
+					if (cfg.wisp === "auto" && BLOCKED_ERR.test(msg) && attempt < PUBLIC_WISPS.length - 1) {
+						await this.switchServer();
+						continue;
+					}
+					if (attempt >= 3 || !SOCKET_ERR.test(msg)) throw err;
 					setStatus("", "Reconnecting...");
 					await this.recover();
 				}
@@ -253,6 +290,27 @@
 	$("fwd").onclick = () => frame && frame.forward();
 	$("reload").onclick = () => frame && document.body.classList.contains("browsing") && frame.reload();
 	$("homebtn").onclick = () => { document.body.classList.remove("browsing"); $("addr").value = ""; $("hq").value = ""; $("hq").focus(); };
+
+	// Player mode: #play=<url> opens that page straight away, full window.
+	// The app that embeds us can also send {npPlay: url} with postMessage.
+	function playFromHash() {
+		const m = location.hash.match(/^#play=(.+)$/);
+		if (!m) return false;
+		document.body.classList.add("player");
+		document.body.classList.remove("loaded");
+		go(decodeURIComponent(m[1])).then(() => {
+			const el = $("frames").querySelector("iframe");
+			if (el) el.addEventListener("load", () => document.body.classList.add("loaded"), { once: true });
+			setTimeout(() => document.body.classList.add("loaded"), 12000);
+		});
+		return true;
+	}
+	ready.catch((err) => { if (document.body.classList.contains("player")) $("ptext").textContent = "Proxy failed to start: " + (err && err.message || err); });
+	window.addEventListener("hashchange", playFromHash);
+	window.addEventListener("message", (e) => {
+		if (e.data && typeof e.data.npPlay === "string") { location.hash = "play=" + encodeURIComponent(e.data.npPlay); }
+	});
+	playFromHash();
 
 	$("wispIn").value = cfg.wisp;
 	$("engIn").value = cfg.engine;

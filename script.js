@@ -67,9 +67,9 @@ var STORE_CATALOG = {
         note: 'Tip: click inside the game to capture the mouse, press Esc to release it. Use the window\'s minimize button to keep your world running in the background.'
     },
     'nebula': {
-        title: 'NEBULA // HUB', subtitle: 'Movies and shows', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '173 KB', age: '13+',
-        path: 'script/Apps/Nebula/index.html', icon: 'https://cdn.worldvectorlogo.com/logos/netflix-logo-icon.svg',
-        description: 'Browse and watch movies and shows inside Nebula-OS.'
+        title: 'Nebula Movies', subtitle: 'Watch free movies', category: 'Apps', developer: 'Nebula-OS', version: '3.0', size: '190 KB', age: '13+',
+        path: 'script/Apps/Nebula/index.html', icon: 'script/Apps/Nebula/icon.svg', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture',
+        description: 'Thousands of free movies with trending, top rated and new releases. Movies play right inside the app through Nebula Proxy.'
     },
     'term': {
         title: 'Spotify', subtitle: 'Nebula Music', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '44 KB', age: '4+',
@@ -140,14 +140,8 @@ var NebulaStore = {
         if(document.getElementById('win-' + id)) closeWindow(id);
         delete APPS[id];
         syncPins();
-        // Take it off the desktop and out of any folders.
-        desktopLayout = desktopLayout.filter(function(item) {
-            if(item.type === 'folder') {
-                item.apps = item.apps.filter(function(a) { return a !== id; });
-                return item.apps.length > 0;
-            }
-            return item.id !== id;
-        });
+        // Take it off the desktop.
+        desktopLayout = desktopLayout.filter(function(item) { return item.id !== id; });
         saveDesktop();
         renderUI();
     },
@@ -156,17 +150,47 @@ var NebulaStore = {
     }
 };
 
-// Put an app icon on the first free spot of the desktop grid (top-left, going down then right).
-function addDesktopShortcut(id) {
-    if(desktopLayout.some(function(it) { return it.type !== 'folder' && it.id === id; })) return;
-    let maxY = Math.max(200, window.innerHeight - 170);
-    for(let x = 20; x < window.innerWidth - 100; x += 100) {
-        for(let y = 20; y <= maxY; y += 110) {
-            let taken = desktopLayout.some(function(it) { return Math.abs(it.x - x) < 70 && Math.abs(it.y - y) < 80; });
-            if(!taken) { desktopLayout.push({type: 'app', id: id, x: x, y: y}); saveDesktop(); return; }
-        }
+// ---------- Desktop grid ----------
+// Desktop icons sit in a fixed grid of columns and rows (no free placement, no folders).
+var DESK_X0 = 20, DESK_Y0 = 20, DESK_CW = 100, DESK_CH = 110;
+function deskRows() { return Math.max(1, Math.floor((window.innerHeight - 48 - DESK_Y0 - 95) / DESK_CH) + 1); }
+function deskCols() { return Math.max(1, Math.floor((window.innerWidth - DESK_X0 - 80) / DESK_CW) + 1); }
+function deskCellOf(x, y) {
+    return { c: Math.max(0, Math.round((x - DESK_X0) / DESK_CW)), r: Math.min(deskRows() - 1, Math.max(0, Math.round((y - DESK_Y0) / DESK_CH))) };
+}
+function deskTaken(c, r, skip) {
+    return desktopLayout.some(function(it, i) {
+        if(i === skip) return false;
+        let k = deskCellOf(it.x, it.y);
+        return k.c === c && k.r === r;
+    });
+}
+// The free cell closest to (c, r).
+function deskNearestFree(c, r, skip) {
+    let rows = deskRows(), cols = Math.max(deskCols(), c + 1);
+    let best = null, bd = Infinity;
+    for(let cc = 0; cc < cols + 2; cc++) for(let rr = 0; rr < rows; rr++) {
+        if(deskTaken(cc, rr, skip)) continue;
+        let d = (cc - c) * (cc - c) + (rr - r) * (rr - r);
+        if(d < bd) { bd = d; best = { c: cc, r: rr }; }
     }
-    desktopLayout.push({type: 'app', id: id, x: 20, y: 20});
+    return best || { c: c, r: r };
+}
+function deskPlace(item, c, r) { item.x = DESK_X0 + c * DESK_CW; item.y = DESK_Y0 + r * DESK_CH; }
+// First free cell going down the first column, then the next column.
+function deskFirstFree() {
+    let rows = deskRows();
+    for(let c = 0; c < 200; c++) for(let r = 0; r < rows; r++) if(!deskTaken(c, r, -1)) return { c: c, r: r };
+    return { c: 0, r: 0 };
+}
+
+// Put an app icon on the first free spot of the desktop grid.
+function addDesktopShortcut(id) {
+    if(desktopLayout.some(function(it) { return it.id === id; })) return;
+    let k = deskFirstFree();
+    let item = {type: 'app', id: id};
+    deskPlace(item, k.c, k.r);
+    desktopLayout.push(item);
     saveDesktop();
 }
 
@@ -231,30 +255,20 @@ function syncPins() {
 }
 
 var wallpaperRegistry = {
-    "Default": {id: "Default", name: "Snake Skeleton", url: "Videos/default.mp4", locked: false},
     "green": {id: "green", name: "Green Anime", url: "Videos/green.mp4", locked: false},
-    "33A56": {id: "hunt_trait", name: "Hunt Showdown", url: "Videos/33A56.mp4", locked: true},
     "45E33": {id: "45E33", name: "45E33", url: "Videos/45E33.mp4", locked: false},
-    "55Nebula": {id: "55Nebula", name: "Nebula 55", url: "Videos/55Nebula.PNG", locked: false},
     "99Med": {id: "99Med", name: "99 Med", url: "Videos/99Med.mp4", locked: false},
-    "Brother": {id: "Brother", name: "Brother", url: "Videos/Brother.mp4", locked: false},
     "F-1": {id: "F-1", name: "F-1 Formula", url: "Videos/F-1.mp4", locked: false},
-    "Gojo-Sukuna": {id: "Gojo-Sukuna", name: "Gojo vs Sukuna", url: "Videos/Gojo-Sukuna.mp4", locked: false},
-    "Hunt": {id: "Hunt", name: "Hunt Showdown 2", url: "Videos/Hunt.mp4", locked: false},
     "Minecraft01": {id: "Minecraft01", name: "Minecraft 01", url: "Videos/Minecraft01.mp4", locked: false},
     "Minecraft02": {id: "Minecraft02", name: "Minecraft 02", url: "Videos/Minecraft02.mp4", locked: false},
     "Minecraft03": {id: "Minecraft03", name: "Minecraft 03", url: "Videos/Minecraft03.mp4", locked: false},
     "Monkey": {id: "Monkey", name: "Monkey", url: "Videos/Monkey.mp4", locked: false},
-    "Skello": {id: "Skello", name: "Skello", url: "Videos/Skello.MP4", locked: false},
     "SnowFox": {id: "SnowFox", name: "Snow Fox", url: "Videos/SnowFox.mp4", locked: false},
     "Supra": {id: "Supra", name: "Supra Drift", url: "Videos/Supra.PNG", locked: false},
-    "Yuji52": {id: "Yuji52", name: "Yuji 52", url: "Videos/Yuji52.mp4", locked: false},
-    "sukuna-fire": {id: "sukuna-fire", name: "Sukuna Fire", url: "Videos/sukuna-fire.mp4", locked: false},
     "CozyFox": {id: "CozyFox", name: "Cozy Fox", url: "Videos/CozyFox.mp4", locked: false},
     "RainyCity": {id: "RainyCity", name: "Rainy City", url: "Videos/RainyCity.mp4", locked: false},
     "Gojo": {id: "Gojo", name: "Gojo", url: "Videos/Gojo.mp4", locked: false},
     "BlackHole": {id: "BlackHole", name: "Black Hole", url: "Videos/BlackHole.mp4", locked: false},
-    "Yuta": {id: "Yuta", name: "Yuta", url: "Videos/Yuta.mp4", locked: false},
     "Desktop": {id: "Desktop", name: "Desktop Lines", url: "Videos/Desktop.mp4", locked: false}
 };
 
@@ -281,7 +295,16 @@ if(!sysConfig.defaultWp2) {
     sysConfig.defaultWp2 = true;
     localStorage.setItem('nebula_sys_config', JSON.stringify(sysConfig));
 }
-if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
+if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
+// Wallpapers that were taken out (not school appropriate). Anyone using one goes back to the defaults.
+var REMOVED_WALLPAPERS = ["bd807a33e2_skirk-unlimited-throwing-simulation-genshin-impact-live-wall-wallsflow-com.mp4", "09aa78b609_world-of-warcraft-magtheridon-wallsflow-com.mp4", "39ec29f9de_0001-0090-wallsflow-com.mp4", "c5e2113db0_ghost-force-141-call-of-duty-modern-warfare-3-wallsflow-com.mp4", "bae62bb080_ghost-in-modern-warfare-2-wallsflow-com.mp4", "de84320d5e_cyberpunk-2077-girl-bike-wallsflow-com.mp4", "fb2ef3351e_wuthering-waves-phrolova-wallsflow-com.mp4", "842fd95445_zzz-hoshimi-miyabi-wallsflow-com.mp4", "bcf9df71c5_kitsune-girl-gamer-wallsflow-com.mp4", "dc6c5c262b_leon-burning-streets-wallsflow-com.mp4", "bc12c31b93_honkai-star-rail-sparxie-wallsflow-com.mp4", "20702903c6_gta-vi-welcome-to-vice-city-wallsflow-com.mp4"];
+function wallpaperAllowed(k) {
+    if(!k) return false;
+    if(/^https:\/\//.test(k)) return !REMOVED_WALLPAPERS.some(function(f) { return k.indexOf(f) !== -1; });
+    return !!wallpaperRegistry[k];
+}
+if(!wallpaperAllowed(sysConfig.homeWallpaper)) sysConfig.homeWallpaper = DEFAULT_HOME_WALLPAPER;
+if(!wallpaperAllowed(sysConfig.lockWallpaper)) sysConfig.lockWallpaper = 'green';
 if(!sysConfig.cloak) sysConfig.cloak = 'none';
 
 // Pause or resume the video wallpapers to match the "Optimized Background" setting.
@@ -543,7 +566,7 @@ function applyMediaToElements(url, vidEl, imgEl, isBg) {
         // Online wallpapers need the internet; fall back to the built-in one if they fail.
         vidEl.onerror = /^https:/.test(url) ? function() {
             vidEl.onerror = null;
-            applyMediaToElements(wallpaperRegistry['Default'].url, vidEl, imgEl, isBg);
+            applyMediaToElements(wallpaperRegistry['CozyFox'].url, vidEl, imgEl, isBg);
         } : null;
         vidEl.src = url;
         vidEl.load();
@@ -883,14 +906,27 @@ document.addEventListener('mouseover', function(e) {
 });
 
 var desktopLayout = JSON.parse(localStorage.getItem('nebula_desktop_v2')) || [];
-// Drop desktop shortcuts and folder entries for apps that no longer exist (e.g. a removed app).
-desktopLayout = desktopLayout.filter(function(item) {
-    if(item.type === 'folder') {
-        item.apps = (item.apps || []).filter(function(a) { return APPS[a]; });
-        return item.apps.length > 0;
-    }
-    return !!APPS[item.id];
-});
+// Folders are gone: their apps come back out as separate icons. Drop apps that no longer exist,
+// then snap every icon into the grid.
+(function() {
+    let flat = [], seen = {};
+    desktopLayout.forEach(function(item) {
+        let ids = item.type === 'folder' ? (item.apps || []) : [item.id];
+        ids.forEach(function(id) {
+            if(!APPS[id] || seen[id]) return;
+            seen[id] = true;
+            flat.push({type: 'app', id: id, x: item.x || 0, y: item.y || 0, customIcon: item.type === 'folder' ? undefined : item.customIcon, customName: item.type === 'folder' ? undefined : item.customName, hideName: item.hideName});
+        });
+    });
+    desktopLayout = [];
+    flat.forEach(function(item) {
+        let k = deskCellOf(item.x, item.y);
+        k = deskNearestFree(k.c, k.r, -1);
+        deskPlace(item, k.c, k.r);
+        desktopLayout.push(item);
+    });
+    localStorage.setItem('nebula_desktop_v2', JSON.stringify(desktopLayout));
+})();
 
 function saveDesktop() {
     localStorage.setItem('nebula_desktop_v2', JSON.stringify(desktopLayout));
@@ -1126,40 +1162,21 @@ var DragSystem = {
         if(!this.dragging) { this.reset(); return; }
         
         if(this.sourceType === 'desktop' || this.sourceType === 'drawer' || this.sourceType === 'dock') {
-            let nx = Math.round((e.clientX - 40) / 90) * 90;
-            let ny = Math.round((e.clientY - 40) / 100) * 100;
-            
+            // Snap to the grid cell under the icon; if it is taken, use the closest free one. No folders.
+            let skip = this.sourceType === 'desktop' ? +this.idx : -1;
             if(e.clientY > window.innerHeight - 80) {
                 if(this.sourceType === 'desktop') desktopLayout.splice(this.idx, 1);
             } else {
-                let tIdx = -1;
-                let aAll = document.querySelectorAll('.desktop-app');
-                for(let i=0; i<aAll.length; i++) {
-                    if(aAll[i] !== this.sourceEl) {
-                        let r = aAll[i].getBoundingClientRect();
-                        if(e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) tIdx = aAll[i].dataset.idx;
+                let k = deskCellOf(e.clientX - 40, e.clientY - 40);
+                k = deskNearestFree(k.c, k.r, skip);
+                if(this.sourceType === 'drawer' || this.sourceType === 'dock') {
+                    if(!desktopLayout.some(function(it) { return it.id === this.appId; }, this)) {
+                        let item = {type: 'app', id: this.appId};
+                        deskPlace(item, k.c, k.r);
+                        desktopLayout.push(item);
                     }
-                }
-                
-                if(tIdx > -1) {
-                    let targ = desktopLayout[tIdx];
-                    let drp = (this.sourceType === 'drawer' || this.sourceType === 'dock') ? [this.appId] : (desktopLayout[this.idx].type === 'app' ? [desktopLayout[this.idx].id] : desktopLayout[this.idx].apps);
-                    
-                    if(targ.type === 'app') {
-                        targ.type = 'folder';
-                        targ.apps = [targ.id].concat(drp);
-                        delete targ.id;
-                    } else {
-                        targ.apps.push.apply(targ.apps, drp);
-                    }
-                    if(this.sourceType === 'desktop') desktopLayout.splice(this.idx, 1);
                 } else {
-                    if(this.sourceType === 'drawer' || this.sourceType === 'dock') {
-                        desktopLayout.push({type: 'app', id: this.appId, x: nx, y: ny});
-                    } else {
-                        desktopLayout[this.idx].x = nx;
-                        desktopLayout[this.idx].y = ny;
-                    }
+                    deskPlace(desktopLayout[this.idx], k.c, k.r);
                 }
             }
             saveDesktop();
