@@ -111,6 +111,17 @@
         .main { padding: 22px 18px 50px; }
         .detail__head { flex-direction: column; }
     }
+    /* "Where do you want it?" prompt at the end of a download */
+    .place-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(6px); display: grid; place-items: center; z-index: 50; animation: placeIn 0.2s ease; }
+    .place { width: min(380px, 90vw); background: #17171c; border: 1px solid #2c2c33; border-radius: 18px; padding: 22px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.7); }
+    .place img { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; }
+    .place h3 { margin: 12px 0 4px; font-size: 18px; }
+    .place p { margin: 0 0 18px; color: #9a9aa5; font-size: 13px; }
+    .place-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .place-opts button { height: 74px; border-radius: 12px; border: 1px solid #2c2c33; background: #22222a; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+    .place-opts button:hover { border-color: var(--blue); background: #262633; }
+    .place-opts svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    @keyframes placeIn { from { opacity: 0; } to { opacity: 1; } }
 </style>
 </head>
 <body>
@@ -223,8 +234,9 @@
                 '<div class="meta"><strong>' + esc(featured.title) + '</strong><small>' + esc(featured.subtitle) + '</small></div>' +
                 actionHtml(featured, true) + '</div></div>';
         }
-        h += section('New in the Store', all.filter(function(a) { return !a.builtin; }));
-        h += section('Included with Nebula-OS', all.filter(function(a) { return a.builtin; }));
+        h += section('Get apps and games', all.filter(function(a) { return !a.builtin; }));
+        var builtins = all.filter(function(a) { return a.builtin; });
+        if(builtins.length) h += section('Included with Nebula-OS', builtins);
         return h;
     }
 
@@ -290,46 +302,76 @@
     }
 
     // ---------- Install flow ----------
+    // Ask where the app should go once the download is done: taskbar, desktop or both.
+    function askPlace(a) {
+        return new Promise(function(resolve) {
+            var bg = document.createElement('div');
+            bg.className = 'place-bg';
+            bg.innerHTML = '<div class="place"><img src="' + esc(a.icon) + '" alt="">' +
+                '<h3>Where do you want ' + esc(a.title) + '?</h3><p>Download almost done. Choose where to put it.</p>' +
+                '<div class="place-opts">' +
+                '<button data-place="taskbar"><svg viewBox="0 0 24 24"><rect x="2" y="15" width="20" height="6" rx="1.5"/><path d="M8 18h.01M12 18h.01M16 18h.01"/></svg>Taskbar</button>' +
+                '<button data-place="desktop"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><rect x="5" y="6" width="4" height="4" rx="1"/></svg>Desktop</button>' +
+                '<button data-place="both"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M2 16h20"/><rect x="5" y="6" width="4" height="4" rx="1"/><path d="M9 18.5h.01M12 18.5h.01M15 18.5h.01"/></svg>Both</button>' +
+                '</div></div>';
+            bg.addEventListener('click', function(e) {
+                var b = e.target.closest('[data-place]');
+                if(!b) return;
+                bg.remove();
+                resolve(b.dataset.place);
+            });
+            document.body.appendChild(bg);
+        });
+    }
+
     function install(id) {
         var a = find(id);
         if(!a || busy[id] !== undefined) return;
         busy[id] = 0;
         if(state.detail) render(); else refreshButtons(id);
 
-        function finish() {
-            call('install', id).then(function() {
-                delete busy[id];
-                return refresh();
-            }).then(function() {
-                toast(a.title + ' installed. Find it in the App Drawer.');
-            }).catch(function() { delete busy[id]; failed(); });
-        }
+        var start = Date.now();
+        var minTime = 2600 + Math.random() * 1600;   // small apps still take a moment, like a real download
+        var real = 0, haveTotal = false, fetched = false;
 
-        // Download the game file for real so the first launch is instant (browser cache).
-        // If that isn't possible (e.g. opened from file://), fall back to a short animation.
+        // Download the app for real (fills the browser cache, so the first launch is quick).
         fetch(a.download || a.path, { cache: 'force-cache' }).then(function(res) {
             if(!res.ok || !res.body) throw new Error('no stream');
             var total = +res.headers.get('Content-Length') || a.bytes || 0;
+            haveTotal = total > 200000;
             var reader = res.body.getReader();
             var got = 0;
             function pump() {
                 return reader.read().then(function(r) {
                     if(r.done) return;
                     got += r.value.length;
-                    if(total) { busy[id] = Math.min(0.99, got / total); refreshButtons(id); }
+                    if(total) real = Math.min(1, got / total);
                     return pump();
                 });
             }
             return pump();
-        }).then(finish).catch(function() {
-            var p = 0;
-            var iv = setInterval(function() {
-                p += 0.04 + Math.random() * 0.06;
-                if(p >= 1) { clearInterval(iv); finish(); return; }
-                busy[id] = p;
+        }).catch(function() {}).then(function() { fetched = true; });
+
+        var iv = setInterval(function() {
+            var t = Math.min(1, (Date.now() - start) / minTime);
+            var p = haveTotal ? Math.min(real, t < 1 ? 1 : real) : t;
+            if(!fetched) p = Math.min(p, 0.97);
+            busy[id] = Math.min(p, 0.99);
+            refreshButtons(id);
+            if(fetched && t >= 1) {
+                clearInterval(iv);
+                busy[id] = 0.99;
                 refreshButtons(id);
-            }, 90);
-        });
+                askPlace(a).then(function(place) {
+                    return call('install', { id: id, place: place });
+                }).then(function() {
+                    delete busy[id];
+                    return refresh();
+                }).then(function() {
+                    toast(a.title + ' installed.');
+                }).catch(function() { delete busy[id]; failed(); });
+            }
+        }, 90);
     }
 
     // ---------- Events ----------
@@ -360,7 +402,7 @@
             else if(act.dataset.act === 'open') call('open', id);
             else if(act.dataset.act === 'remove') {
                 var a = find(id);
-                if(confirm('Delete ' + a.title + '? Your saved worlds stay in this browser.')) {
+                if(confirm('Delete ' + a.title + '?' + (id === 'minecraft' ? ' Your saved worlds stay in this browser.' : ''))) {
                     call('uninstall', id).then(refresh).then(function() { toast(a.title + ' deleted.'); });
                 }
             }

@@ -35,16 +35,11 @@ var _SYSTEM_PATHS = ["C:/Windows/System32/kernel32.dll", "/var/www/html/nebula-o
 
 var _devBuildVer = "3.0.1";
 
+// System apps. Everything else is downloaded from the Nebula Store (STORE_CATALOG below).
 var APPS = {
-    'nebula': {title: 'NEBULA // HUB', path: 'script/Apps/Nebula/index.html', icon: 'https://cdn.worldvectorlogo.com/logos/netflix-logo-icon.svg', pinned: true},
-    'term': {title: 'Spotify', path: 'script/Apps/Spotify/index.html', icon: 'https://cdn.pixabay.com/photo/2016/10/22/00/15/spotify-1759471_1280.jpg', pinned: true},
-    'files': {title: 'PS5 Emu', path: 'script/Apps/Ps5/index.html', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-OeL_be7RFaoHi3PswkuAR5XcMgBNRDynsg&s', pinned: true},
     'settings': {title: 'CONFIG', internal: true, icon: 'https://cdn.iconscout.com/icon/free/png-256/free-apple-settings-icon-svg-download-png-493162.png', pinned: true},
-    'geodash': {title: 'Geometry Dash', path: 'script/Apps/GeometryDash/index.html', icon: 'script/Apps/GeometryDash/icon.jpg', allow: 'fullscreen; autoplay; gamepad; pointer-lock', pinned: false},
     'store': {title: 'Nebula Store', path: 'script/Apps/Store/index.html', icon: 'script/Apps/Store/icons/store.svg', pinned: true},
     'walls': {title: 'Wallpapers', path: 'script/Apps/Walls/index.html', icon: 'script/Apps/Walls/icon.svg', pinned: true},
-    // Scramjet web proxy. start.svg installs its service worker on jsDelivr, which then serves the proxy page.
-    'proxy': {title: 'Nebula Proxy', path: 'Proxy/start.svg', icon: 'Proxy/icon.svg', allow: 'fullscreen; autoplay; clipboard-read; clipboard-write', pinned: true},
 };
 
 // ---------- Nebula Store ----------
@@ -70,11 +65,35 @@ var STORE_CATALOG = {
         allow: 'fullscreen; autoplay; gamepad; pointer-lock; clipboard-read; clipboard-write',
         description: 'The Minecraft Launcher for Nebula-OS, running in your browser through Eaglercraft.\n\nPick Java Edition (Eaglercraft 26.2) or the classic Eaglercraft 1.8.8, then press PLAY. Play singleplayer worlds, build anything you can imagine, and survive the night. Worlds are saved in this browser, so they are still there the next time you open the game.',
         note: 'Tip: click inside the game to capture the mouse, press Esc to release it. Use the window\'s minimize button to keep your world running in the background.'
+    },
+    'nebula': {
+        title: 'NEBULA // HUB', subtitle: 'Movies and shows', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '173 KB', age: '13+',
+        path: 'script/Apps/Nebula/index.html', icon: 'https://cdn.worldvectorlogo.com/logos/netflix-logo-icon.svg',
+        description: 'Browse and watch movies and shows inside Nebula-OS.'
+    },
+    'term': {
+        title: 'Spotify', subtitle: 'Nebula Music', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '44 KB', age: '4+',
+        path: 'script/Apps/Spotify/index.html', icon: 'https://cdn.pixabay.com/photo/2016/10/22/00/15/spotify-1759471_1280.jpg',
+        description: 'Nebula Music: search and play full songs, with trending playlists for every genre.'
+    },
+    'files': {
+        title: 'PS5 Emu', subtitle: 'Play PlayStation games', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '145 KB', age: '12+',
+        path: 'script/Apps/Ps5/index.html', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-OeL_be7RFaoHi3PswkuAR5XcMgBNRDynsg&s',
+        description: 'A PlayStation 5 style game library for Nebula-OS.'
+    },
+    'geodash': {
+        title: 'Geometry Dash', subtitle: 'Jump, fly and flip', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '52 KB', age: '4+',
+        path: 'script/Apps/GeometryDash/index.html', icon: 'script/Apps/GeometryDash/icon.jpg', allow: 'fullscreen; autoplay; gamepad; pointer-lock',
+        description: 'Jump and fly your way through danger in this rhythm-based action platformer.'
+    },
+    // Scramjet web proxy. start.svg installs its service worker on jsDelivr, which then serves the proxy page.
+    'proxy': {
+        title: 'Nebula Proxy', subtitle: 'Browse the web', category: 'Apps', developer: 'Nebula-OS', version: 'Scramjet 2', size: '2.6 MB', age: '13+',
+        path: 'Proxy/start.svg', download: 'Proxy/start.svg', icon: 'Proxy/icon.svg', allow: 'fullscreen; autoplay; clipboard-read; clipboard-write',
+        description: 'A web browser that loads sites through the Scramjet proxy.'
     }
 };
 
-// Built-in apps that the store lists under Games (everything else is listed under Apps).
-var STORE_GAME_IDS = ['files', 'geodash'];
 
 var installedApps = JSON.parse(localStorage.getItem('nebula_installed_apps') || '[]').filter(function(id) { return STORE_CATALOG[id]; });
 
@@ -93,20 +112,25 @@ var NebulaStore = {
             out.push(Object.assign({}, c, {id: id, builtin: false, installed: installedApps.indexOf(id) !== -1,
                 path: abs(c.path), download: abs(c.download), icon: abs(c.icon), preview: abs(c.preview)}));
         }
-        for(let id in APPS) {
-            if(APPS[id].fromStore || id === 'store' || id === 'walls') continue;
-            out.push({id: id, title: APPS[id].title, icon: abs(APPS[id].icon), builtin: true, installed: true,
-                category: STORE_GAME_IDS.indexOf(id) !== -1 ? 'Games' : 'Apps', subtitle: 'Included with Nebula-OS'});
-        }
         return out;
     },
-    install: function(id) {
+    // arg: an app id, or {id, place} where place is 'taskbar', 'desktop' or 'both'
+    // (the Store asks the user when the download finishes).
+    install: function(arg) {
+        let id = typeof arg === 'string' ? arg : arg && arg.id;
+        let place = arg && arg.place;
         if(!STORE_CATALOG[id] || installedApps.indexOf(id) !== -1) return;
         installedApps.push(id);
         localStorage.setItem('nebula_installed_apps', JSON.stringify(installedApps));
         registerStoreApp(id);
+        if(place === 'taskbar' || place === 'both') {
+            APPS[id].pinned = true;
+            syncPins();
+        }
+        if(place === 'desktop' || place === 'both') addDesktopShortcut(id);
         renderUI();
-        showNotification('Nebula Store', STORE_CATALOG[id].title + ' is installed. Open it from the App Drawer.');
+        let where = place === 'both' ? 'the taskbar and desktop' : place === 'taskbar' ? 'the taskbar' : place === 'desktop' ? 'the desktop' : 'the App Drawer';
+        showNotification('Nebula Store', STORE_CATALOG[id].title + ' is installed. Open it from ' + where + '.');
     },
     uninstall: function(id) {
         let i = installedApps.indexOf(id);
@@ -131,6 +155,20 @@ var NebulaStore = {
         if(APPS[id]) toggleApp(id);
     }
 };
+
+// Put an app icon on the first free spot of the desktop grid (top-left, going down then right).
+function addDesktopShortcut(id) {
+    if(desktopLayout.some(function(it) { return it.type !== 'folder' && it.id === id; })) return;
+    let maxY = Math.max(200, window.innerHeight - 170);
+    for(let x = 20; x < window.innerWidth - 100; x += 100) {
+        for(let y = 20; y <= maxY; y += 110) {
+            let taken = desktopLayout.some(function(it) { return Math.abs(it.x - x) < 70 && Math.abs(it.y - y) < 80; });
+            if(!taken) { desktopLayout.push({type: 'app', id: id, x: x, y: y}); saveDesktop(); return; }
+        }
+    }
+    desktopLayout.push({type: 'app', id: id, x: 20, y: 20});
+    saveDesktop();
+}
 
 // Online live wallpapers picked in the Live Walls app.
 var NebulaWalls = {

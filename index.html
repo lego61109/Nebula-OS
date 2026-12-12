@@ -15,6 +15,7 @@
 <body id="desktop-area" role="application">
 
 <!-- PowerShell-style boot screen; plays once, then shows the lock screen -->
+<script src="script/guard.js"></script>
 <script src="script/boot.js"></script>
 
 <!-- accessibility wrapper for screen readers -->
@@ -130,14 +131,7 @@
 </menu>
 
 <menu id="desktop-context-menu" class="os-context-menu" role="menu">
-  <li class="ctx-item" role="menuitem" tabindex="0" onclick="openWallpaperMenu(); document.getElementById('desktop-context-menu').style.display='none';"><i class="fas fa-image fa-fw"></i> Change Wallpaper</li>
-  <li class="ctx-separator" role="separator"></li>
-  <li class="ctx-row" role="none">
-    <button class="ctx-btn" onclick="toggleDesktopSize(true)" title="Large Icons (Hide Names)"><i class="fas fa-expand-arrows-alt"></i></button>
-    <button class="ctx-btn" onclick="toggleDesktopSize(false)" title="Default Size"><i class="fas fa-compress-arrows-alt"></i></button>
-  </li>
-  <li class="ctx-separator" role="separator"></li>
-  <li class="ctx-item" role="menuitem" tabindex="0" onclick="location.reload()"><i class="fas fa-sync fa-fw"></i> Refresh System</li>
+  <li class="ctx-item" role="menuitem" tabindex="0" onclick="hideAllCtx(); toggleApp('walls');"><i class="fas fa-image fa-fw"></i> Backgrounds</li>
 </menu>
 
 <div id="toast-container" aria-live="polite"></div>
