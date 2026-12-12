@@ -573,21 +573,8 @@ window.openUpdateLog = function() {
     else if(u) u.style.display = 'flex';
 };
 
-function updateSidebarData() {
-    try {
-        let ps = JSON.parse(localStorage.getItem('ps_purchased'));
-        if(ps && ps.length > 0) document.getElementById('last-game-name').innerText = "PS5 Library Ready";
-        let sp = JSON.parse(localStorage.getItem('nebulify_cache'));
-        if(sp) {
-            let k = Object.keys(sp);
-            if(k.length > 0) {
-                document.getElementById('spotify-track-name').innerText = sp[k[k.length-1]].title || "Liked Song";
-                if(sp[k[k.length-1]].cover) document.getElementById('spotify-album-art').src = sp[k[k.length-1]].cover;
-            }
-        }
-    } catch(e) {}
-}
-setInterval(updateSidebarData, 5000);
+// The right-side widget panel (Jump Back In / Quick Play / System Status) was removed.
+function updateSidebarData() {}
 
 function populateDrawer() {
     let g = document.getElementById('drawer-grid');
