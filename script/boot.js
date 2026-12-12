@@ -28,8 +28,8 @@
     }
 
     // ---------- Fake "code" that scrolls by after the bypass succeeds ----------
-    function makeDump(count) {
-        var seed = 1337;
+    function makeDump(count, seed) {
+        seed = seed || 1337;
         function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
         function pick(a) { return a[Math.floor(rnd() * a.length)]; }
         function hex(n) { var h = ''; for (var i = 0; i < n; i++) h += '0123456789ABCDEF'.charAt(Math.floor(rnd() * 16)); return h; }
@@ -117,19 +117,39 @@
         return lines;
     }
 
-    // ---------- Black panels that pop open and close during the code dump ----------
+    // ---------- Extra PowerShell windows that pop open, run code, and close during the code dump ----------
     var WINS = [];
     for (var wi0 = 0; wi0 < 9; wi0++) {
-        WINS.push({ open: 8.45 + wi0 * 0.2, close: 10.05 + (8 - wi0) * 0.09 });
+        var n2 = ('0' + (wi0 + 1)).slice(-2);
+        WINS.push({
+            open: 8.45 + wi0 * 0.2, close: 10.05 + (8 - wi0) * 0.09,
+            head: [[['PS C:\\Nebula\\patch-' + n2 + '> ', '#eeedf0'], ['Invoke-Bypass', '#f9f1a5'], [' -Thread ' + (wi0 + 1), '#c0c0c0']]],
+            dump: makeDump(70, 4242 + wi0 * 977)
+        });
     }
 
     function buildWindows(layer) {
         var html = '';
         for (var i = 0; i < WINS.length; i++) {
-            html += '<div class="psb-win" style="left:calc(3% + ' + (i * 34) + 'px);top:calc(3% + ' + (i * 26) + 'px);z-index:' + (i + 1) + '"></div>';
+            html += '<div class="psb-win" style="left:calc(3% + ' + (i * 34) + 'px);top:calc(3% + ' + (i * 26) + 'px);z-index:' + (i + 1) + '">' +
+                '<div class="psb-bar psb-wbar">' +
+                    '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18"><rect x="1" y="2" width="16" height="14" rx="2" fill="#012456"></rect>' +
+                    '<path d="M4.5 6.5 L7.5 9 L4.5 11.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>' +
+                    '<path d="M9 12 H13" stroke="#fff" stroke-width="1.6" stroke-linecap="round"></path></svg>' +
+                    '<span class="psb-title">Administrator: Nebula PowerShell (' + (i + 2) + ')</span>' +
+                    '<span class="psb-btn"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><path d="M0 5 H10" stroke="#1a1a1a"></path></svg></span>' +
+                    '<span class="psb-btn"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="#1a1a1a"></rect></svg></span>' +
+                    '<span class="psb-btn psb-x"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><path d="M0 0 L10 10 M10 0 L0 10" stroke="#fff" stroke-width="1.2"></path></svg></span>' +
+                '</div><div class="psb-term psb-wterm"></div></div>';
         }
         layer.innerHTML = html;
         return layer.children;
+    }
+
+    // What extra window w shows at time t: its prompt, then its code scrolling fast.
+    function buildWin(w, t) {
+        var n = Math.min(w.dump.length, Math.max(0, Math.floor((t - w.open - 0.1) / 0.022)));
+        return w.head.concat(w.dump.slice(0, n));
     }
 
     function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
@@ -151,7 +171,7 @@
     function start() {
         var term = document.getElementById('ps-boot-term');
         var winEls = buildWindows(document.getElementById('ps-boot-wins'));
-        var winOn = [];
+        var winOn = [], winSig = [];
         var t0 = performance.now(), last = '', raf = 0, ending = false;
 
         function finish() {
@@ -171,6 +191,10 @@
             for (var wi = 0; wi < WINS.length; wi++) {
                 var on = t >= WINS[wi].open && t < WINS[wi].close;
                 if (on !== winOn[wi]) { winOn[wi] = on; winEls[wi].classList.toggle('psb-on', on); }
+                if (on) {
+                    var wl = buildWin(WINS[wi], t);
+                    if (wl.length !== winSig[wi]) { winSig[wi] = wl.length; render(wl, winEls[wi].lastChild); }
+                }
             }
             raf = requestAnimationFrame(frame);
         }
