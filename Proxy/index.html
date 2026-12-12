@@ -121,7 +121,55 @@
 	const { UrlWatcherPlugin } = $scramjetUtils;
 	let Epoxy = null, controller = null, frame = null;
 	let activeWisp = null;
-	const makeTransport = () => new Epoxy({ wisp: activeWisp });
+	const makeTransport = () => new ResilientTransport();
+
+	// Wraps Epoxy so a dropped Wisp connection ("WsImplSocketClosed", "websocket did not open")
+	// is repaired instead of breaking the page: reconnect and retry, and if the server keeps
+	// dropping us while on "auto", move on to the next public server.
+	const SOCKET_ERR = /WsImplSocketClosed|websocket (closed|did not open)|WebSocketConnectFailed|Wisp/i;
+	class ResilientTransport {
+		constructor() { this.ready = false; this.inner = null; this.fixing = null; this.drops = 0; }
+		async fresh() {
+			const t = new Epoxy({ wisp: activeWisp });
+			await t.init();
+			this.inner = t;
+			this.ready = true;
+		}
+		async init() { if (!this.inner) await this.fresh(); }
+		async meta() {}
+		recover() {
+			if (this.fixing) return this.fixing;
+			this.fixing = (async () => {
+				this.drops++;
+				if (cfg.wisp === "auto" && this.drops >= 2) {
+					// This server keeps dropping us: try the others first.
+					const others = PUBLIC_WISPS.filter((u) => u !== activeWisp).concat(activeWisp);
+					for (const u of others) if (await probe(u)) { activeWisp = u; break; }
+					this.drops = 0;
+				}
+				await this.fresh();
+				setStatus("ok", "Reconnected to " + activeWisp);
+			})().finally(() => { setTimeout(() => { this.fixing = null; }, 1500); });
+			return this.fixing;
+		}
+		async request(remote, method, body, headers, signal) {
+			await this.init();
+			if (body && typeof body.getReader === "function") body = await new Response(body).arrayBuffer();
+			else if (body instanceof Blob) body = await body.arrayBuffer();
+			for (let attempt = 0; ; attempt++) {
+				try {
+					const res = await this.inner.request(remote, method, body, headers, signal);
+					this.drops = 0;
+					return res;
+				} catch (err) {
+					if (attempt >= 2 || !SOCKET_ERR.test(String(err && err.message || err))) throw err;
+					setStatus("", "Reconnecting...");
+					await this.recover();
+				}
+			}
+		}
+		connect(...args) { return this.inner.connect(...args); }
+	}
 
 	function probe(url) {
 		return new Promise((resolve) => {
@@ -143,11 +191,13 @@
 		if (!("serviceWorker" in navigator)) throw new Error("Service workers are not available here (open the proxy in its own tab over https or localhost).");
 		Epoxy = (await import(BASE + "epoxy/index.mjs")).default;
 		activeWisp = await resolveWisp(cfg.wisp);
+		const transport = makeTransport();
+		await transport.init();
 		const reg = await navigator.serviceWorker.register(BASE + "sw.js", { scope: BASE });
 		await navigator.serviceWorker.ready;
 		controller = new Controller({
 			serviceworker: reg.active || navigator.serviceWorker.controller,
-			transport: makeTransport(),
+			transport,
 			config: {
 				prefix: BASE + "~/sj/",
 				scramjetPath: BASE + "scram/scramjet.js",
@@ -206,7 +256,7 @@
 		localStorage.setItem("np-wisp", cfg.wisp);
 		localStorage.setItem("np-engine", cfg.engine);
 		$("settings").classList.remove("open");
-		try { await ready; activeWisp = await resolveWisp(cfg.wisp); controller.setTransport(makeTransport()); setStatus("ok", "Connected to " + activeWisp); }
+		try { await ready; activeWisp = await resolveWisp(cfg.wisp); const t = makeTransport(); await t.init(); controller.setTransport(t); setStatus("ok", "Connected to " + activeWisp); }
 		catch (err) { setStatus("bad", "Transport error"); say("Could not switch server: " + err.message); }
 	};
 })();
