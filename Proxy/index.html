@@ -102,8 +102,15 @@
 	const BASE = new URL("./", location.href).pathname;          // works at / or a sub-path (e.g. GitHub Pages)
 	const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 	// "auto" tries each public Wisp server and uses the first one that accepts this site
-	// (wisp.mercurywork.shop refuses pages on cdn.jsdelivr.net, anura.pro accepts them).
-	const PUBLIC_WISPS = ["wss://wisp.mercurywork.shop/", "wss://anura.pro/"];
+	// (wisp.mercurywork.shop refuses pages on cdn.jsdelivr.net). The server that last worked
+	// on this browser is tried first.
+	const PUBLIC_WISPS = ["wss://anura.pro/", "wss://holywisp.fracit.al/", "wss://wisp.mercurywork.shop/"];
+	const lastGood = () => localStorage.getItem("np-wisp-good");
+	const wispOrder = (skip) => {
+		const good = lastGood();
+		const list = (good && PUBLIC_WISPS.includes(good) ? [good] : []).concat(PUBLIC_WISPS.filter((u) => u !== good));
+		return skip ? list.filter((u) => u !== skip).concat(skip) : list;
+	};
 	const DEFAULT_WISP = LOCAL
 		? (location.protocol === "https:" ? "wss://" : "ws://") + location.host + BASE + "wisp/"
 		: "auto";
@@ -142,9 +149,10 @@
 			this.fixing = (async () => {
 				this.drops++;
 				if (cfg.wisp === "auto" && this.drops >= 2) {
-					// This server keeps dropping us: try the others first.
-					const others = PUBLIC_WISPS.filter((u) => u !== activeWisp).concat(activeWisp);
-					for (const u of others) if (await probe(u)) { activeWisp = u; break; }
+					// This server keeps dropping us: try the others first, and stop preferring it.
+					const bad = activeWisp;
+					if (lastGood() === bad) localStorage.removeItem("np-wisp-good");
+					for (const u of wispOrder(bad)) if (await probe(u)) { activeWisp = u; break; }
 					this.drops = 0;
 				}
 				await this.fresh();
@@ -160,9 +168,10 @@
 				try {
 					const res = await this.inner.request(remote, method, body, headers, signal);
 					this.drops = 0;
+					if (cfg.wisp === "auto" && lastGood() !== activeWisp) localStorage.setItem("np-wisp-good", activeWisp);
 					return res;
 				} catch (err) {
-					if (attempt >= 2 || !SOCKET_ERR.test(String(err && err.message || err))) throw err;
+					if (attempt >= 3 || !SOCKET_ERR.test(String(err && err.message || err))) throw err;
 					setStatus("", "Reconnecting...");
 					await this.recover();
 				}
@@ -183,7 +192,7 @@
 	}
 	async function resolveWisp(setting) {
 		if (setting !== "auto") return setting;
-		for (const url of PUBLIC_WISPS) if (await probe(url)) return url;
+		for (const url of wispOrder()) if (await probe(url)) return url;
 		throw new Error("none of the public proxy servers would connect. Pick another Wisp server in settings.");
 	}
 
