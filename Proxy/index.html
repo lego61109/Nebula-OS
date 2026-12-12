@@ -66,7 +66,7 @@
 <div id="settings">
 	<b>Proxy settings</b>
 	<label for="wispIn">Wisp server</label>
-	<input id="wispIn" spellcheck="false">
+	<input id="wispIn" spellcheck="false" placeholder="auto">
 	<label for="engIn">Search engine</label>
 	<select id="engIn">
 		<option value="https://duckduckgo.com/?q=%s">DuckDuckGo</option>
@@ -101,9 +101,12 @@
 (() => {
 	const BASE = new URL("./", location.href).pathname;          // works at / or a sub-path (e.g. GitHub Pages)
 	const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+	// "auto" tries each public Wisp server and uses the first one that accepts this site
+	// (wisp.mercurywork.shop refuses pages on cdn.jsdelivr.net, anura.pro accepts them).
+	const PUBLIC_WISPS = ["wss://wisp.mercurywork.shop/", "wss://anura.pro/"];
 	const DEFAULT_WISP = LOCAL
 		? (location.protocol === "https:" ? "wss://" : "ws://") + location.host + BASE + "wisp/"
-		: "wss://wisp.mercurywork.shop/";
+		: "auto";
 	const $ = (id) => document.getElementById(id);
 
 	const cfg = {
@@ -117,11 +120,29 @@
 	const { Controller } = $scramjetController;
 	const { UrlWatcherPlugin } = $scramjetUtils;
 	let Epoxy = null, controller = null, frame = null;
-	const makeTransport = () => new Epoxy({ wisp: cfg.wisp });
+	let activeWisp = null;
+	const makeTransport = () => new Epoxy({ wisp: activeWisp });
+
+	function probe(url) {
+		return new Promise((resolve) => {
+			let ws, done = false;
+			const end = (ok) => { if (done) return; done = true; try { ws.close(); } catch {} resolve(ok); };
+			try { ws = new WebSocket(url); } catch { return resolve(false); }
+			ws.onopen = () => end(true);
+			ws.onerror = ws.onclose = () => end(false);
+			setTimeout(() => end(false), 5000);
+		});
+	}
+	async function resolveWisp(setting) {
+		if (setting !== "auto") return setting;
+		for (const url of PUBLIC_WISPS) if (await probe(url)) return url;
+		throw new Error("none of the public proxy servers would connect. Pick another Wisp server in settings.");
+	}
 
 	const ready = (async () => {
 		if (!("serviceWorker" in navigator)) throw new Error("Service workers are not available here (open the proxy in its own tab over https or localhost).");
 		Epoxy = (await import(BASE + "epoxy/index.mjs")).default;
+		activeWisp = await resolveWisp(cfg.wisp);
 		const reg = await navigator.serviceWorker.register(BASE + "sw.js", { scope: BASE });
 		await navigator.serviceWorker.ready;
 		controller = new Controller({
@@ -140,7 +161,7 @@
 		frame = controller.createFrame(el, {
 			plugins: [new UrlWatcherPlugin((url) => { if (document.activeElement !== $("addr")) $("addr").value = url; })],
 		});
-		setStatus("ok", "Connected to " + cfg.wisp);
+		setStatus("ok", "Connected to " + activeWisp);
 	})().catch((err) => {
 		console.error(err);
 		setStatus("bad", "Proxy failed to start");
@@ -185,7 +206,7 @@
 		localStorage.setItem("np-wisp", cfg.wisp);
 		localStorage.setItem("np-engine", cfg.engine);
 		$("settings").classList.remove("open");
-		try { await ready; controller.setTransport(makeTransport()); setStatus("ok", "Connected to " + cfg.wisp); }
+		try { await ready; activeWisp = await resolveWisp(cfg.wisp); controller.setTransport(makeTransport()); setStatus("ok", "Connected to " + activeWisp); }
 		catch (err) { setStatus("bad", "Transport error"); say("Could not switch server: " + err.message); }
 	};
 })();
