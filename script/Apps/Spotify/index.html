@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nebulify - Web Player</title>
+<title>Nebula Music - Web Player</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
     /* =========================================
@@ -54,13 +54,13 @@
     }
 
     #intro-logo {
-        font-size: 100px; color: var(--brand-green);
+        font-size: clamp(48px, 11vw, 100px); color: var(--brand-green); flex-shrink: 0;
         animation: popIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
         z-index: 2;
     }
 
     #intro-text {
-        font-size: 80px; font-weight: 900; color: white; letter-spacing: -4px;
+        font-size: clamp(30px, 8vw, 80px); font-weight: 900; color: white; letter-spacing: -2px;
         opacity: 0; transform: translateX(-40px);
         max-width: 0; overflow: hidden; white-space: nowrap;
         animation: slideReveal 1s 0.6s cubic-bezier(0.23, 1, 0.32, 1) forwards;
@@ -73,7 +73,7 @@
 
     @keyframes slideReveal {
         0% { max-width: 0; opacity: 0; transform: translateX(-40px); }
-        100% { max-width: 400px; opacity: 1; transform: translateX(20px); }
+        100% { max-width: 75vw; opacity: 1; transform: translateX(20px); }
     }
 
     #intro-overlay.fade-out { opacity: 0; pointer-events: none; }
@@ -310,7 +310,7 @@
 <div id="intro-overlay">
     <div class="intro-content">
         <i class="fab fa-spotify" id="intro-logo"></i>
-        <div id="intro-text">NEBULIFY</div>
+        <div id="intro-text">NEBULA MUSIC</div>
     </div>
 </div>
 
@@ -429,20 +429,52 @@
         ctxTarget: null 
     };
 
+    // Music comes from Audius (full-length songs, no key needed). If Audius is down,
+    // the app falls back to the iTunes Search API (30-second previews).
+    const AUDIUS = 'https://api.audius.co/v1';
+    const APP_NAME = 'NebulaOS';
     const api = {
+        remember: (list) => { list.forEach(song => { songDatabase[song.id] = song; }); return list; },
+        audius: async (path, limit) => {
+            const sep = path.includes('?') ? '&' : '?';
+            const res = await fetch(`${AUDIUS}${path}${sep}app_name=${APP_NAME}&limit=${limit}`);
+            if (!res.ok) throw new Error('Audius ' + res.status);
+            const data = await res.json();
+            return (data.data || []).filter(t => t && t.is_streamable !== false && !t.is_stream_gated).slice(0, limit).map(api.normalizeAudius);
+        },
         search: async (term, limit = 25) => {
+            try {
+                const songs = await api.audius(`/tracks/search?query=${encodeURIComponent(term)}`, limit);
+                if (songs.length) return api.remember(songs);
+            } catch (e) { console.warn("Audius search failed, using iTunes:", e); }
+            return api.searchItunes(term, limit);
+        },
+        trending: async (genre, limit = 8) => {
+            try {
+                const songs = await api.audius(`/tracks/trending${genre ? '?genre=' + encodeURIComponent(genre) : ''}`, limit);
+                if (songs.length) return api.remember(songs);
+            } catch (e) { console.warn("Audius trending failed:", e); }
+            return api.search(genre || 'top hits', limit);
+        },
+        searchItunes: async (term, limit) => {
             try {
                 const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=${limit}`);
                 const data = await res.json();
-                const normalizedResults = data.results.map(api.normalize);
-                // Add new songs to our session database
-                normalizedResults.forEach(song => { songDatabase[song.id] = song; });
-                return normalizedResults;
+                return api.remember(data.results.map(api.normalize));
             } catch (e) {
                 console.error("API Error:", e);
                 return [];
             }
         },
+        normalizeAudius: (t) => ({
+            id: 'au_' + t.id,
+            title: t.title,
+            artist: t.user ? t.user.name : 'Unknown artist',
+            album: t.genre || 'Single',
+            cover: t.artwork ? (t.artwork['480x480'] || t.artwork['1000x1000'] || t.artwork['150x150'] || '') : '',
+            url: `${AUDIUS}/tracks/${t.id}/stream?app_name=${APP_NAME}`,
+            duration: api.fmtMillis((t.duration || 0) * 1000),
+        }),
         normalize: (item) => ({
             id: String(item.trackId),
             title: item.trackName,
@@ -531,13 +563,14 @@
 
         renderHome: async (container) => {
             const categories = {
-                "Today's Hits": "top hits 2024",
-                "Indie Chill": "indie pop",
-                "Hip-Hop": "hip-hop",
-                "Pop Favorites": "pop music"
+                "Today's Hits": "",
+                "Hip-Hop": "Hip-Hop/Rap",
+                "Electronic": "Electronic",
+                "Pop Favorites": "Pop",
+                "Lo-Fi Chill": "Lo-Fi"
             };
 
-            const promises = Object.values(categories).map(term => api.search(term, 8));
+            const promises = Object.values(categories).map(genre => api.trending(genre, 8));
             const results = await Promise.all(promises);
 
             let content = `<div class="content-area"><h1 style="color:white; margin-bottom:24px;">Good ${new Date().getHours() < 12 ? 'Morning' : 'Evening'}</h1>`;
