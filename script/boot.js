@@ -1,5 +1,5 @@
 // Nebula-OS boot screen: a PowerShell-style intro that plays once when the page loads,
-// then fades out to the lock screen. Click or press any key to skip it.
+// then fades out to the lock screen. It can't be skipped.
 // The "bypass" lines are only an animation; nothing here touches the network or any software.
 (function () {
     var DURATION = 15.2;      // seconds until the boot screen starts fading out
@@ -20,7 +20,7 @@
             '<span class="psb-btn psb-x"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><path d="M0 0 L10 10 M10 0 L0 10" stroke="#fff" stroke-width="1.2"></path></svg></span>' +
         '</div>' +
         '<div class="psb-term" id="ps-boot-term"></div>' +
-        '<div class="psb-skip">Click or press any key to skip</div>';
+        '<div class="psb-wins" id="ps-boot-wins"></div>';
 
     function mount() {
         document.body.appendChild(root);
@@ -117,6 +117,38 @@
         return lines;
     }
 
+    // ---------- Fake Edge / Chrome windows that pop open and close during the code dump ----------
+    var WINS = [];
+    (function () {
+        var spots = [[6, 8], [52, 6], [28, 30], [54, 42], [10, 46], [40, 14], [20, 22], [56, 26], [34, 48]];
+        for (var i = 0; i < spots.length; i++) {
+            var edge = i % 2 === 0;
+            WINS.push({
+                edge: edge, left: spots[i][0], top: spots[i][1],
+                open: 8.45 + i * 0.2,
+                close: 10.05 + (spots.length - 1 - i) * 0.09,
+                url: 'nebula://bypass/patch-' + ('0' + (i + 1)).slice(-2),
+                title: edge ? 'New tab - Microsoft Edge' : 'New Tab - Google Chrome'
+            });
+        }
+    })();
+
+    function buildWindows(layer) {
+        var html = '';
+        for (var i = 0; i < WINS.length; i++) {
+            var w = WINS[i];
+            html += '<div class="psb-win ' + (w.edge ? 'psb-edge' : 'psb-chrome') + '" style="left:' + w.left + '%;top:' + w.top + '%;z-index:' + (i + 1) + '">' +
+                '<div class="psb-wtabs"><span class="psb-wtab"><i class="psb-wico"></i>' + w.title.split(' - ')[0] + '</span>' +
+                '<span class="psb-wctl">&#8212;</span><span class="psb-wctl">&#9744;</span><span class="psb-wctl psb-wclose">&#10005;</span></div>' +
+                '<div class="psb-waddr"><span>' + esc(w.url) + '</span></div>' +
+                '<div class="psb-wbody"><div class="psb-wspin"></div><div class="psb-wtext">Running Bypass 3 (' + (i + 1) + '/' + WINS.length + ')...</div>' +
+                '<div class="psb-wprog"><div style="animation-delay:-' + (i * 0.13).toFixed(2) + 's"></div></div></div>' +
+            '</div>';
+        }
+        layer.innerHTML = html;
+        return layer.children;
+    }
+
     function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
 
     function render(lines, term) {
@@ -135,17 +167,17 @@
 
     function start() {
         var term = document.getElementById('ps-boot-term');
+        var winEls = buildWindows(document.getElementById('ps-boot-wins'));
+        var winOn = [];
         var t0 = performance.now(), last = '', raf = 0, ending = false;
 
         function finish() {
             if (ending) return;
             ending = true;
             cancelAnimationFrame(raf);
-            document.removeEventListener('keydown', skip, true);
             root.classList.add('psb-out');
             setTimeout(function () { if (root.parentNode) root.parentNode.removeChild(root); }, FADE * 1000 + 50);
         }
-        function skip(e) { if (e) { e.preventDefault(); e.stopPropagation(); } finish(); }
 
         function frame(now) {
             var t = (now - t0) / 1000;
@@ -153,10 +185,18 @@
             var lines = build(t);
             var sig = lines.length + ':' + JSON.stringify(lines[lines.length - 1] || '');
             if (sig !== last) { last = sig; render(lines, term); }
+            for (var wi = 0; wi < WINS.length; wi++) {
+                var on = t >= WINS[wi].open && t < WINS[wi].close;
+                if (on !== winOn[wi]) { winOn[wi] = on; winEls[wi].classList.toggle('psb-on', on); }
+            }
             raf = requestAnimationFrame(frame);
         }
-        root.addEventListener('click', skip);
-        document.addEventListener('keydown', skip, true);
+        // Swallow clicks and keys while booting so nothing underneath reacts.
+        root.addEventListener('click', function (e) { e.stopPropagation(); });
+        document.addEventListener('keydown', function block(e) {
+            if (ending) { document.removeEventListener('keydown', block, true); return; }
+            e.preventDefault(); e.stopPropagation();
+        }, true);
         raf = requestAnimationFrame(frame);
     }
 
