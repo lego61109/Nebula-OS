@@ -14,6 +14,17 @@ self.addEventListener("fetch", (event) => {
 		return;
 	}
 	if ($scramjetController.shouldRoute(event)) {
-		event.respondWith($scramjetController.route(event));
+		event.respondWith($scramjetController.route(event).then(dropClientHints));
 	}
 });
+
+// Sites like play.xbox.com send "Critical-CH": it makes the browser throw the page away
+// and request it again with extra client hints. Through the proxy that restart leaves an
+// empty page, so drop the client-hint headers from proxied responses.
+function dropClientHints(res) {
+	if (!res || !res.headers || !(res.headers.has("critical-ch") || res.headers.has("accept-ch"))) return res;
+	const headers = new Headers(res.headers);
+	headers.delete("critical-ch");
+	headers.delete("accept-ch");
+	return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
