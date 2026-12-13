@@ -120,8 +120,8 @@
     // Free players, looked up by TMDB id. They load inside Nebula Proxy (player mode),
     // so the movie plays right here, through the proxy.
     var SERVERS = [
-        { name: 'VidLink', url: function(id) { return 'https://vidlink.pro/movie/' + id + '?primaryColor=e50914&autoplay=true'; } },
-        { name: 'VidFast', url: function(id) { return 'https://vidfast.pro/movie/' + id + '?autoPlay=true&theme=e50914'; } }
+        { name: 'VidFast', url: function(id) { return 'https://vidfast.pro/movie/' + id + '?autoPlay=true&theme=e50914'; } },
+        { name: 'VidLink', url: function(id) { return 'https://vidlink.pro/movie/' + id + '?primaryColor=e50914&autoplay=true'; } }
     ];
     var PROXY = new URL('../../../Proxy/start.svg', document.baseURI).href;
 
@@ -215,8 +215,9 @@
     // ---------- Player ----------
     var current = null;
     SERVERS.forEach(function(s, i) { $('srv').insertAdjacentHTML('beforeend', '<option value="' + i + '">' + s.name + '</option>'); });
-    $('srv').value = SERVERS[+localStorage.getItem('nm-server')] ? localStorage.getItem('nm-server') : '0';
-    function play(id) {
+    $('srv').value = SERVERS[+localStorage.getItem('nm-server2')] ? localStorage.getItem('nm-server2') : '0';
+    function play(id, retry) {
+        if(!retry) tried = 0;
         current = id;
         closeInfo();
         var m = cache[id] || {};
@@ -231,8 +232,16 @@
         $('pframe').src = 'about:blank';
         current = null;
     }
-    $('srv').onchange = function() { localStorage.setItem('nm-server', this.value); if(current) play(current); };
+    $('srv').onchange = function() { localStorage.setItem('nm-server2', this.value); if(current) play(current); };
     $('pback').onclick = stop;
+    // If a player can't load through the proxy, move on to the next one by itself.
+    var tried = 0;
+    window.addEventListener('message', function(e) {
+        if(!e.data || !e.data.npFailed || current == null) return;
+        if(++tried >= SERVERS.length) { $('ptitle').textContent = 'This movie could not load right now. Try again later.'; return; }
+        $('srv').value = String((+$('srv').value + 1) % SERVERS.length);
+        play(current, true);
+    });
 
     // ---------- Events ----------
     document.addEventListener('click', function(e) {
