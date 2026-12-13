@@ -42,6 +42,25 @@
 	.code b { font: 700 22px Consolas, monospace; letter-spacing: 2px; color: #5eead4; }
 	#inboxState { font-size: 13px; color: #9fb3d9; }
 	#bridge { position: absolute; width: 1px; height: 1px; left: -10px; top: -10px; border: 0; opacity: 0; }
+	.wiz { padding: 26px 24px; gap: 14px; }
+	.wiz h2 { font-size: 22px; color: #fff; }
+	.wiz p { margin: 0; color: #cfdcf5; font-size: 16px; line-height: 1.5; }
+	.step { display: none; flex-direction: column; gap: 14px; }
+	.step.on { display: flex; }
+	.prog { display: flex; gap: 6px; }
+	.prog i { flex: 1; height: 5px; border-radius: 3px; background: #ffffff1f; }
+	.prog i.done { background: #2dd4bf; }
+	.btn.big { font-size: 18px; padding: 14px 22px; align-self: flex-start; }
+	.lbl { font-size: 13px; color: #9fb3d9; margin-bottom: -8px; }
+	.navrow { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
+	.navrow .back { background: transparent; color: #9fb3d9; padding: 10px 6px; }
+	.bigcode { font: 700 40px Consolas, monospace; letter-spacing: 6px; color: #5eead4; }
+	.wait { color: #9fb3d9; font-size: 15px; }
+	.wiz ol { margin: 0; padding-left: 22px; color: #cfdcf5; font-size: 16px; line-height: 1.8; }
+	details#more { margin-top: 6px; }
+	details#more > summary { cursor: pointer; color: #9fb3d9; font-size: 14px; padding: 6px 0; }
+	details#more[open] > summary { margin-bottom: 12px; }
+	details#more > .inner { display: flex; flex-direction: column; gap: 16px; }
 	#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; transition: .2s; background: #2dd4bf; color: #062a2a; font-weight: 700; padding: 8px 16px; border-radius: 20px; pointer-events: none; }
 	#toast.show { opacity: 1; transform: translateX(-50%); }
 	#web { position: fixed; inset: 0; display: none; background: #000; z-index: 10; }
@@ -58,7 +77,74 @@
 <body>
 <main>
 	<h1>Account Helper</h1>
-	<div class="sub">Makes a new email name and a strong password for a free Microsoft account (for Xbox Cloud Gaming, Outlook and more).</div>
+
+	<div class="card wiz" id="wiz">
+		<div class="prog" id="prog"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+		<div class="step" data-s="0">
+			<h2>Make a free Microsoft account</h2>
+			<p>You need one to play Fortnite in Nebula. It takes about 2 minutes, and this guide shows you one step at a time.</p>
+			<button class="btn main big" id="wStart">Start</button>
+		</div>
+
+		<div class="step" data-s="1">
+			<h2>1. Your new email and password</h2>
+			<div class="wait" id="wMaking">Making your email...</div>
+			<div id="wMade" style="display:none; flex-direction:column; gap:14px">
+				<div class="lbl">Email</div>
+				<div class="out"><code id="wEmail1"></code><button class="btn" data-copy="wEmail1">Copy</button></div>
+				<div class="lbl">Password</div>
+				<div class="out"><code id="wPass1"></code><button class="btn" data-copy="wPass1">Copy</button></div>
+				<p><b>Write both down on paper now.</b> You'll need them to sign in.</p>
+			</div>
+			<div class="navrow"><button class="btn main big" id="wNext1" disabled>Next</button><button class="btn back" data-back>Back</button></div>
+		</div>
+
+		<div class="step" data-s="2">
+			<h2>2. Open Microsoft sign-up</h2>
+			<p>Press the button to open Microsoft's page in a new tab. Then <b>paste your email</b> there and press <b>Next</b>.</p>
+			<div class="out"><code id="wEmail2"></code><button class="btn" data-copy="wEmail2">Copy</button></div>
+			<button class="btn main big" id="wOpen">Open Microsoft sign-up</button>
+			<div class="navrow"><button class="btn big" id="wNext2">I pressed Next</button><button class="btn back" data-back>Back</button></div>
+		</div>
+
+		<div class="step" data-s="3">
+			<h2>3. Copy your code</h2>
+			<p>Microsoft is emailing you a code. It shows up here.</p>
+			<div class="wait" id="wWait">Waiting for Microsoft's email...</div>
+			<div id="wGot" style="display:none; align-items:center; gap:14px"><span class="bigcode" id="wCode"></span><button class="btn" data-copy="wCode">Copy</button></div>
+			<p>Paste the code on Microsoft's page and press <b>Next</b>.</p>
+			<div class="navrow"><button class="btn big" id="wNext3">Next</button><button class="btn back" data-back>Back</button></div>
+		</div>
+
+		<div class="step" data-s="4">
+			<h2>4. Paste your password</h2>
+			<p>Microsoft asks you to make a password. Copy this one, paste it there and press <b>Next</b>.</p>
+			<div class="out"><code id="wPass4"></code><button class="btn" data-copy="wPass4">Copy</button></div>
+			<div class="navrow"><button class="btn big" id="wNext4">Next</button><button class="btn back" data-back>Back</button></div>
+		</div>
+
+		<div class="step" data-s="5">
+			<h2>5. Finish on Microsoft's page</h2>
+			<ol>
+				<li>Enter your birth date and country.</li>
+				<li>Enter a first and last name.</li>
+				<li>For "prove you're human": press and hold the button until it finishes.</li>
+			</ol>
+			<div class="navrow"><button class="btn main big" id="wNext5">My account is made</button><button class="btn back" data-back>Back</button></div>
+		</div>
+
+		<div class="step" data-s="6">
+			<h2>You're done!</h2>
+			<p>Open <b>Fortnite</b> in Nebula and sign in with:</p>
+			<div class="out"><code id="wEmail6"></code><button class="btn" data-copy="wEmail6">Copy</button></div>
+			<div class="out"><code id="wPass6"></code><button class="btn" data-copy="wPass6">Copy</button></div>
+			<p>Keep them written down. This email inbox is temporary, so don't lose the password.</p>
+			<div class="navrow"><button class="btn big" id="wAgain">Make another account</button></div>
+		</div>
+	</div>
+
+	<details id="more"><summary>More options</summary><div class="inner">
 
 	<div class="card">
 		<h2>Email address</h2>
@@ -107,11 +193,12 @@
 			<li>Press <b>Open Microsoft sign-up</b> below. The email and password are filled in for you.</li>
 			<li>Press <b>Next</b> on each page. If Microsoft says the email is taken, go Back, press New email and try again.</li>
 			<li>Finish the remaining steps yourself (birth date, name and Microsoft's "are you human" check).</li>
-			<li><b>Write the email and password down</b> somewhere safe. This app doesn't save them.</li>
+			<li><b>Write the email and password down</b> somewhere safe.</li>
 		</ol>
 		<div class="row"><button class="btn main" id="signup">Open Microsoft sign-up</button><button class="btn" id="signupTab">Open sign-up in a normal tab</button></div>
 		<div class="note">If the "press and hold" check keeps failing, use <b>Open sign-up in a normal tab</b>. It opens Microsoft's real page outside the proxy, where the check works. Copy the email and password from here and paste them there. Then sign in to Fortnite in Nebula with the new account.</div>
 	</div>
+	</div></details>
 </main>
 <div id="web"><div id="webBar"><span>Email</span><code id="barEmail"></code><button class="btn" data-copy="barEmail">Copy</button><span>Password</span><code id="barPass"></code><button class="btn" data-copy="barPass">Copy</button><span class="sp"></span><button class="btn" id="barTab">Normal tab</button><button class="btn" id="webBack">Back</button></div><iframe id="webFrame" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>
 <iframe id="bridge" title="" aria-hidden="true" tabindex="-1"></iframe>
@@ -251,6 +338,7 @@
 		if (!el) { el = document.createElement('div'); el.className = 'mail'; el.id = 'm-' + m.id; $('mails').insertBefore(el, $('mails').firstChild); }
 		var text = full ? (full.text || '') : (m.intro || '');
 		var code = findCode((m.subject || '') + ' ' + text);
+		if (code && window.onCode) window.onCode(code);
 		el.innerHTML = '<div class="from">' + esc(m.from && (m.from.name || m.from.address)) + '</div><div class="subj">' + esc(m.subject) + '</div>'
 			+ (code ? '<div class="code">Code: <b>' + esc(code) + '</b><button class="btn">Copy</button></div>' : '')
 			+ '<div class="body">' + esc(text.trim().slice(0, 2000)) + '</div>';
@@ -273,9 +361,9 @@
 			inboxMsg('Could not check the inbox (' + e.message + '). Trying again...');
 		}).then(function () { if (inbox) pollT = setTimeout(poll, 5000); });
 	}
-	$('inboxNew').onclick = function () {
-		var b = this; b.disabled = true; inboxMsg('Making an inbox...');
-		api('GET', '/domains').then(function (d) {
+	function makeInbox() {
+		inboxMsg('Making an inbox...');
+		return api('GET', '/domains').then(function (d) {
 			var doms = (members(d)).filter(function (x) { return x.isActive; });
 			if (!doms.length) throw new Error('no domains available');
 			var pw = ''; for (var i = 0; i < 20; i++) pw += pick(LOWER + UPPER + DIGIT);
@@ -291,8 +379,11 @@
 			return attempt();
 		}).then(login).then(function () {
 			seen = {}; $('mails').innerHTML = ''; showInbox(); poll();
-		}).catch(function (e) { inbox = null; localStorage.removeItem('nah-inbox'); showInbox(); inboxMsg('Could not make an inbox: ' + e.message); })
-		.then(function () { b.disabled = false; });
+		}).catch(function (e) { inbox = null; localStorage.removeItem('nah-inbox'); showInbox(); inboxMsg('Could not make an inbox: ' + e.message); throw e; });
+	}
+	$('inboxNew').onclick = function () {
+		var b = this; b.disabled = true;
+		makeInbox().catch(function () {}).then(function () { b.disabled = false; });
 	};
 	$('inboxUse').onclick = function () { if (!inbox) return; $('email').textContent = inbox.address; updateBookmark(); toast('Sign-up will use the temp inbox'); };
 	$('inboxDel').onclick = function () {
@@ -303,6 +394,56 @@
 
 	window.updateBm = updateBookmark;
 	makeEmail(); makePass();
+
+	// ---- Step-by-step guide ----
+	var wiz = { step: 0, email: '', pass: '', code: '' };
+	try { var sv = JSON.parse(localStorage.getItem('nah-wiz') || 'null'); if (sv && typeof sv.step === 'number') wiz = sv; } catch (e) {}
+	function save() { localStorage.setItem('nah-wiz', JSON.stringify(wiz)); }
+	function fill() {
+		['wEmail1', 'wEmail2', 'wEmail6'].forEach(function (id) { $(id).textContent = wiz.email; });
+		['wPass1', 'wPass4', 'wPass6'].forEach(function (id) { $(id).textContent = wiz.pass; });
+		$('wCode').textContent = wiz.code;
+		$('wGot').style.display = wiz.code ? 'flex' : 'none';
+		$('wWait').style.display = wiz.code ? 'none' : '';
+		$('wMade').style.display = wiz.email ? 'flex' : 'none';
+		$('wMaking').style.display = wiz.email ? 'none' : '';
+		$('wNext1').disabled = !wiz.email;
+	}
+	function go(n) {
+		wiz.step = n; save(); fill();
+		document.querySelectorAll('.step').forEach(function (el) { el.classList.toggle('on', +el.dataset.s === n); });
+		document.querySelectorAll('#prog i').forEach(function (el, i) { el.classList.toggle('done', i < n); });
+		$('prog').style.display = n === 0 ? 'none' : '';
+	}
+	window.onCode = function (code) { if (wiz.email && inbox && inbox.address === wiz.email && code !== wiz.code) { wiz.code = code; save(); fill(); } };
+	function startAccount() {
+		wiz = { step: 1, email: '', pass: '', code: '' }; go(1);
+		$('wMaking').textContent = 'Making your email...';
+		var old = inbox; if (old) { inbox = null; localStorage.removeItem('nah-inbox'); clearTimeout(pollT); seen = {}; $('mails').innerHTML = ''; }
+		makeInbox().then(function () {
+			if (!$('sym').checked) $('sym').checked = true;
+			makePass();
+			$('email').textContent = inbox.address; updateBookmark();
+			wiz.email = inbox.address; wiz.pass = $('pass').textContent; save(); fill();
+		}).catch(function (e) {
+			$('wMaking').innerHTML = 'Could not make your email (' + esc(e.message) + '). <button class="btn" id="wRetry">Try again</button>';
+			$('wRetry').onclick = startAccount;
+		});
+	}
+	$('wStart').onclick = startAccount;
+	$('wAgain').onclick = function () { wiz = { step: 0, email: '', pass: '', code: '' }; go(0); };
+	$('wNext1').onclick = function () { go(2); };
+	$('wOpen').onclick = function () {
+		var t = window.open('https://signup.live.com/', '_blank');
+		if (t) { try { t.opener = null; } catch (e) {} } else toast('Pop-up blocked: open signup.live.com yourself');
+	};
+	$('wNext2').onclick = function () { go(3); };
+	$('wNext3').onclick = function () { go(4); };
+	$('wNext4').onclick = function () { go(5); };
+	$('wNext5').onclick = function () { go(6); };
+	document.querySelectorAll('[data-back]').forEach(function (b) { b.onclick = function () { go(Math.max(0, wiz.step - 1)); }; });
+	if (wiz.step >= 1 && !wiz.email) wiz.step = 0;
+	go(wiz.step);
 })();
 </script>
 </body>
