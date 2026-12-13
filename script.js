@@ -77,9 +77,9 @@ var STORE_CATALOG = {
         description: 'Search and watch YouTube videos. Videos play right inside the app through Nebula Proxy, even where YouTube is blocked.'
     },
     'fortnite': {
-        title: 'Fortnite', subtitle: 'Nebula Cloud', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '6 KB', age: '12+',
+        title: 'Fortnite', subtitle: 'Xbox Cloud Gaming', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '6 KB', age: '12+',
         path: 'script/Apps/Fortnite/index.html', icon: 'script/Apps/Fortnite/icon.svg', allow: 'autoplay; fullscreen; gamepad; microphone; clipboard-read; clipboard-write; encrypted-media; keyboard-map',
-        description: 'Play Fortnite streamed from your own gaming PC with Nebula Cloud. Your PC must be on with Nebula Cloud running.'
+        description: 'Play Fortnite free with Xbox Cloud Gaming through Nebula Proxy, with the game video sent through Nebula Relay. Needs a free Microsoft account.'
     },
     'term': {
         title: 'Spotify', subtitle: 'Nebula Music', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '44 KB', age: '4+',

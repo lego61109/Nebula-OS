@@ -376,11 +376,51 @@
 			if (Date.now() - start > 35000) { clearInterval(iv); parent.postMessage({ npFailed: "stalled" }, "*"); }
 		}, 2000);
 	}
+	// Relay mode: the Fortnite app sends {npRelay: iceServers} (TURN logins from Nebula Relay).
+	// Cloud gaming video (WebRTC) can't travel through the proxy itself, so every
+	// RTCPeerConnection in the proxied pages is switched to "relay only": its video
+	// then goes through turn.cloudflare.com instead of straight to the game servers.
+	let relayServers = null, relayTimer = 0;
+	function relayConfig(c) { return Object.assign({}, c || {}, { iceServers: relayServers, iceTransportPolicy: "relay" }); }
+	function patchRTC(w, depth) {
+		try {
+			const P = w.RTCPeerConnection;
+			if (P && !P.prototype.__npRelay) {
+				const proto = P.prototype;
+				const setConf = proto.setConfiguration;
+				const force = (pc) => {
+					if (pc.__npRelayed || !relayServers) return;
+					pc.__npRelayed = true;
+					try { setConf.call(pc, relayConfig(pc.getConfiguration())); } catch (err) { console.warn("Nebula relay:", err); }
+				};
+				proto.setConfiguration = function (c) { this.__npRelayed = true; return setConf.call(this, relayServers ? relayConfig(c) : c); };
+				for (const name of ["createOffer", "createAnswer", "setLocalDescription", "setRemoteDescription"]) {
+					const orig = proto[name];
+					proto[name] = function () { force(this); return orig.apply(this, arguments); };
+				}
+				// Also catch peer connections created after the patch, in case the page never calls the methods above first.
+				w.RTCPeerConnection = new Proxy(P, { construct(T, args) { const pc = Reflect.construct(T, [relayServers ? relayConfig(args[0]) : args[0]].concat(args.slice(1))); pc.__npRelayed = !!relayServers; return pc; } });
+				Object.defineProperty(proto, "__npRelay", { value: true });
+			}
+		} catch {}
+		if (depth < 4) try { for (let i = 0; i < w.frames.length; i++) patchRTC(w.frames[i], depth + 1); } catch {}
+	}
+	function startRelay(servers) {
+		relayServers = servers;
+		clearInterval(relayTimer);
+		const tick = () => { const el = $("frames").querySelector("iframe"); try { if (el && el.contentWindow) patchRTC(el.contentWindow, 0); } catch {} };
+		tick();
+		relayTimer = setInterval(tick, 250);
+	}
 	ready.catch((err) => { if (document.body.classList.contains("player")) $("ptext").textContent = "Proxy failed to start: " + (err && err.message || err); });
 	window.addEventListener("hashchange", playFromHash);
 	window.addEventListener("message", (e) => {
 		if (e.data && typeof e.data.npPlay === "string") { location.hash = "play=" + encodeURIComponent(e.data.npPlay); }
 		if (e.data && typeof e.data.npYouTube === "string") { location.hash = "yt=" + e.data.npYouTube; }
+		if (e.data && Array.isArray(e.data.npRelay)) {
+			const ok = e.data.npRelay.filter((x) => x && x.urls && typeof x.username === "string" && typeof x.credential === "string");
+			if (ok.length) startRelay(ok);
+		}
 	});
 	playFromHash();
 
