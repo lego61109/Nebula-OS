@@ -32,6 +32,7 @@
 	.steps ol { margin: 4px 0 0; padding-left: 20px; }
 	.steps b { color: #fff; }
 	.note { font-size: 12px; color: #8aa0c8; }
+	.bm { display: inline-block; padding: 9px 14px; border-radius: 10px; background: #f59e0b; color: #1f1300; font-weight: 700; text-decoration: none; cursor: grab; }
 	#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; transition: .2s; background: #2dd4bf; color: #062a2a; font-weight: 700; padding: 8px 16px; border-radius: 20px; pointer-events: none; }
 	#toast.show { opacity: 1; transform: translateX(-50%); }
 	#web { position: fixed; inset: 0; display: none; background: #000; z-index: 10; }
@@ -73,6 +74,16 @@
 	</div>
 
 	<div class="card steps">
+		<h2>Auto-fill on the real sign-up page</h2>
+		<ol>
+			<li>Show your bookmarks bar (Ctrl+Shift+B), then <b>drag this button onto it</b>: <a class="bm" id="bm" href="#">Nebula Auto-fill</a></li>
+			<li>Press <b>Open sign-up in a normal tab</b> below.</li>
+			<li>On Microsoft's page, click <b>Nebula Auto-fill</b> in your bookmarks bar. It fills the email now and the password on the next page.</li>
+		</ol>
+		<div class="note">The bookmark holds the email and password shown above. If you make new ones, drag it again (and delete the old one). Delete it when you're done, since anyone using this browser could see it. Some school computers block bookmarks like this.</div>
+	</div>
+
+	<div class="card steps">
 		<h2>Make the account</h2>
 		<ol>
 			<li>Press <b>Open Microsoft sign-up</b> below. The email and password are filled in for you.</li>
@@ -103,6 +114,7 @@
 		var user = base ? base + '.' + pick(NOUN) : pick(ADJ) + '.' + pick(NOUN);
 		user += (rand(9000) + 1000);
 		$('email').textContent = user + '@' + $('domain').value;
+		if (window.updateBm) updateBm();
 	}
 
 	var LOWER = 'abcdefghijkmnopqrstuvwxyz', UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ', DIGIT = '23456789', SYM = '!@#$%^&*-_=+?';
@@ -113,9 +125,22 @@
 		while (chars.length < len) chars.push(pick(all));
 		for (var i = chars.length - 1; i > 0; i--) { var j = rand(i + 1), t = chars[i]; chars[i] = chars[j]; chars[j] = t; }
 		$('pass').textContent = chars.join('');
+		if (window.updateBm) updateBm();
 		var bits = Math.round(len * Math.log2(all.length));
 		$('strength').innerHTML = 'Strength: <b>' + (bits >= 100 ? 'Very strong' : bits >= 75 ? 'Strong' : 'Good') + '</b> (about ' + bits + ' bits)';
 	}
+
+	function bookmarklet(email, pass) {
+		var code = '(function(){var E=' + JSON.stringify(email) + ',P=' + JSON.stringify(pass) + ';'
+			+ 'if(location.hostname!=="signup.live.com"){alert("Open this on signup.live.com (Microsoft sign-up).");return}'
+			+ 'function f(el,v){var s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;el.focus();s.call(el,v);'
+			+ 'el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));el.setAttribute("data-nf","1")}'
+			+ 'var n=0,t=setInterval(function(){var e=document.querySelector("input[type=email]:not([data-nf]),input[name=email]:not([data-nf])");if(e&&!e.value)f(e,E);'
+			+ 'var p=document.querySelector("input[type=password][autocomplete=new-password]:not([data-nf])");if(p&&!p.value)f(p,P);if(++n>1200)clearInterval(t)},500)})();';
+		return 'javascript:' + encodeURIComponent(code);
+	}
+	function updateBookmark() { $('bm').href = bookmarklet($('email').textContent, $('pass').textContent); }
+	$('bm').onclick = function (e) { e.preventDefault(); toast('Drag it to your bookmarks bar'); };
 
 	function toast(t) { var e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('show'); }, 1200); }
 	function copy(id) {
@@ -151,6 +176,7 @@
 	$('barTab').onclick = openTab;
 	$('webBack').onclick = function () { $('web').classList.remove('open'); $('webFrame').onload = null; $('webFrame').src = 'about:blank'; };
 
+	window.updateBm = updateBookmark;
 	makeEmail(); makePass();
 })();
 </script>
