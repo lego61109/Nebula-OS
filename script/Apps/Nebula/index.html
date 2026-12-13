@@ -76,6 +76,10 @@
     .pbar b { font-size: 16px; }
     .pbar select { margin-left: auto; height: 32px; border-radius: 6px; background: #000a; color: #fff; border: 1px solid #ffffff40; padding: 0 10px; }
     .pbar label { font-size: 12px; color: #bbb; }
+    #pmsg { position: absolute; inset: 0; z-index: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #000; text-align: center; padding: 20px; }
+    #pmsg.show { display: flex; }
+    #pmsg b { font-size: 20px; } #pmsg span { color: var(--dim); font-size: 14px; }
+    #pmsg button { margin-top: 6px; height: 40px; padding: 0 22px; border-radius: 6px; background: #fff; color: #000; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -105,6 +109,7 @@
         <label for="srv">Server</label>
         <select id="srv"></select>
     </div>
+    <div id="pmsg"><b>This movie isn't available right now.</b><span>Every player was tried. Pick another movie, or try this one again later.</span><button id="pmsgback">Back to movies</button></div>
     <iframe id="pframe" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
 </div>
 
@@ -215,9 +220,11 @@
     // ---------- Player ----------
     var current = null;
     SERVERS.forEach(function(s, i) { $('srv').insertAdjacentHTML('beforeend', '<option value="' + i + '">' + s.name + '</option>'); });
-    $('srv').value = SERVERS[+localStorage.getItem('nm-server2')] ? localStorage.getItem('nm-server2') : '0';
+    var savedSrv = localStorage.getItem('nm-server2');
+    $('srv').value = savedSrv && SERVERS[+savedSrv] ? savedSrv : '0';
     function play(id, retry) {
         if(!retry) tried = 0;
+        $('pmsg').classList.remove('show');
         current = id;
         closeInfo();
         var m = cache[id] || {};
@@ -234,11 +241,12 @@
     }
     $('srv').onchange = function() { localStorage.setItem('nm-server2', this.value); if(current) play(current); };
     $('pback').onclick = stop;
+    $('pmsgback').onclick = stop;
     // If a player can't load through the proxy, move on to the next one by itself.
     var tried = 0;
     window.addEventListener('message', function(e) {
         if(!e.data || !e.data.npFailed || current == null) return;
-        if(++tried >= SERVERS.length) { $('ptitle').textContent = 'This movie could not load right now. Try again later.'; return; }
+        if(++tried >= SERVERS.length) { $('pmsg').classList.add('show'); $('pframe').src = 'about:blank'; return; }
         $('srv').value = String((+$('srv').value + 1) % SERVERS.length);
         play(current, true);
     });

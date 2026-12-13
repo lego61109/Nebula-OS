@@ -311,10 +311,31 @@
 				if (/Internal Service Worker Error|Sorry, you have been blocked|Error code 52\d/.test(text) && parent !== window) {
 					parent.postMessage({ npFailed: text }, "*");
 				}
+				else if (parent !== window) watchForVideo(el);
 			}, { once: true });
 			setTimeout(() => document.body.classList.add("loaded"), 12000);
 		});
 		return true;
+	}
+	// Some players sit on "loading" forever for some movies. If no video has any picture
+	// after 35 seconds, tell the app so it can try the next player.
+	function watchForVideo(el) {
+		const start = Date.now();
+		const videos = (w, depth) => {
+			let out = [];
+			try {
+				out = Array.from(w.document.querySelectorAll("video"));
+				if (depth < 3) for (let i = 0; i < w.frames.length; i++) out = out.concat(videos(w.frames[i], depth + 1));
+			} catch {}
+			return out;
+		};
+		const iv = setInterval(() => {
+			let w;
+			try { w = el.contentWindow; } catch {}
+			if (!w || !document.body.classList.contains("player")) return clearInterval(iv);
+			if (videos(w, 0).some((v) => v.readyState >= 2 || v.currentTime > 0)) return clearInterval(iv);
+			if (Date.now() - start > 35000) { clearInterval(iv); parent.postMessage({ npFailed: "stalled" }, "*"); }
+		}, 2000);
 	}
 	ready.catch((err) => { if (document.body.classList.contains("player")) $("ptext").textContent = "Proxy failed to start: " + (err && err.message || err); });
 	window.addEventListener("hashchange", playFromHash);
