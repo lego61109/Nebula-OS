@@ -78,8 +78,8 @@ var STORE_CATALOG = {
     },
     'fortnite': {
         title: 'Fortnite', subtitle: 'Cloud gaming', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '6 KB', age: '12+',
-        path: 'script/Apps/Fortnite/index.html', icon: 'script/Apps/Fortnite/icon.svg', allow: 'autoplay; fullscreen; gamepad; microphone; clipboard-read; clipboard-write; encrypted-media',
-        description: 'Play Fortnite free with Xbox Cloud Gaming or GeForce NOW, streamed right inside Nebula through Nebula Proxy. Needs a free Microsoft or NVIDIA account.'
+        path: 'script/Apps/Fortnite/index.html', icon: 'script/Apps/Fortnite/icon.svg', allow: 'autoplay; fullscreen; gamepad; microphone; clipboard-read; clipboard-write; encrypted-media; keyboard-map',
+        description: 'Play Fortnite free with CloudMoon cloud gaming, streamed right inside Nebula, directly or through Nebula Proxy. Needs a free CloudMoon account.'
     },
     'term': {
         title: 'Spotify', subtitle: 'Nebula Music', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '44 KB', age: '4+',
