@@ -130,6 +130,7 @@
 	function start() {
 		$('msg').textContent = '';
 		document.body.classList.add('playing');
+		playStart = Date.now();
 		var f = $('gframe');
 		getRelay().then(function (r) {
 			// Tell the proxy to send the game video through the relay. start.svg reloads
@@ -148,17 +149,22 @@
 	// What the proxy reports about the Xbox page and its game video connection.
 	function showStat(text, bad, detail) {
 		var g = $('gstat');
-		if (!text) { g.className = ''; return; }
+		if (!text && !detail) { g.className = ''; return; }
 		g.className = 'show' + (bad ? ' bad' : '');
 		g.textContent = text;
 		if (detail) { var sm = document.createElement('small'); sm.textContent = detail; g.appendChild(sm); }
 	}
+	var playStart = 0;
 	function onRtc(r) {
 		var c = r.cands || {};
 		var detail = 'Relay ' + (r.relayOn ? 'on' : 'off') + (r.conns ? ' · video connection: ' + r.state + ' · candidates: relay ' + (c.relay || 0) + ', direct ' + ((c.host || 0) + (c.srflx || 0)) : '') + (r.error && !c.relay ? ' · relay error: ' + r.error : '');
 		if (r.video && r.video.w > 0 && r.state === 'connected') return showStat('');
-		// No open game connection yet (Xbox also opens and closes a quick test one): show nothing.
-		if (!r.conns || r.state === 'closed') return showStat('');
+		// No open game connection yet (Xbox also opens and closes a quick test one).
+		// After a while, say which page is showing, so a black screen can be explained.
+		if (!r.conns || r.state === 'closed') {
+			if (Date.now() - playStart < 15000 || r.text) return showStat('');
+			return showStat('Xbox\'s page is blank. Press Reconnect to load it again.', false, 'Page: ' + (r.where || 'not loaded') + ' · ' + detail);
+		}
 		if (r.state === 'failed' || r.ice === 'failed') {
 			if (r.relay && !c.relay) return showStat('The relay didn\'t accept the login, so the game video can\'t connect. Check the username and password in Relay settings.', true, detail);
 			if (r.relay) return showStat('The game video couldn\'t connect through the relay. Press Reconnect, or try another relay.', true, detail);

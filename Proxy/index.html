@@ -429,11 +429,15 @@
 		try {
 			const w = el.contentWindow;
 			page = w.location.hostname + " " + (w.document.title || "");
+			// For the app's "stuck" note: where the page is and what it says (no query string, which can hold sign-in codes).
+			var where = "";
+			try { const m = /\/sj\/[^/]+\/[^/]+\/(.+)$/.exec(w.location.pathname); const u = new URL(m ? decodeURIComponent(m[1]) : w.location.href); where = u.hostname + u.pathname.slice(0, 60); } catch {}
+			var text = w.document.body ? w.document.body.innerText.replace(/\s+/g, " ").trim().slice(0, 120) : "";
 			const v = Array.from(w.document.querySelectorAll("video")).find((x) => x.videoWidth > 0 || x.srcObject);
 			if (v) video = { ready: v.readyState, w: v.videoWidth, h: v.videoHeight };
 		} catch {}
 		const last = rtcConns.filter((c) => c.pc.connectionState !== "closed").pop() || rtcConns[rtcConns.length - 1];
-		const r = { page, conns: rtcConns.length, relayOn: !!relayServers, video };
+		const r = { page, where: typeof where === "string" ? where : "", text: typeof text === "string" ? text : "", conns: rtcConns.length, relayOn: !!relayServers, video };
 		if (last) Object.assign(r, { state: last.pc.connectionState, ice: last.pc.iceConnectionState, relay: last.relay, cands: last.cands, gatherDone: last.gatherDone, error: last.error });
 		if (parent !== window) parent.postMessage({ npRtc: r }, "*");
 	}
