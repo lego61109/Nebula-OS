@@ -529,6 +529,7 @@
 	// is answered with {npFetchRes: {id, status, text} | {id, error}}, fetched through the proxy
 	// so a network filter only sees the proxy server. Limited to the mail service it serves.
 	const BRIDGE_HOSTS = ["api.mail.tm"];
+	if (location.hash === "#bridge" && parent !== window) ready.then(() => parent.postMessage({ npBridgeReady: true }, "*"), () => {});
 	async function bridgeFetch(req) {
 		const url = new URL(req.url);
 		if (url.protocol !== "https:" || !BRIDGE_HOSTS.includes(url.hostname)) throw new Error("not allowed");

@@ -196,7 +196,7 @@
 	$('webBack').onclick = function () { $('web').classList.remove('open'); $('webFrame').onload = null; $('webFrame').src = 'about:blank'; };
 
 	// ---- Temp inbox (mail.tm), requested through the proxy page's fetch bridge ----
-	var API = 'https://api.mail.tm', BRIDGE = new URL('../../../Proxy/index.html', document.baseURI).href;
+	var API = 'https://api.mail.tm', BRIDGE = new URL('../../../Proxy/start.svg#bridge', document.baseURI).href;
 	var bridgeReady = null, pending = {}, reqId = 0, inbox = null, seen = {}, pollT = null;
 	try { inbox = JSON.parse(localStorage.getItem('nah-inbox') || 'null'); } catch (e) {}
 	window.addEventListener('message', function (e) {
@@ -204,7 +204,12 @@
 		if (r && pending[r.id]) { pending[r.id](r); delete pending[r.id]; }
 	});
 	function viaBridge(req) {
-		if (!bridgeReady) bridgeReady = new Promise(function (res) { var f = $('bridge'); f.onload = function () { res(f.contentWindow); }; f.src = BRIDGE; });
+		// start.svg sets up the proxy's worker and then reloads into the proxy page, which says when it's ready
+		if (!bridgeReady) bridgeReady = new Promise(function (res, rej) {
+			var f = $('bridge'), t = setTimeout(function () { bridgeReady = null; rej(new Error('Nebula Proxy did not start')); }, 45000);
+			window.addEventListener('message', function on(e) { if (e.source === f.contentWindow && e.data && e.data.npBridgeReady) { clearTimeout(t); window.removeEventListener('message', on); res(f.contentWindow); } });
+			f.src = BRIDGE;
+		});
 		return bridgeReady.then(function (w) {
 			return new Promise(function (res, rej) {
 				var id = ++reqId; req.id = id;
