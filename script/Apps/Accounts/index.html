@@ -33,6 +33,15 @@
 	.steps b { color: #fff; }
 	.note { font-size: 12px; color: #8aa0c8; }
 	.bm { display: inline-block; padding: 9px 14px; border-radius: 10px; background: #f59e0b; color: #1f1300; font-weight: 700; text-decoration: none; cursor: grab; }
+	#mails { display: flex; flex-direction: column; gap: 8px; }
+	.mail { background: #00000033; border: 1px solid #ffffff1a; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+	.mail .from { color: #9fb3d9; font-size: 12px; }
+	.mail .subj { font-weight: 600; margin: 2px 0; }
+	.mail .body { color: #cbd6ee; font-size: 13px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; margin-top: 6px; }
+	.code { display: inline-flex; gap: 8px; align-items: center; margin-top: 6px; }
+	.code b { font: 700 22px Consolas, monospace; letter-spacing: 2px; color: #5eead4; }
+	#inboxState { font-size: 13px; color: #9fb3d9; }
+	#bridge { position: absolute; width: 1px; height: 1px; left: -10px; top: -10px; border: 0; opacity: 0; }
 	#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; transition: .2s; background: #2dd4bf; color: #062a2a; font-weight: 700; padding: 8px 16px; border-radius: 20px; pointer-events: none; }
 	#toast.show { opacity: 1; transform: translateX(-50%); }
 	#web { position: fixed; inset: 0; display: none; background: #000; z-index: 10; }
@@ -60,6 +69,15 @@
 		<div class="out"><code id="email"></code><button class="btn" data-copy="email">Copy</button></div>
 		<div class="row"><button class="btn" id="newEmail">New email</button></div>
 		<div class="note">This is a suggestion: Microsoft makes the address when you create the account. If it's taken, press New email.</div>
+	</div>
+
+	<div class="card">
+		<h2>Temp inbox (for sign-up codes)</h2>
+		<div class="out"><code id="inboxAddr">No inbox yet</code><button class="btn" data-copy="inboxAddr">Copy</button></div>
+		<div class="row"><button class="btn main" id="inboxNew">Make temp inbox</button><button class="btn" id="inboxUse">Use as sign-up email</button><button class="btn" id="inboxDel">Delete inbox</button></div>
+		<div id="inboxState"></div>
+		<div id="mails"></div>
+		<div class="note">A free inbox from mail.tm (if your network blocks it, the app tries Nebula Proxy). Codes show up here within a minute. Only this browser can read it, and the inbox is temporary: if you lose it, you can't get codes for that account again, so for an account you care about use your real email.</div>
 	</div>
 
 	<div class="card">
@@ -96,6 +114,7 @@
 	</div>
 </main>
 <div id="web"><div id="webBar"><span>Email</span><code id="barEmail"></code><button class="btn" data-copy="barEmail">Copy</button><span>Password</span><code id="barPass"></code><button class="btn" data-copy="barPass">Copy</button><span class="sp"></span><button class="btn" id="barTab">Normal tab</button><button class="btn" id="webBack">Back</button></div><iframe id="webFrame" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>
+<iframe id="bridge" title="" aria-hidden="true" tabindex="-1"></iframe>
 <div id="toast">Copied</div>
 <script>
 (function () {
@@ -175,6 +194,107 @@
 	$('signupTab').onclick = openTab;
 	$('barTab').onclick = openTab;
 	$('webBack').onclick = function () { $('web').classList.remove('open'); $('webFrame').onload = null; $('webFrame').src = 'about:blank'; };
+
+	// ---- Temp inbox (mail.tm), requested through the proxy page's fetch bridge ----
+	var API = 'https://api.mail.tm', BRIDGE = new URL('../../../Proxy/index.html', document.baseURI).href;
+	var bridgeReady = null, pending = {}, reqId = 0, inbox = null, seen = {}, pollT = null;
+	try { inbox = JSON.parse(localStorage.getItem('nah-inbox') || 'null'); } catch (e) {}
+	window.addEventListener('message', function (e) {
+		var r = e.data && e.data.npFetchRes;
+		if (r && pending[r.id]) { pending[r.id](r); delete pending[r.id]; }
+	});
+	function viaBridge(req) {
+		if (!bridgeReady) bridgeReady = new Promise(function (res) { var f = $('bridge'); f.onload = function () { res(f.contentWindow); }; f.src = BRIDGE; });
+		return bridgeReady.then(function (w) {
+			return new Promise(function (res, rej) {
+				var id = ++reqId; req.id = id;
+				var t = setTimeout(function () { delete pending[id]; rej(new Error('timeout')); }, 30000);
+				pending[id] = function (r) { clearTimeout(t); r.error ? rej(new Error(r.error)) : res(r); };
+				w.postMessage({ npFetch: req }, '*');
+			});
+		});
+	}
+	function api(method, path, body, token) {
+		var headers = { 'Accept': 'application/json' };
+		if (body) headers['Content-Type'] = 'application/json';
+		if (token) headers['Authorization'] = 'Bearer ' + token;
+		var req = { url: API + path, method: method, headers: headers, body: body ? JSON.stringify(body) : undefined };
+		// straight to mail.tm first; if this network blocks it, go through Nebula Proxy
+		return fetch(req.url, { method: method, headers: headers, body: req.body })
+			.then(function (r) { return r.text().then(function (t) { return { status: r.status, text: t }; }); })
+			.catch(function () { return viaBridge(req); })
+			.then(function (r) {
+			var data = null; try { data = r.text ? JSON.parse(r.text) : null; } catch (e) {}
+			if (r.status >= 400) { var err = new Error((data && (data.detail || data.message)) || ('error ' + r.status)); err.status = r.status; throw err; }
+			return data;
+		});
+	}
+	function members(d) { return Array.isArray(d) ? d : (d && d['hydra:member']) || []; }
+	function inboxMsg(t) { $('inboxState').textContent = t; }
+	function showInbox() {
+		$('inboxAddr').textContent = inbox ? inbox.address : 'No inbox yet';
+		$('inboxUse').disabled = $('inboxDel').disabled = !inbox;
+		if (!inbox) { $('mails').innerHTML = ''; inboxMsg(''); }
+	}
+	function login() {
+		return api('POST', '/token', { address: inbox.address, password: inbox.password }).then(function (d) { inbox.token = d.token; localStorage.setItem('nah-inbox', JSON.stringify(inbox)); });
+	}
+	function findCode(text) { var m = /(?:^|[^\d])(\d{4,8})(?!\d)/.exec(text || ''); return m ? m[1] : ''; }
+	function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+	function renderMail(m, full) {
+		var el = document.getElementById('m-' + m.id);
+		if (!el) { el = document.createElement('div'); el.className = 'mail'; el.id = 'm-' + m.id; $('mails').insertBefore(el, $('mails').firstChild); }
+		var text = full ? (full.text || '') : (m.intro || '');
+		var code = findCode((m.subject || '') + ' ' + text);
+		el.innerHTML = '<div class="from">' + esc(m.from && (m.from.name || m.from.address)) + '</div><div class="subj">' + esc(m.subject) + '</div>'
+			+ (code ? '<div class="code">Code: <b>' + esc(code) + '</b><button class="btn">Copy</button></div>' : '')
+			+ '<div class="body">' + esc(text.trim().slice(0, 2000)) + '</div>';
+		var b = el.querySelector('.code button');
+		if (b) b.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Code: ' + code); }); };
+	}
+	function poll() {
+		clearTimeout(pollT);
+		if (!inbox) return;
+		var run = function () { return api('GET', '/messages', null, inbox.token); };
+		run().catch(function (e) { if (e.status === 401) return login().then(run); throw e; }).then(function (d) {
+			var list = members(d);
+			inboxMsg(list.length ? list.length + ' email(s). Checking for new ones...' : 'Waiting for emails...');
+			list.slice().reverse().forEach(function (m) {
+				if (seen[m.id]) return; seen[m.id] = 1; renderMail(m);
+				api('GET', '/messages/' + m.id, null, inbox.token).then(function (full) { renderMail(m, full); }).catch(function () {});
+			});
+		}).catch(function (e) {
+			if (e.status === 401 || e.status === 404) { inboxMsg('This inbox has expired. Make a new one.'); return; }
+			inboxMsg('Could not check the inbox (' + e.message + '). Trying again...');
+		}).then(function () { if (inbox) pollT = setTimeout(poll, 5000); });
+	}
+	$('inboxNew').onclick = function () {
+		var b = this; b.disabled = true; inboxMsg('Making an inbox...');
+		api('GET', '/domains').then(function (d) {
+			var doms = (members(d)).filter(function (x) { return x.isActive; });
+			if (!doms.length) throw new Error('no domains available');
+			var pw = ''; for (var i = 0; i < 20; i++) pw += pick(LOWER + UPPER + DIGIT);
+			// mail.tm turns some names down (taken or not allowed): try a few
+			var tries = 0;
+			function attempt() {
+				inbox = { address: pick(ADJ) + pick(NOUN) + (rand(90000) + 10000) + '@' + pick(doms).domain, password: pw };
+				return api('POST', '/accounts', { address: inbox.address, password: pw }).catch(function (e) {
+					if (e.status === 422 && ++tries < 5) return attempt();
+					throw e;
+				});
+			}
+			return attempt();
+		}).then(login).then(function () {
+			seen = {}; $('mails').innerHTML = ''; showInbox(); poll();
+		}).catch(function (e) { inbox = null; localStorage.removeItem('nah-inbox'); showInbox(); inboxMsg('Could not make an inbox: ' + e.message); })
+		.then(function () { b.disabled = false; });
+	};
+	$('inboxUse').onclick = function () { if (!inbox) return; $('email').textContent = inbox.address; updateBookmark(); toast('Sign-up will use the temp inbox'); };
+	$('inboxDel').onclick = function () {
+		if (!inbox) return; var old = inbox; inbox = null; localStorage.removeItem('nah-inbox'); clearTimeout(pollT); seen = {}; showInbox();
+		if (old.token) api('GET', '/me', null, old.token).then(function (me) { return api('DELETE', '/accounts/' + me.id, null, old.token); }).catch(function () {});
+	};
+	showInbox(); if (inbox) { inboxMsg('Checking inbox...'); poll(); }
 
 	window.updateBm = updateBookmark;
 	makeEmail(); makePass();

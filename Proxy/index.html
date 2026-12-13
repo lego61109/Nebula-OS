@@ -235,12 +235,14 @@
 		throw new Error("none of the public proxy servers would connect. Pick another Wisp server in settings.");
 	}
 
+	let bridgeTransport = null;
 	const ready = (async () => {
 		if (!("serviceWorker" in navigator)) throw new Error("Service workers are not available here (open the proxy in its own tab over https or localhost).");
 		Epoxy = (await import(BASE + "epoxy/index.mjs")).default;
 		activeWisp = await resolveWisp(cfg.wisp);
 		const transport = makeTransport();
 		await transport.init();
+		bridgeTransport = transport;
 		const reg = await navigator.serviceWorker.register(BASE + "sw.js", { scope: BASE });
 		await navigator.serviceWorker.ready;
 		controller = new Controller({
@@ -523,7 +525,26 @@
 	setInterval(autoFill, 500);
 	ready.catch((err) => { if (document.body.classList.contains("player")) $("ptext").textContent = "Proxy failed to start: " + (err && err.message || err); });
 	window.addEventListener("hashchange", playFromHash);
+	// Fetch bridge for Nebula apps (the Temp Inbox): {npFetch: {id, url, method, headers, body}}
+	// is answered with {npFetchRes: {id, status, text} | {id, error}}, fetched through the proxy
+	// so a network filter only sees the proxy server. Limited to the mail service it serves.
+	const BRIDGE_HOSTS = ["api.mail.tm"];
+	async function bridgeFetch(req) {
+		const url = new URL(req.url);
+		if (url.protocol !== "https:" || !BRIDGE_HOSTS.includes(url.hostname)) throw new Error("not allowed");
+		await ready;
+		const headers = Object.entries(req.headers || {}).filter(([k, v]) => typeof v === "string");
+		const body = typeof req.body === "string" ? new TextEncoder().encode(req.body).buffer : undefined;
+		const res = await bridgeTransport.request(url, req.method || "GET", body, headers);
+		return { status: res.status, text: await new Response(res.body).text() };
+	}
 	window.addEventListener("message", (e) => {
+		if (e.data && e.data.npFetch && typeof e.data.npFetch === "object" && e.source) {
+			const req = e.data.npFetch, src = e.source;
+			bridgeFetch(req).then((r) => src.postMessage({ npFetchRes: { id: req.id, status: r.status, text: r.text } }, "*"),
+				(err) => src.postMessage({ npFetchRes: { id: req.id, error: String(err && err.message || err) } }, "*"));
+			return;
+		}
 		if (e.data && typeof e.data.npPlay === "string") { location.hash = "play=" + encodeURIComponent(e.data.npPlay); }
 		if (e.data && typeof e.data.npYouTube === "string") { location.hash = "yt=" + e.data.npYouTube; }
 		if (e.data && e.data.npFill && typeof e.data.npFill === "object") {
