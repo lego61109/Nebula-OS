@@ -80,10 +80,11 @@
 			<li>Finish the remaining steps yourself (birth date, name and Microsoft's "are you human" check).</li>
 			<li><b>Write the email and password down</b> somewhere safe. This app doesn't save them.</li>
 		</ol>
-		<div class="row"><button class="btn main" id="signup">Open Microsoft sign-up</button></div>
+		<div class="row"><button class="btn main" id="signup">Open Microsoft sign-up</button><button class="btn" id="signupTab">Open sign-up in a normal tab</button></div>
+		<div class="note">If the "press and hold" check keeps failing, use <b>Open sign-up in a normal tab</b>. It opens Microsoft's real page outside the proxy, where the check works. Copy the email and password from here and paste them there. Then sign in to Fortnite in Nebula with the new account.</div>
 	</div>
 </main>
-<div id="web"><div id="webBar"><span>Email</span><code id="barEmail"></code><button class="btn" data-copy="barEmail">Copy</button><span>Password</span><code id="barPass"></code><button class="btn" data-copy="barPass">Copy</button><span class="sp"></span><button class="btn" id="webBack">Back</button></div><iframe id="webFrame" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>
+<div id="web"><div id="webBar"><span>Email</span><code id="barEmail"></code><button class="btn" data-copy="barEmail">Copy</button><span>Password</span><code id="barPass"></code><button class="btn" data-copy="barPass">Copy</button><span class="sp"></span><button class="btn" id="barTab">Normal tab</button><button class="btn" id="webBack">Back</button></div><iframe id="webFrame" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>
 <div id="toast">Copied</div>
 <script>
 (function () {
@@ -141,6 +142,13 @@
 		f.src = PROXY + '#play=' + encodeURIComponent('https://signup.live.com/');
 		$('web').classList.add('open');
 	};
+	function openTab() {
+		if (!$('sym').checked) { $('sym').checked = true; makePass(); }
+		var t = window.open('https://signup.live.com/', '_blank');
+		if (t) { try { t.opener = null; } catch (e) {} } else toast('Pop-up blocked: open signup.live.com yourself');
+	}
+	$('signupTab').onclick = openTab;
+	$('barTab').onclick = openTab;
 	$('webBack').onclick = function () { $('web').classList.remove('open'); $('webFrame').onload = null; $('webFrame').src = 'about:blank'; };
 
 	makeEmail(); makePass();
