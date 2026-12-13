@@ -7,23 +7,31 @@
 <style>
 	* { box-sizing: border-box; }
 	html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif; color: #fff; background: #0b0820; }
-	button { font: inherit; color: inherit; cursor: pointer; }
+	button, input { font: inherit; color: inherit; }
+	button { cursor: pointer; }
 
-	#home { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 30px;
+	#home { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 30px;
 		background: radial-gradient(ellipse at 50% 0%, #3c7dff55, transparent 60%), radial-gradient(ellipse at 100% 100%, #b03cff55, transparent 55%), linear-gradient(160deg, #10163f, #1b0b3a 55%, #0b0820); }
 	#home::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(115deg, #ffffff06 0 2px, transparent 2px 26px); }
+	#home > * { position: relative; }
 	h1 { margin: 0; font-size: clamp(44px, 8vw, 92px); font-weight: 900; font-style: italic; letter-spacing: 1px; text-transform: uppercase; line-height: .9;
 		background: linear-gradient(180deg, #fff 30%, #9fd3ff); -webkit-background-clip: text; background-clip: text; color: transparent;
 		filter: drop-shadow(0 6px 0 #2a1a6e) drop-shadow(0 10px 24px #000a); }
-	.tag { color: #c9c4ff; font-size: 15px; margin-top: -10px; text-align: center; position: relative; }
-	#play { position: relative; border: 0; background: #ffe34d; color: #1b0b3a; font-weight: 900; text-transform: uppercase; font-style: italic;
+	.tag { color: #c9c4ff; font-size: 15px; margin-top: -8px; text-align: center; }
+	#status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c9c4ff; background: #00000030; padding: 6px 12px; border-radius: 20px; }
+	#dot { width: 9px; height: 9px; border-radius: 50%; background: #888; }
+	#dot.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+	#dot.off { background: #ff5d5d; }
+	#keyrow { display: flex; gap: 8px; }
+	#key { width: 260px; height: 40px; border-radius: 10px; border: 2px solid #ffffff22; background: #00000040; padding: 0 12px; outline: none; letter-spacing: 1px; }
+	#key:focus { border-color: #ffe34d; }
+	#play { border: 0; background: #ffe34d; color: #1b0b3a; font-weight: 900; text-transform: uppercase; font-style: italic;
 		border-radius: 14px; padding: 14px 54px; font-size: 26px; box-shadow: 0 6px 0 #b39b16, 0 14px 30px #0008; transition: transform .1s; }
 	#play:hover { transform: translateY(-2px); }
 	#play:active { transform: translateY(3px); box-shadow: 0 3px 0 #b39b16; }
-	#mode { position: relative; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #ffffff14; }
-	#mode button { border: 0; border-radius: 9px; padding: 7px 14px; font-size: 13px; font-weight: 600; background: transparent; color: #c9c4ff; }
-	#mode button.on { background: #ffffff2a; color: #fff; }
-	.steps { position: relative; max-width: 560px; color: #a8a2d8; font-size: 13px; line-height: 1.7; text-align: left; background: #00000030; border-radius: 14px; padding: 14px 20px; }
+	#play:disabled { opacity: .5; cursor: default; transform: none; }
+	#msg { min-height: 18px; font-size: 13px; color: #ffb4b4; text-align: center; max-width: 520px; }
+	.steps { max-width: 560px; color: #a8a2d8; font-size: 13px; line-height: 1.7; background: #00000030; border-radius: 14px; padding: 14px 20px; }
 	.steps b { color: #fff; }
 	.steps ol { margin: 4px 0 0; padding-left: 20px; }
 
@@ -31,7 +39,7 @@
 	body.playing #game { display: block; }
 	body.playing #home { display: none; }
 	#gframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
-	#gbar { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; padding: 5px; border-radius: 12px; background: #000b; z-index: 5; opacity: .3; transition: opacity .2s; }
+	#gbar { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; padding: 5px; border-radius: 12px; background: #000b; z-index: 5; opacity: .3; transition: opacity .2s; }
 	#gbar:hover { opacity: 1; }
 	#gbar button { border: 0; border-radius: 8px; background: #ffffff1c; padding: 6px 12px; font-size: 13px; font-weight: 600; }
 	#gbar button:hover { background: #ffffff33; }
@@ -40,62 +48,92 @@
 <body>
 <div id="home">
 	<h1>Fortnite</h1>
-	<div class="tag">Free cloud gaming with CloudMoon. No download needed.</div>
+	<div class="tag">Streamed from your own gaming PC with Nebula Cloud.</div>
+	<div id="status"><span id="dot"></span><span id="stext">Checking your PC...</span></div>
+	<div id="keyrow"><input id="key" type="password" placeholder="Nebula Cloud key" autocomplete="off" spellcheck="false"></div>
 	<button id="play">Play</button>
-	<div id="mode" title="How to connect to CloudMoon">
-		<button data-m="direct">Direct</button>
-		<button data-m="proxy">Through Nebula Proxy</button>
-	</div>
-	<div class="steps"><b>How to play</b>
+	<div id="msg"></div>
+	<div class="steps"><b>How it works</b>
 		<ol>
-			<li>Press <b>Play</b>, then press CloudMoon's purple <b>Play</b> button.</li>
-			<li>Pick a server, then sign in to CloudMoon (Google, Apple, or email). It's free.</li>
-			<li>Fortnite starts streaming. Use <b>Fullscreen</b> in the top-left bar for the best view.</li>
+			<li>Your gaming PC must be on and signed in to Windows, with Nebula Cloud running.</li>
+			<li>Enter your <b>Nebula Cloud key</b> once (it's saved on this browser), then press <b>Play</b>.</li>
+			<li>Fortnite opens on your PC and streams here. Click the game to control it; press <b>Esc</b> to free the mouse.</li>
 		</ol>
-		If CloudMoon won't load, switch to <b>Through Nebula Proxy</b>. If signing in won't work, switch back to <b>Direct</b>.
 	</div>
 </div>
 <div id="game">
 	<div id="gbar">
-		<button id="gback">&larr; Back</button>
 		<button id="gfull">Fullscreen</button>
-		<button id="greload">Reload</button>
-		<button id="gswap"></button>
+		<button id="greload">Reconnect</button>
+		<button id="gback">Exit</button>
 	</div>
 	<iframe id="gframe" allow="autoplay; fullscreen; gamepad; microphone; clipboard-read; clipboard-write; encrypted-media; keyboard-map" allowfullscreen></iframe>
 </div>
 <script>
 (function () {
 	var $ = function (id) { return document.getElementById(id); };
-	var PROXY = new URL('../../../Proxy/start.svg', document.baseURI).href;
-	var GAME = 'https://web.cloudmoonapp.com/game/com.epicgames.fortnite/';
-	var mode = 'direct';
-	try { mode = localStorage.getItem('nfn-mode') === 'proxy' ? 'proxy' : 'direct'; } catch (e) {}
+	// Your PC publishes its current address here every time Nebula Cloud starts.
+	var ADDRESS_URLS = [
+		'https://api.github.com/repos/lego61109/Nebula-OS/contents/cloud.json?ref=cloud',
+		'https://raw.githubusercontent.com/lego61109/Nebula-OS/cloud/cloud.json'
+	];
+	// Moonlight Web ids for this PC and its Fortnite entry.
+	var HOST_ID = '2184913595', APP_ID = '1474468720';
+	var server = null;
 
-	function showMode() {
-		document.querySelectorAll('#mode button').forEach(function (b) { b.classList.toggle('on', b.dataset.m === mode); });
-		$('gswap').textContent = mode === 'proxy' ? 'Switch to direct' : 'Switch to proxy';
+	try { $('key').value = localStorage.getItem('nfn-cloud-key') || ''; } catch (e) {}
+
+	function fetchAddress(i) {
+		if (i >= ADDRESS_URLS.length) return Promise.reject(new Error('unreachable'));
+		return fetch(ADDRESS_URLS[i] + (i ? '?t=' + Date.now() : ''), { cache: 'no-store', headers: i ? {} : { Accept: 'application/vnd.github.raw+json' } })
+			.then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+			.catch(function () { return fetchAddress(i + 1); });
 	}
-	function setMode(m) { mode = m; try { localStorage.setItem('nfn-mode', m); } catch (e) {} showMode(); }
+	function ago(iso) {
+		var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+		if (m < 1) return 'just now';
+		if (m < 60) return m + ' min ago';
+		var h = Math.round(m / 60);
+		return h < 48 ? h + ' h ago' : Math.round(h / 24) + ' days ago';
+	}
+	function check() {
+		$('stext').textContent = 'Checking your PC...';
+		fetchAddress(0).then(function (d) {
+			server = d && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/$/.test(d.url) ? d : null;
+			$('dot').className = server ? 'on' : 'off';
+			$('stext').textContent = server ? 'Your PC came online ' + ago(server.updated) : 'Your PC has not been set up yet';
+		}).catch(function () {
+			$('dot').className = 'off';
+			$('stext').textContent = 'Couldn\'t look up your PC';
+		});
+	}
+
 	function start() {
+		var key = $('key').value.trim();
+		$('msg').textContent = '';
+		if (!/^[a-z0-9]{20}$/.test(key)) { $('msg').textContent = 'Enter your 20-character Nebula Cloud key first.'; $('key').focus(); return; }
+		if (!server) { $('msg').textContent = 'Your PC isn\'t online. Turn it on and sign in to Windows, then try again.'; check(); return; }
+		try { localStorage.setItem('nfn-cloud-key', key); } catch (e) {}
+		var url = server.url + key + '/stream.html?hostId=' + HOST_ID + '&appId=' + APP_ID;
 		document.body.classList.add('playing');
-		$('gframe').src = mode === 'proxy' ? PROXY + '#play=' + encodeURIComponent(GAME) : GAME;
+		// The stream loads straight from your PC's tunnel: its video connection doesn't work through Nebula Proxy.
+		$('gframe').src = url;
 	}
 	function stop() {
 		document.body.classList.remove('playing');
 		$('gframe').src = 'about:blank';
 		if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+		check();
 	}
-	document.querySelectorAll('#mode button').forEach(function (b) { b.onclick = function () { setMode(b.dataset.m); }; });
 	$('play').onclick = start;
+	$('key').addEventListener('keydown', function (e) { if (e.key === 'Enter') start(); });
 	$('gback').onclick = stop;
 	$('greload').onclick = start;
-	$('gswap').onclick = function () { setMode(mode === 'proxy' ? 'direct' : 'proxy'); start(); };
 	$('gfull').onclick = function () {
 		if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
 		else $('game').requestFullscreen().catch(function () {});
 	};
-	showMode();
+	check();
 })();
 </script>
 </body>
