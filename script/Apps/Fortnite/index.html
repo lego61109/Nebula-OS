@@ -28,6 +28,16 @@
 	#play:active { transform: translateY(3px); box-shadow: 0 3px 0 #b39b16; }
 	#play:disabled { opacity: .5; cursor: default; transform: none; }
 	#msg { min-height: 18px; font-size: 13px; color: #ffb4b4; text-align: center; max-width: 520px; }
+	#rtoggle { border: 0; background: none; color: #a8a2d8; font-size: 13px; text-decoration: underline; padding: 0; margin-top: -10px; }
+	#rset { display: none; flex-direction: column; gap: 8px; width: 340px; background: #00000040; border-radius: 14px; padding: 14px; }
+	#rset.open { display: flex; }
+	#rset input { height: 36px; border-radius: 9px; border: 2px solid #ffffff22; background: #00000040; padding: 0 10px; outline: none; }
+	#rset input:focus { border-color: #ffe34d; }
+	.rhint { font-size: 12px; color: #a8a2d8; line-height: 1.5; }
+	.rhint b { color: #fff; }
+	.rrow { display: flex; gap: 8px; }
+	.rrow button { flex: 1; border: 0; border-radius: 9px; padding: 8px; background: #ffffff1c; font-weight: 600; }
+	.rrow button:hover { background: #ffffff33; }
 	.steps { max-width: 560px; color: #a8a2d8; font-size: 13px; line-height: 1.7; background: #00000030; border-radius: 14px; padding: 14px 20px; }
 	.steps b { color: #fff; }
 	.steps ol { margin: 4px 0 0; padding-left: 20px; }
@@ -49,11 +59,19 @@
 	<div id="status"><span id="dot"></span><span id="stext">Checking Nebula Relay...</span></div>
 	<button id="play">Play</button>
 	<div id="msg"></div>
+	<button id="rtoggle">Relay settings</button>
+	<div id="rset">
+		<div class="rhint">TURN relay login, from your free <b>ExpressTURN</b> account (expressturn.com &rarr; Dashboard). Saved only on this browser.</div>
+		<input id="rserver" placeholder="Server, like free.expressturn.com:3478" spellcheck="false" autocomplete="off">
+		<input id="ruser" placeholder="Username" spellcheck="false" autocomplete="off">
+		<input id="rpass" type="password" placeholder="Password" autocomplete="new-password">
+		<div class="rrow"><button id="rsave">Save</button><button id="rclear">Clear</button></div>
+	</div>
 	<div class="steps"><b>How it works</b>
 		<ol>
 			<li>Press <b>Play</b> and sign in with a free <b>Microsoft account</b> (or make one).</li>
 			<li>Fortnite is free on Xbox Cloud Gaming: no Game Pass needed. Pick it and press <b>Play</b>.</li>
-			<li>When Nebula Relay is on, the game video goes through Cloudflare's relay instead of straight to Xbox, so it works on more networks.</li>
+			<li>With a relay set up (<b>Relay settings</b>), the game video goes through the relay instead of straight to Xbox, so it works on more networks.</li>
 		</ol>
 	</div>
 </div>
@@ -73,9 +91,20 @@
 	// Nebula Relay (Workers/relay-worker.js) hands out short-lived Cloudflare TURN logins.
 	// Leave it empty to play without the relay.
 	var RELAY_URL = '';
+	var DEFAULT_SERVER = 'free.expressturn.com:3478';
 	var relay = null, relayAt = 0;
 
+	// A relay login typed into Relay settings (kept in this browser only).
+	function savedLogin() {
+		try { return JSON.parse(localStorage.getItem('nfn-relay') || 'null'); } catch (e) { return null; }
+	}
+	function loginServers(l) {
+		var host = l.server.replace(/^turns?:/, '').replace(/\?.*$/, '');
+		return [{ urls: ['turn:' + host + '?transport=udp', 'turn:' + host + '?transport=tcp'], username: l.username, credential: l.password }];
+	}
 	function getRelay() {
+		var l = savedLogin();
+		if (l && l.username && l.password) return Promise.resolve(loginServers(l));
 		if (!RELAY_URL) return Promise.resolve(null);
 		if (relay && Date.now() - relayAt < 3 * 3600 * 1000) return Promise.resolve(relay);
 		return fetch(RELAY_URL, { cache: 'no-store' })
@@ -87,7 +116,8 @@
 		$('stext').textContent = 'Checking Nebula Relay...';
 		getRelay().then(function (r) {
 			$('dot').className = r ? 'on' : 'off';
-			$('stext').textContent = r ? 'Nebula Relay is on' : (RELAY_URL ? 'Nebula Relay is offline: playing without it' : 'Nebula Relay isn\'t set up yet: playing without it');
+			var l = savedLogin();
+			$('stext').textContent = r ? (l && l.username ? 'Relay on: ' + l.server : 'Nebula Relay is on') : (RELAY_URL ? 'Nebula Relay is offline: playing without it' : 'No relay set up: playing without it');
 		});
 	}
 
@@ -115,6 +145,22 @@
 		}
 	});
 	$('play').onclick = start;
+	$('rtoggle').onclick = function () {
+		var l = savedLogin() || {};
+		$('rserver').value = l.server || DEFAULT_SERVER; $('ruser').value = l.username || ''; $('rpass').value = l.password || '';
+		$('rset').classList.toggle('open');
+	};
+	$('rsave').onclick = function () {
+		var server = $('rserver').value.trim() || DEFAULT_SERVER, u = $('ruser').value.trim(), pw = $('rpass').value;
+		if (!/^[a-z0-9.-]+(:\d+)?$/i.test(server.replace(/^turns?:/, ''))) { $('msg').textContent = 'The server should look like free.expressturn.com:3478'; return; }
+		if (!u || !pw) { $('msg').textContent = 'Enter the relay username and password.'; return; }
+		try { localStorage.setItem('nfn-relay', JSON.stringify({ server: server.replace(/^turns?:/, ''), username: u, password: pw })); } catch (e) {}
+		$('msg').textContent = ''; $('rset').classList.remove('open'); check();
+	};
+	$('rclear').onclick = function () {
+		try { localStorage.removeItem('nfn-relay'); } catch (e) {}
+		$('ruser').value = ''; $('rpass').value = ''; $('rset').classList.remove('open'); check();
+	};
 	$('gback').onclick = stop;
 	$('greload').onclick = function () { $('gframe').src = 'about:blank'; start(); };
 	$('gfull').onclick = function () {
