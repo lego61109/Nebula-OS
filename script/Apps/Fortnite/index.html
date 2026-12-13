@@ -157,11 +157,9 @@
 		var c = r.cands || {};
 		var detail = 'Relay ' + (r.relayOn ? 'on' : 'off') + (r.conns ? ' · video connection: ' + r.state + ' · candidates: relay ' + (c.relay || 0) + ', direct ' + ((c.host || 0) + (c.srflx || 0)) : '') + (r.error && !c.relay ? ' · relay error: ' + r.error : '');
 		if (r.video && r.video.w > 0 && r.state === 'connected') return showStat('');
-		if (!r.conns) {
-			if (/login\.(live|microsoftonline)\.com/.test(r.page)) return showStat('');
-			return showStat('Waiting for Xbox to start the game...', false, detail);
-		}
-		if (r.state === 'failed' || r.ice === 'failed' || r.state === 'closed') {
+		// No open game connection yet (Xbox also opens and closes a quick test one): show nothing.
+		if (!r.conns || r.state === 'closed') return showStat('');
+		if (r.state === 'failed' || r.ice === 'failed') {
 			if (r.relay && !c.relay) return showStat('The relay didn\'t accept the login, so the game video can\'t connect. Check the username and password in Relay settings.', true, detail);
 			if (r.relay) return showStat('The game video couldn\'t connect through the relay. Press Reconnect, or try another relay.', true, detail);
 			return showStat('The game video is blocked on this network. Set up a relay in Relay settings (on the Fortnite start page), then press Reconnect.', true, detail);
