@@ -465,6 +465,33 @@
 		setInterval(rtcReport, 2000);
 	}
 	function startRelay(servers) { relayServers = servers; startRtcWatch(); }
+	// Some big pages (like play.xbox.com when signed in) come out of the proxy's page
+	// loader empty: the document has no content at all although the site sent one.
+	// When that happens, download the page again from inside the frame and write it in.
+	// The write has to run in the frame's own realm (a timer there), otherwise the browser
+	// gives the document our address and every relative link on the page breaks.
+	function rescueBlankPage() {
+		const el = $("frames").querySelector("iframe");
+		let w;
+		try { w = el && el.contentWindow; if (!w || !w.document || !w.document.documentElement) return; } catch { return; }
+		const d = w.document;
+		if (w.__npRescued || d.readyState !== "complete" || d.scripts.length || d.documentElement.outerHTML.length > 80) return;
+		const nav = w.performance && w.performance.getEntriesByType("navigation")[0];
+		if (!nav || nav.decodedBodySize < 2000) return;
+		if (!window.$scramjet || !w[$scramjet.SCRAMJETCLIENT]) return;
+		const m = /\/sj\/[^/]+\/[^/]+\/([^?#]+)/.exec(w.location.pathname);
+		if (!m) return;
+		let url;
+		try { url = new URL(decodeURIComponent(m[1])).href; } catch { return; }
+		w.__npRescued = true;
+		console.info("Nebula Proxy: page came out empty, loading it again in place:", url);
+		w.fetch(url).then((r) => r.text()).then((html) => {
+			if (html.length < 200) return;
+			w.__npHtml = html;
+			w.setTimeout(new w.Function("document.open(); document.write(window.__npHtml); document.close(); window.__npHtml = null;"), 0);
+		}).catch((err) => console.warn("Nebula Proxy: couldn't reload the empty page:", err));
+	}
+	setInterval(rescueBlankPage, 700);
 	ready.catch((err) => { if (document.body.classList.contains("player")) $("ptext").textContent = "Proxy failed to start: " + (err && err.message || err); });
 	window.addEventListener("hashchange", playFromHash);
 	window.addEventListener("message", (e) => {
