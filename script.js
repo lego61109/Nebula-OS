@@ -76,6 +76,11 @@ var STORE_CATALOG = {
         path: 'script/Apps/YouTube/index.html', icon: 'script/Apps/YouTube/icon.svg', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture',
         description: 'Search and watch YouTube videos. Videos play right inside the app through Nebula Proxy, even where YouTube is blocked.'
     },
+    'accounts': {
+        title: 'Account Helper', subtitle: 'Email & password ideas', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '8 KB', age: '4+',
+        path: 'script/Apps/Accounts/index.html', icon: 'script/Apps/Accounts/icon.svg', allow: 'clipboard-read; clipboard-write; fullscreen',
+        description: 'Suggests a new Outlook email name and makes a strong random password, ready to paste into Microsoft sign-up. Nothing is saved.'
+    },
     'fortnite': {
         title: 'Fortnite', subtitle: 'Xbox Cloud Gaming', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '6 KB', age: '12+',
         path: 'script/Apps/Fortnite/index.html', icon: 'script/Apps/Fortnite/icon.svg', allow: 'autoplay; fullscreen; gamepad; microphone; clipboard-read; clipboard-write; encrypted-media; keyboard-map',
