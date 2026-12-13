@@ -255,7 +255,7 @@
 		});
 		await controller.wait();
 		const el = document.createElement("iframe");
-		el.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture";
+		el.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture; gamepad; microphone; clipboard-read; clipboard-write";
 		el.allowFullscreen = true;
 		$("frames").appendChild(el);
 		frame = controller.createFrame(el, {

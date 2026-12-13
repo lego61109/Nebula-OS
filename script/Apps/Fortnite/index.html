@@ -1,31 +1,102 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fortnite</title>
-    <style>
-        html, body { margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden; background: #000; font-family: sans-serif; }
-        iframe { width: 100%; height: 100%; border: none; display: none; }
-        #ntf {
-            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-            background: rgba(20,20,20,0.9); color: #fff; padding: 10px 18px;
-            border-radius: 12px; border: 1px solid #333; z-index: 99;
-            display: none; align-items: center; gap: 12px; backdrop-filter: blur(5px);
-        }
-        #ntf b { color: #2ecc71; }
-        #btn { background: #333; border: none; color: #fff; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 11px; }
-        #ld { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #444; background: #000; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fortnite</title>
+<style>
+	* { box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Segoe UI", Arial, sans-serif; color: #fff; background: #0b0820; }
+	button { font: inherit; color: inherit; cursor: pointer; }
+
+	#home { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 30px;
+		background: radial-gradient(ellipse at 50% 0%, #3c7dff55, transparent 60%), radial-gradient(ellipse at 100% 100%, #b03cff55, transparent 55%), linear-gradient(160deg, #10163f, #1b0b3a 55%, #0b0820); }
+	#home::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+		background: repeating-linear-gradient(115deg, #ffffff06 0 2px, transparent 2px 26px); }
+	h1 { margin: 0; font-size: clamp(44px, 8vw, 92px); font-weight: 900; font-style: italic; letter-spacing: 1px; text-transform: uppercase; line-height: .9;
+		background: linear-gradient(180deg, #fff 30%, #9fd3ff); -webkit-background-clip: text; background-clip: text; color: transparent;
+		filter: drop-shadow(0 6px 0 #2a1a6e) drop-shadow(0 10px 24px #000a); }
+	.tag { color: #c9c4ff; font-size: 15px; margin-top: -12px; text-align: center; }
+	#opts { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; position: relative; }
+	.opt { width: 290px; text-align: left; border: 2px solid #ffffff22; border-radius: 16px; padding: 18px; background: #ffffff10; backdrop-filter: blur(6px);
+		transition: transform .15s, border-color .15s, background .15s; display: flex; flex-direction: column; gap: 8px; }
+	.opt:hover { transform: translateY(-3px); border-color: #ffe34d; background: #ffffff18; }
+	.opt .name { font-size: 19px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+	.opt .badge { font-size: 11px; font-weight: 800; background: #ffe34d; color: #1b0b3a; border-radius: 6px; padding: 2px 6px; text-transform: uppercase; }
+	.opt .desc { color: #c9c4ff; font-size: 13px; line-height: 1.45; }
+	.opt .go { margin-top: 6px; align-self: flex-start; background: #ffe34d; color: #1b0b3a; font-weight: 900; text-transform: uppercase; font-style: italic;
+		border-radius: 10px; padding: 9px 22px; font-size: 16px; }
+	.tips { max-width: 620px; color: #a8a2d8; font-size: 12.5px; line-height: 1.6; text-align: center; position: relative; }
+
+	#game { position: fixed; inset: 0; display: none; background: #000; }
+	body.playing #game { display: block; }
+	body.playing #home { display: none; }
+	#gframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+	#gbar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 5px; border-radius: 12px; background: #000b;
+		z-index: 5; opacity: .25; transition: opacity .2s; }
+	#gbar:hover { opacity: 1; }
+	#gbar button { border: 0; border-radius: 8px; background: #ffffff1c; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+	#gbar button:hover { background: #ffffff33; }
+</style>
 </head>
 <body>
-    <div id="ld">Initialising...</div>
-    <iframe id="ifr" allowfullscreen allow="autoplay; fullscreen; gamepad; microphone; camera"></iframe>
-
-    <script>
-        document.getElementById('ifr').src = "https://play.geforcenow.com/games?game-id=46bfab06-d864-465d-9e56-2d9e45cdee0a&lang=en_US&asset-id=01_dc9cca79-eee4-4f80-bab3-607190a7706a";
-        document.getElementById('ifr').style.display = 'block';
-        document.getElementById('ld').style.display = 'none';
-    </script>
+<div id="home">
+	<h1>Fortnite</h1>
+	<div class="tag">Play Fortnite free with cloud gaming, right inside Nebula. No download needed.</div>
+	<div id="opts">
+		<button class="opt" data-svc="xbox">
+			<span class="name">Xbox Cloud Gaming <span class="badge">Best</span></span>
+			<span class="desc">Free, no Game Pass needed. Sign in with a free Microsoft account, then press Play.</span>
+			<span class="go">Play</span>
+		</button>
+		<button class="opt" data-svc="gfn">
+			<span class="name">GeForce NOW</span>
+			<span class="desc">Free tier with a queue and 1-hour sessions. Sign in with NVIDIA, and link your Epic Games account.</span>
+			<span class="go">Play</span>
+		</button>
+	</div>
+	<div class="tips">Runs through Nebula Proxy. A controller works best; keyboard and mouse work in most browsers.
+		If signing in doesn't work through the proxy, use <b>Open directly</b> in the top bar while playing.</div>
+</div>
+<div id="game">
+	<div id="gbar">
+		<button id="gback">&larr; Back</button>
+		<button id="gfull">Fullscreen</button>
+		<button id="greload">Reload</button>
+		<button id="gdirect">Open directly</button>
+	</div>
+	<iframe id="gframe" allow="autoplay; fullscreen; gamepad; microphone; clipboard-read; clipboard-write; encrypted-media" allowfullscreen></iframe>
+</div>
+<script>
+(function () {
+	var $ = function (id) { return document.getElementById(id); };
+	var PROXY = new URL('../../../Proxy/start.svg', document.baseURI).href;
+	var SERVICES = {
+		xbox: 'https://www.xbox.com/en-US/play/launch/fortnite/BT5P2X999VH2',
+		gfn: 'https://play.geforcenow.com/games?game-id=46bfab06-d864-465d-9e56-2d9e45cdee0a&lang=en_US&asset-id=01_dc9cca79-eee4-4f80-bab3-607190a7706a'
+	};
+	var current = null;
+	function start(svc) {
+		current = svc;
+		document.body.classList.add('playing');
+		$('gframe').src = PROXY + '#play=' + encodeURIComponent(SERVICES[svc]);
+		try { localStorage.setItem('nfn-last', svc); } catch (e) {}
+	}
+	function stop() {
+		document.body.classList.remove('playing');
+		$('gframe').src = 'about:blank';
+		current = null;
+		if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+	}
+	document.querySelectorAll('.opt').forEach(function (b) { b.onclick = function () { start(b.dataset.svc); }; });
+	$('gback').onclick = stop;
+	$('greload').onclick = function () { if (current) start(current); };
+	$('gfull').onclick = function () {
+		if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+		else $('game').requestFullscreen().catch(function () {});
+	};
+	$('gdirect').onclick = function () { if (current) window.open(SERVICES[current], '_blank'); };
+})();
+</script>
 </body>
 </html>

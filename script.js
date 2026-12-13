@@ -76,6 +76,11 @@ var STORE_CATALOG = {
         path: 'script/Apps/YouTube/index.html', icon: 'script/Apps/YouTube/icon.svg', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture',
         description: 'Search and watch YouTube videos. Videos play right inside the app through Nebula Proxy, even where YouTube is blocked.'
     },
+    'fortnite': {
+        title: 'Fortnite', subtitle: 'Cloud gaming', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '6 KB', age: '12+',
+        path: 'script/Apps/Fortnite/index.html', icon: 'script/Apps/Fortnite/icon.svg', allow: 'autoplay; fullscreen; gamepad; microphone; clipboard-read; clipboard-write; encrypted-media',
+        description: 'Play Fortnite free with Xbox Cloud Gaming or GeForce NOW, streamed right inside Nebula through Nebula Proxy. Needs a free Microsoft or NVIDIA account.'
+    },
     'term': {
         title: 'Spotify', subtitle: 'Nebula Music', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '44 KB', age: '4+',
         path: 'script/Apps/Spotify/index.html', icon: 'https://cdn.pixabay.com/photo/2016/10/22/00/15/spotify-1759471_1280.jpg',
