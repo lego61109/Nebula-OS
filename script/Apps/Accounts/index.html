@@ -21,6 +21,7 @@
 	.btn:hover { background: #ffffff2e; }
 	.btn.main { background: #2dd4bf; color: #062a2a; }
 	.btn.main:hover { background: #5eead4; }
+	.btn:disabled, .btn:disabled:hover { opacity: .35; cursor: default; background: #ffffff1a; color: inherit; }
 	.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 14px; color: #b9c8e6; }
 	.row input[type=text] { flex: 1; min-width: 160px; height: 38px; border-radius: 9px; border: 1px solid #ffffff26; background: #00000033; padding: 0 10px; outline: none; }
 	.row input[type=text]:focus { border-color: #2dd4bf; }
@@ -90,6 +91,11 @@
 		<div class="step" data-s="1">
 			<h2>1. Your new email and password</h2>
 			<div class="wait" id="wMaking">Making your email...</div>
+			<div id="wOwn" style="display:none; flex-direction:column; gap:12px">
+				<p id="wOwnWhy"></p>
+				<div class="row"><input id="wOwnIn" type="text" placeholder="you@gmail.com" spellcheck="false" autocomplete="email"><button class="btn main" id="wOwnGo">Use this email</button></div>
+				<div class="row"><button class="btn" id="wRetry">Try the temp email again</button></div>
+			</div>
 			<div id="wMade" style="display:none; flex-direction:column; gap:14px">
 				<div class="lbl">Email</div>
 				<div class="out"><code id="wEmail1"></code><button class="btn" data-copy="wEmail1">Copy</button></div>
@@ -110,7 +116,8 @@
 
 		<div class="step" data-s="3">
 			<h2>3. Copy your code</h2>
-			<p>Microsoft is emailing you a code. It shows up here.</p>
+			<p id="wCodeTemp">Microsoft is emailing you a code. It shows up here.</p>
+			<p id="wCodeOwn" style="display:none">Microsoft emailed a code to <b id="wEmail3"></b>. Open that email (check Spam too) and find the code.</p>
 			<div class="wait" id="wWait">Waiting for Microsoft's email...</div>
 			<div id="wGot" style="display:none; align-items:center; gap:14px"><span class="bigcode" id="wCode"></span><button class="btn" data-copy="wCode">Copy</button></div>
 			<p>Paste the code on Microsoft's page and press <b>Next</b>.</p>
@@ -139,7 +146,7 @@
 			<p>Open <b>Fortnite</b> in Nebula and sign in with:</p>
 			<div class="out"><code id="wEmail6"></code><button class="btn" data-copy="wEmail6">Copy</button></div>
 			<div class="out"><code id="wPass6"></code><button class="btn" data-copy="wPass6">Copy</button></div>
-			<p>Keep them written down. This email inbox is temporary, so don't lose the password.</p>
+			<p id="wDoneNote">Keep them written down. This email inbox is temporary, so don't lose the password.</p>
 			<div class="navrow"><button class="btn big" id="wAgain">Make another account</button></div>
 		</div>
 	</div>
@@ -396,17 +403,22 @@
 	makeEmail(); makePass();
 
 	// ---- Step-by-step guide ----
-	var wiz = { step: 0, email: '', pass: '', code: '' };
+	var wiz = { step: 0, email: '', pass: '', code: '' }, ownOpen = false;
 	try { var sv = JSON.parse(localStorage.getItem('nah-wiz') || 'null'); if (sv && typeof sv.step === 'number') wiz = sv; } catch (e) {}
 	function save() { localStorage.setItem('nah-wiz', JSON.stringify(wiz)); }
 	function fill() {
 		['wEmail1', 'wEmail2', 'wEmail6'].forEach(function (id) { $(id).textContent = wiz.email; });
 		['wPass1', 'wPass4', 'wPass6'].forEach(function (id) { $(id).textContent = wiz.pass; });
 		$('wCode').textContent = wiz.code;
-		$('wGot').style.display = wiz.code ? 'flex' : 'none';
-		$('wWait').style.display = wiz.code ? 'none' : '';
+		$('wEmail3').textContent = wiz.email;
+		$('wCodeTemp').style.display = wiz.own ? 'none' : '';
+		$('wCodeOwn').style.display = wiz.own ? '' : 'none';
+		$('wGot').style.display = !wiz.own && wiz.code ? 'flex' : 'none';
+		$('wWait').style.display = !wiz.own && !wiz.code ? '' : 'none';
+		$('wDoneNote').textContent = wiz.own ? 'Keep them written down. If you forget the password, Microsoft can send a reset code to your email.' : "Keep them written down. This email inbox is temporary, so don't lose the password.";
 		$('wMade').style.display = wiz.email ? 'flex' : 'none';
-		$('wMaking').style.display = wiz.email ? 'none' : '';
+		$('wMaking').style.display = wiz.email || ownOpen ? 'none' : '';
+		$('wOwn').style.display = !wiz.email && ownOpen ? 'flex' : 'none';
 		$('wNext1').disabled = !wiz.email;
 	}
 	function go(n) {
@@ -415,23 +427,37 @@
 		document.querySelectorAll('#prog i').forEach(function (el, i) { el.classList.toggle('done', i < n); });
 		$('prog').style.display = n === 0 ? 'none' : '';
 	}
-	window.onCode = function (code) { if (wiz.email && inbox && inbox.address === wiz.email && code !== wiz.code) { wiz.code = code; save(); fill(); } };
+	window.onCode = function (code) { if (!wiz.own && wiz.email && inbox && inbox.address === wiz.email && code !== wiz.code) { wiz.code = code; save(); fill(); } };
+	function newPass() { if (!$('sym').checked) $('sym').checked = true; makePass(); return $('pass').textContent; }
+	// Try the temp inbox a few times; if the mail service keeps refusing (it turns away some
+	// proxy servers), carry on with the person's own email instead of stopping.
 	function startAccount() {
-		wiz = { step: 1, email: '', pass: '', code: '' }; go(1);
-		$('wMaking').textContent = 'Making your email...';
+		wiz = { step: 1, email: '', pass: '', code: '' }; ownOpen = false; go(1);
 		var old = inbox; if (old) { inbox = null; localStorage.removeItem('nah-inbox'); clearTimeout(pollT); seen = {}; $('mails').innerHTML = ''; }
-		makeInbox().then(function () {
-			if (!$('sym').checked) $('sym').checked = true;
-			makePass();
-			$('email').textContent = inbox.address; updateBookmark();
-			wiz.email = inbox.address; wiz.pass = $('pass').textContent; save(); fill();
-		}).catch(function (e) {
-			$('wMaking').innerHTML = 'Could not make your email (' + esc(e.message) + '). <button class="btn" id="wRetry">Try again</button>';
-			$('wRetry').onclick = startAccount;
-		});
+		var tries = 0;
+		(function attempt() {
+			tries++;
+			$('wMaking').textContent = tries === 1 ? 'Making your email...' : 'Making your email... (try ' + tries + ' of 3)';
+			makeInbox().then(function () {
+				$('email').textContent = inbox.address; updateBookmark();
+				wiz.email = inbox.address; wiz.pass = newPass(); save(); fill();
+			}).catch(function (e) {
+				if (tries < 3) { setTimeout(attempt, 3000 * tries); return; }
+				ownOpen = true;
+				$('wOwnWhy').textContent = "The temp email service isn't working here right now (" + (e.status ? 'error ' + e.status : 'no connection') + "). Use an email you can open instead, like Gmail or your school email. Microsoft will send the code there.";
+				fill(); $('wOwnIn').focus();
+			});
+		})();
 	}
+	$('wOwnGo').onclick = function () {
+		var v = $('wOwnIn').value.trim();
+		if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { toast('Type your full email address'); return; }
+		wiz.own = true; wiz.email = v; wiz.pass = newPass(); ownOpen = false; save(); fill();
+	};
+	$('wOwnIn').onkeydown = function (e) { if (e.key === 'Enter') $('wOwnGo').onclick(); };
+	$('wRetry').onclick = startAccount;
 	$('wStart').onclick = startAccount;
-	$('wAgain').onclick = function () { wiz = { step: 0, email: '', pass: '', code: '' }; go(0); };
+	$('wAgain').onclick = function () { wiz = { step: 0, email: '', pass: '', code: '' }; ownOpen = false; go(0); };
 	$('wNext1').onclick = function () { go(2); };
 	$('wOpen').onclick = function () {
 		var t = window.open('https://signup.live.com/', '_blank');
