@@ -154,7 +154,7 @@
 		g.textContent = text;
 		if (detail) { var sm = document.createElement('small'); sm.textContent = detail; g.appendChild(sm); }
 	}
-	var playStart = 0;
+	var playStart = 0, blankSince = 0, signinRetried = false;
 	function onRtc(r) {
 		var c = r.cands || {};
 		var detail = 'Relay ' + (r.relayOn ? 'on' : 'off') + (r.conns ? ' · video connection: ' + r.state + ' · candidates: relay ' + (c.relay || 0) + ', direct ' + ((c.host || 0) + (c.srflx || 0)) : '') + (r.error && !c.relay ? ' · relay error: ' + r.error : '');
@@ -162,8 +162,19 @@
 		// No open game connection yet (Xbox also opens and closes a quick test one).
 		// After a while, say which page is showing, so a black screen can be explained.
 		if (!r.conns || r.state === 'closed') {
-			if (Date.now() - playStart < 15000 || r.text) return showStat('');
-			return showStat('Xbox\'s page is blank. Press Reconnect to load it again.', false, 'Page: ' + (r.where || 'not loaded') + ' · ' + detail
+			var blank = !r.text || r.vis === false;
+			if (!blank) blankSince = 0; else if (!blankSince) blankSince = Date.now();
+			// Right after signing in, Microsoft's last sign-in page can stay black inside the
+			// proxy. The sign-in is saved by then, so open Xbox again (once) to carry on signed in.
+			var signin = /login\.live\.com|login\.microsoftonline\.com|account\.live\.com|\/auth\//i.test(r.where || '');
+			if (blank && signin && Date.now() - blankSince > 6000 && !signinRetried) {
+				signinRetried = true; blankSince = 0;
+				$('gframe').src = 'about:blank'; start();
+				return showStat('Finishing sign-in...');
+			}
+			if (blank && signin && !signinRetried) return showStat(Date.now() - blankSince > 2000 ? 'Finishing sign-in...' : '');
+			if (Date.now() - playStart < 15000 || !blank) return showStat('');
+			return showStat(signin ? 'Sign-in didn\'t finish. Press Reconnect: you should already be signed in.' : 'Xbox\'s page is blank. Press Reconnect to load it again.', false, 'Page: ' + (r.where || 'not loaded') + (r.vis === false ? ' (hidden)' : '') + ' · ' + detail
 				+ (r.errors && r.errors.length ? ' · errors: ' + r.errors.join(' | ') : ' · no errors'));
 		}
 		if (r.state === 'failed' || r.ice === 'failed') {
@@ -182,7 +193,7 @@
 			$('msg').textContent = 'Xbox Cloud Gaming didn\'t load through Nebula Proxy. Press Play to try again.';
 		}
 	});
-	$('play').onclick = start;
+	$('play').onclick = function () { signinRetried = false; start(); };
 	$('rtoggle').onclick = function () {
 		var l = savedLogin() || {};
 		$('rserver').value = l.server || DEFAULT_SERVER; $('ruser').value = l.username || ''; $('rpass').value = l.password || '';
