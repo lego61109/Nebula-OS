@@ -120,7 +120,7 @@
 	const lastGood = () => localStorage.getItem(GOOD_KEY);
 	// Player mode (#play=..., used by Nebula Movies): anura.pro blocks the movie players,
 	// so it goes last there, and the server that last played a movie goes first.
-	const PLAYER = /^#play=/.test(location.hash);
+	const PLAYER = /^#(play|yt)=/.test(location.hash);
 	const GOOD_KEY = PLAYER ? "np-wisp-good-movies" : "np-wisp-good";
 	const BASE_ORDER = PLAYER ? PUBLIC_WISPS.filter((u) => u !== "wss://anura.pro/").concat("wss://anura.pro/") : PUBLIC_WISPS;
 	const wispOrder = (skip) => {
@@ -255,6 +255,8 @@
 		});
 		await controller.wait();
 		const el = document.createElement("iframe");
+		el.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture";
+		el.allowFullscreen = true;
 		$("frames").appendChild(el);
 		frame = controller.createFrame(el, {
 			plugins: [new UrlWatcherPlugin((url) => { if (document.activeElement !== $("addr")) $("addr").value = url; })],
@@ -297,6 +299,8 @@
 	// Player mode: #play=<url> opens that page straight away, full window.
 	// The app that embeds us can also send {npPlay: url} with postMessage.
 	function playFromHash() {
+		const y = location.hash.match(/^#yt=([\w-]{11})/);
+		if (y) return playYouTube(y[1]);
 		const m = location.hash.match(/^#play=(.+)$/);
 		if (!m) return false;
 		document.body.classList.add("player");
@@ -314,6 +318,41 @@
 				else if (parent !== window) watchForVideo(el);
 			}, { once: true });
 			setTimeout(() => document.body.classList.add("loaded"), 12000);
+		});
+		return true;
+	}
+	// YouTube mode (#yt=<video id>, used by the Nebula YouTube app). A YouTube embed opened
+	// on its own shows "Error 153" because it gets no referrer, so open a plain page
+	// (example.com) through the proxy and put the embed inside it.
+	const YT_HOST = "https://example.com/";
+	function playYouTube(id) {
+		document.body.classList.add("player");
+		document.body.classList.remove("loaded");
+		go(YT_HOST).then(() => {
+			const el = $("frames").querySelector("iframe");
+			if (!el) return;
+			el.addEventListener("load", () => {
+				let text = "";
+				try { text = el.contentDocument.body.innerText.slice(0, 200); } catch {}
+				if (/Internal Service Worker Error/.test(text)) {
+					if (parent !== window) parent.postMessage({ npFailed: text }, "*");
+					return;
+				}
+				try {
+					const d = el.contentDocument;
+					d.head.innerHTML = "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style>";
+					d.body.innerHTML = "";
+					const f = d.createElement("iframe");
+					f.allow = "autoplay; fullscreen; encrypted-media; picture-in-picture";
+					f.allowFullscreen = true;
+					f.src = "https://www.youtube.com/embed/" + id + "?autoplay=1&rel=0&playsinline=1&modestbranding=1";
+					d.body.appendChild(f);
+					f.addEventListener("load", () => document.body.classList.add("loaded"), { once: true });
+				} catch (err) {
+					if (parent !== window) parent.postMessage({ npFailed: String(err) }, "*");
+				}
+			}, { once: true });
+			setTimeout(() => document.body.classList.add("loaded"), 15000);
 		});
 		return true;
 	}
@@ -341,6 +380,7 @@
 	window.addEventListener("hashchange", playFromHash);
 	window.addEventListener("message", (e) => {
 		if (e.data && typeof e.data.npPlay === "string") { location.hash = "play=" + encodeURIComponent(e.data.npPlay); }
+		if (e.data && typeof e.data.npYouTube === "string") { location.hash = "yt=" + e.data.npYouTube; }
 	});
 	playFromHash();
 

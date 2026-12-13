@@ -71,6 +71,11 @@ var STORE_CATALOG = {
         path: 'script/Apps/Nebula/index.html', icon: 'script/Apps/Nebula/icon.svg', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture',
         description: 'Thousands of free movies with trending, top rated and new releases. Movies play right inside the app through Nebula Proxy.'
     },
+    'youtube': {
+        title: 'YouTube', subtitle: 'Watch videos', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '24 KB', age: '4+',
+        path: 'script/Apps/YouTube/index.html', icon: 'script/Apps/YouTube/icon.svg', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture',
+        description: 'Search and watch YouTube videos. Videos play right inside the app through Nebula Proxy, even where YouTube is blocked.'
+    },
     'term': {
         title: 'Spotify', subtitle: 'Nebula Music', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '44 KB', age: '4+',
         path: 'script/Apps/Spotify/index.html', icon: 'https://cdn.pixabay.com/photo/2016/10/22/00/15/spotify-1759471_1280.jpg',

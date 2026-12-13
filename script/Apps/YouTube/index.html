@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube</title>
+<style>
+	* { box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; background: #0f0f0f; color: #f1f1f1; font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+	body { display: flex; flex-direction: column; overflow: hidden; }
+	button { font: inherit; color: inherit; }
+
+	#top { flex: none; height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: #0f0f0f; }
+	#logo { display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; font-size: 19px; letter-spacing: -.5px; user-select: none; }
+	#logo svg { width: 30px; height: 21px; }
+	#sbox { flex: 1; max-width: 640px; margin: 0 auto; display: flex; position: relative; }
+	#q { flex: 1; height: 40px; border: 1px solid #303030; border-right: 0; border-radius: 20px 0 0 20px; background: #121212; color: #fff; padding: 0 16px; font-size: 15px; outline: none; }
+	#q:focus { border-color: #1c62b9; }
+	#sbtn { width: 64px; height: 40px; border: 1px solid #303030; border-radius: 0 20px 20px 0; background: #222; cursor: pointer; display: grid; place-items: center; }
+	#sbtn:hover { background: #2a2a2a; }
+	#sugg { position: absolute; top: 44px; left: 0; right: 64px; background: #212121; border-radius: 12px; padding: 8px 0; z-index: 20; display: none; box-shadow: 0 8px 24px #000a; }
+	#sugg div { padding: 7px 16px; cursor: pointer; font-size: 15px; }
+	#sugg div:hover, #sugg div.on { background: #3a3a3a; }
+	#topr { width: 120px; }
+
+	#chips { flex: none; display: flex; gap: 12px; padding: 8px 16px 12px; overflow-x: auto; scrollbar-width: none; }
+	#chips::-webkit-scrollbar { display: none; }
+	.chip { flex: none; border: 0; border-radius: 8px; padding: 6px 12px; background: #272727; cursor: pointer; font-size: 14px; font-weight: 500; }
+	.chip:hover { background: #3f3f3f; }
+	.chip.on { background: #f1f1f1; color: #0f0f0f; }
+
+	#main { flex: 1; overflow-y: auto; padding: 0 16px 24px; }
+	#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 16px; }
+	.card { cursor: pointer; min-width: 0; }
+	.thumb { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #222; }
+	.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s; }
+	.card:hover .thumb img { transform: scale(1.03); }
+	.dur { position: absolute; right: 6px; bottom: 6px; background: #000c; font-size: 12px; font-weight: 600; padding: 1px 5px; border-radius: 4px; }
+	.meta { display: flex; gap: 12px; padding-top: 12px; }
+	.av { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #333; display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+	.ttl { font-size: 15px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+	.sub { color: #aaa; font-size: 13px; margin-top: 4px; }
+	#more { display: none; margin: 28px auto 0; border: 0; border-radius: 18px; padding: 9px 20px; background: #272727; cursor: pointer; font-weight: 500; }
+	#more:hover { background: #3f3f3f; }
+	#status { text-align: center; color: #aaa; padding: 60px 20px; font-size: 15px; }
+	.spin { width: 36px; height: 36px; border: 3px solid #444; border-top-color: #f1f1f1; border-radius: 50%; animation: sp .8s linear infinite; margin: 0 auto 14px; }
+	@keyframes sp { to { transform: rotate(360deg); } }
+
+	/* Watch page */
+	#watch { display: none; gap: 24px; padding-top: 4px; }
+	body.watching #watch { display: flex; }
+	body.watching #chips, body.watching #grid, body.watching #more, body.watching #status { display: none !important; }
+	#wl { flex: 1; min-width: 0; }
+	#pbox { position: relative; aspect-ratio: 16/9; max-height: calc(100vh - 170px); width: 100%; background: #000; border-radius: 12px; overflow: hidden; }
+	#pframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+	#pmsg { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #000; text-align: center; padding: 20px; }
+	#pmsg.show { display: flex; }
+	#pmsg button { border: 0; border-radius: 18px; padding: 8px 18px; background: #f1f1f1; color: #0f0f0f; cursor: pointer; font-weight: 600; }
+	#wtitle { font-size: 20px; font-weight: 700; margin: 12px 0 8px; line-height: 1.35; }
+	#wrow { display: flex; align-items: center; gap: 12px; }
+	#wauthor { font-weight: 600; }
+	#wsub { color: #aaa; font-size: 13px; }
+	#wback { margin-left: auto; border: 0; border-radius: 18px; padding: 8px 16px; background: #272727; cursor: pointer; font-weight: 500; }
+	#wback:hover { background: #3f3f3f; }
+	#upnext { flex: none; width: 400px; display: flex; flex-direction: column; gap: 8px; }
+	#upnext h3 { margin: 0 0 4px; font-size: 16px; }
+	.nx { display: flex; gap: 8px; cursor: pointer; border-radius: 8px; }
+	.nx:hover { background: #1f1f1f; }
+	.nx .thumb { flex: none; width: 168px; border-radius: 8px; }
+	.nx .ttl { font-size: 14px; }
+	.nx .sub { font-size: 12px; margin-top: 2px; }
+	@media (max-width: 900px) { #watch { flex-direction: column; } #upnext { width: auto; } #topr { display: none; } }
+</style>
+</head>
+<body>
+<div id="top">
+	<div id="logo" title="Home">
+		<svg viewBox="0 0 30 21"><rect width="30" height="21" rx="6" fill="#ff0033"/><path d="M12 6v9l8-4.5z" fill="#fff"/></svg>
+		<span>YouTube</span>
+	</div>
+	<div id="sbox">
+		<input id="q" type="text" placeholder="Search" autocomplete="off" spellcheck="false">
+		<button id="sbtn" title="Search"><svg width="22" height="22" viewBox="0 0 24 24" fill="#f1f1f1"><path d="M20.87 20.17l-5.59-5.59A7.46 7.46 0 0016.5 10 7.5 7.5 0 109 17.5c1.67 0 3.21-.55 4.58-1.48l5.59 5.59.7-.7zM3.5 10A5.5 5.5 0 119 15.5 5.51 5.51 0 013.5 10z"/></svg></button>
+		<div id="sugg"></div>
+	</div>
+	<div id="topr"></div>
+</div>
+<div id="chips"></div>
+<div id="main">
+	<div id="status"><div class="spin"></div>Loading videos...</div>
+	<div id="grid"></div>
+	<button id="more">Show more</button>
+	<div id="watch">
+		<div id="wl">
+			<div id="pbox">
+				<iframe id="pframe" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+				<div id="pmsg"><div style="font-size:18px;font-weight:600">This video can't play right now</div><div style="color:#aaa">The proxy couldn't reach YouTube. Try again in a moment.</div><button id="pretry">Try again</button></div>
+			</div>
+			<div id="wtitle"></div>
+			<div id="wrow">
+				<div class="av" id="wav"></div>
+				<div><div id="wauthor"></div><div id="wsub"></div></div>
+				<button id="wback">Back to videos</button>
+			</div>
+		</div>
+		<div id="upnext"><h3>Up next</h3><div id="nxlist"></div></div>
+	</div>
+</div>
+<script>
+(function () {
+	var $ = function (id) { return document.getElementById(id); };
+	// Videos are played through Nebula Proxy (Proxy/start.svg#yt=<id>), so they load even where YouTube is blocked.
+	var PROXY = new URL('../../../Proxy/start.svg', document.baseURI).href;
+
+	// Free, keyless YouTube APIs (Invidious and Piped). If one is down, the next one is used.
+	var APIS = [
+		{ kind: 'inv', base: 'https://yt.chocolatemoo53.com' },
+		{ kind: 'piped', base: 'https://api.piped.private.coffee' }
+	];
+	var apiIdx = +(localStorage.getItem('nyt-api') || 0);
+	if (!APIS[apiIdx]) apiIdx = 0;
+
+	var CHIPS = [
+		['Home', 'HOME'],
+		['Music', 'clean music videos'],
+		['Gaming', 'gaming'],
+		['Minecraft', 'minecraft'],
+		['Science', 'science explained'],
+		['Sports', 'sports highlights'],
+		['Animals', 'funny animals'],
+		['Cooking', 'easy recipes'],
+		['Comedy', 'comedy sketch'],
+		['Space', 'space facts'],
+		['Learning', 'learn something new'],
+		['Art', 'drawing tutorial']
+	];
+
+	// Keep it school friendly: skip videos whose title looks inappropriate.
+	var BLOCK = /\b(bikini|lingerie|sexy|sexiest|nsfw|18\+|onlyfans|twerk|strip|nude|naked|porn|hot girls?|swimsuit|thirst|gore|murder|drunk|weed|vape|explicit)\b/i;
+	function clean(a) { return a.filter(function (v) { return !BLOCK.test(v.title || '') && !BLOCK.test(v.author || ''); }); }
+
+	var list = [], query = '', page = 1, nextpage = null, current = null, loading = false;
+
+	function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+	function dur(s) {
+		s = +s || 0; if (!s) return '';
+		var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+		return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+	}
+	function views(n) {
+		n = +n || 0; if (n <= 0) return '';
+		if (n >= 1e9) return (n / 1e9).toFixed(1).replace('.0', '') + 'B views';
+		if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.0', '') + 'M views';
+		if (n >= 1e3) return Math.round(n / 1e3) + 'K views';
+		return n + ' views';
+	}
+
+	function fetchJson(url) {
+		var ctl = new AbortController(); var t = setTimeout(function () { ctl.abort(); }, 12000);
+		return fetch(url, { signal: ctl.signal }).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+	}
+
+	function fromInv(api, a) {
+		return (a || []).filter(function (v) { return v.type === 'video' && v.videoId && !v.liveNow && (v.lengthSeconds || 0) >= 60; }).map(function (v) {
+			return { id: v.videoId, title: v.title, author: v.author, len: v.lengthSeconds, views: v.viewCount, when: v.publishedText || '',
+				thumb: api.base + '/vi/' + v.videoId + '/mqdefault.jpg' };
+		});
+	}
+	function fromPiped(api, a) {
+		return (a || []).filter(function (v) { return v.type === 'stream' && v.url && !v.isShort && (v.duration || 0) >= 60; }).map(function (v) {
+			var id = (v.url.match(/v=([\w-]{11})/) || [])[1];
+			return { id: id, title: v.title, author: v.uploaderName, len: v.duration, views: v.views, when: v.uploadedDate || '', thumb: v.thumbnail };
+		}).filter(function (v) { return v.id; });
+	}
+
+	// Search with the working API, moving to the next one when a request fails.
+	function search(q, pg, np) {
+		var tries = 0;
+		function attempt() {
+			var api = APIS[apiIdx];
+			var p = api.kind === 'inv'
+				? fetchJson(api.base + '/api/v1/search?type=video&q=' + encodeURIComponent(q) + '&page=' + pg).then(function (a) { return { items: clean(fromInv(api, a)), next: null }; })
+				: fetchJson(np ? api.base + '/nextpage/search?filter=videos&q=' + encodeURIComponent(q) + '&nextpage=' + encodeURIComponent(np)
+					: api.base + '/search?filter=videos&q=' + encodeURIComponent(q)).then(function (d) { return { items: clean(fromPiped(api, d.items)), next: d.nextpage || null }; });
+			return p.then(function (r) { localStorage.setItem('nyt-api', apiIdx); return r; }, function (err) {
+				if (++tries >= APIS.length) throw err;
+				apiIdx = (apiIdx + 1) % APIS.length; np = null; pg = 1;
+				return attempt();
+			});
+		}
+		return attempt();
+	}
+
+	// Home mixes a few safe topics together.
+	var HOME_QS = ['science experiments', 'minecraft', 'funny animals', 'kids songs and music', 'sports highlights', 'space facts'];
+	function searchAny(q, pg, np) {
+		if (q !== 'HOME') return search(q, pg, np);
+		return Promise.all(HOME_QS.map(function (h) { return search(h, pg).then(function (r) { return r.items; }, function () { return []; }); })).then(function (lists) {
+			var out = [];
+			for (var i = 0; i < 20; i++) lists.forEach(function (l) { if (l[i]) out.push(l[i]); });
+			if (!out.length) throw new Error('no results');
+			return { items: out, next: null };
+		});
+	}
+
+	function card(v) {
+		return '<div class="card" data-id="' + esc(v.id) + '"><div class="thumb"><img loading="lazy" src="' + esc(v.thumb) + '" data-id="' + esc(v.id) + '" alt="">' +
+			(v.len ? '<span class="dur">' + dur(v.len) + '</span>' : '') + '</div><div class="meta"><div class="av">' + esc((v.author || '?').charAt(0).toUpperCase()) + '</div>' +
+			'<div style="min-width:0"><div class="ttl">' + esc(v.title) + '</div><div class="sub">' + esc(v.author) + '</div><div class="sub">' +
+			esc([views(v.views), v.when].filter(Boolean).join(' • ')) + '</div></div></div></div>';
+	}
+	function thumbFallback(root) {
+		root.querySelectorAll('img[data-id]').forEach(function (img) {
+			img.onerror = function () { img.onerror = null; img.src = 'https://i.ytimg.com/vi/' + img.dataset.id + '/mqdefault.jpg'; };
+		});
+	}
+
+	function load(q, more) {
+		if (loading) return;
+		loading = true;
+		if (!more) { query = q; page = 1; nextpage = null; list = []; $('grid').innerHTML = ''; $('more').style.display = 'none';
+			$('status').style.display = ''; $('status').innerHTML = '<div class="spin"></div>Loading videos...'; $('main').scrollTop = 0; }
+		else { page++; $('more').textContent = 'Loading...'; }
+		searchAny(query, page, more ? nextpage : null).then(function (r) {
+			var seen = {}; list.forEach(function (v) { seen[v.id] = 1; });
+			var add = r.items.filter(function (v) { if (seen[v.id]) return false; seen[v.id] = 1; return true; });
+			list = list.concat(add); nextpage = r.next;
+			$('status').style.display = list.length ? 'none' : '';
+			if (!list.length) $('status').textContent = 'No videos found for "' + query + '".';
+			var tmp = document.createElement('div'); tmp.innerHTML = add.map(card).join('');
+			thumbFallback(tmp);
+			while (tmp.firstChild) $('grid').appendChild(tmp.firstChild);
+			$('more').style.display = add.length ? 'block' : 'none'; $('more').textContent = 'Show more';
+		}).catch(function () {
+			if (!more) { $('status').style.display = ''; $('status').innerHTML = 'Couldn\'t load videos. The video servers may be busy.<br><br><button class="chip" id="sretry">Try again</button>';
+				$('sretry').onclick = function () { load(query); }; }
+			else { $('more').textContent = 'Show more'; }
+		}).then(function () { loading = false; });
+	}
+
+	// Chips
+	$('chips').innerHTML = CHIPS.map(function (c, i) { return '<button class="chip' + (i ? '' : ' on') + '" data-q="' + esc(c[1]) + '">' + esc(c[0]) + '</button>'; }).join('');
+	$('chips').addEventListener('click', function (e) {
+		var b = e.target.closest('.chip'); if (!b) return;
+		document.querySelectorAll('.chip.on').forEach(function (x) { x.classList.remove('on'); });
+		b.classList.add('on'); $('q').value = ''; load(b.dataset.q);
+	});
+	function goHome() {
+		closeWatch();
+		document.querySelectorAll('.chip.on').forEach(function (x) { x.classList.remove('on'); });
+		$('chips').firstChild.classList.add('on'); $('q').value = ''; load(CHIPS[0][1]);
+	}
+	$('logo').onclick = goHome;
+	$('more').onclick = function () { load(query, true); };
+
+	// Search box with suggestions
+	var sTimer = null, sIdx = -1;
+	function doSearch(q) {
+		q = (q || $('q').value).trim(); if (!q) return;
+		$('q').value = q; hideSugg(); closeWatch();
+		document.querySelectorAll('.chip.on').forEach(function (x) { x.classList.remove('on'); });
+		load(q);
+	}
+	function hideSugg() { $('sugg').style.display = 'none'; sIdx = -1; }
+	$('sbtn').onclick = function () { doSearch(); };
+	$('q').addEventListener('keydown', function (e) {
+		var items = $('sugg').querySelectorAll('div');
+		if (e.key === 'Enter') { var on = $('sugg').querySelector('.on'); doSearch(on ? on.textContent : ''); }
+		else if (e.key === 'Escape') hideSugg();
+		else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) {
+			e.preventDefault();
+			sIdx = (sIdx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+			items.forEach(function (d, i) { d.classList.toggle('on', i === sIdx); });
+		}
+	});
+	$('q').addEventListener('input', function () {
+		clearTimeout(sTimer);
+		var q = $('q').value.trim(); if (!q) return hideSugg();
+		sTimer = setTimeout(function () {
+			var api = APIS[apiIdx];
+			var url = api.kind === 'inv' ? api.base + '/api/v1/search/suggestions?q=' + encodeURIComponent(q) : api.base + '/suggestions?query=' + encodeURIComponent(q);
+			fetchJson(url).then(function (d) {
+				var s = (Array.isArray(d) ? d : d.suggestions || []).slice(0, 8);
+				if ($('q').value.trim() !== q || !s.length) return hideSugg();
+				$('sugg').innerHTML = s.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('');
+				$('sugg').style.display = 'block'; sIdx = -1;
+			}).catch(hideSugg);
+		}, 200);
+	});
+	$('sugg').addEventListener('mousedown', function (e) { var d = e.target.closest('div'); if (d && d !== $('sugg')) { e.preventDefault(); doSearch(d.textContent); } });
+	$('q').addEventListener('blur', function () { setTimeout(hideSugg, 150); });
+
+	// Watch page
+	var proxyReady = false;
+	function play(v) {
+		current = v;
+		document.body.classList.add('watching');
+		$('pmsg').classList.remove('show');
+		$('wtitle').textContent = v.title;
+		$('wauthor').textContent = v.author || '';
+		$('wav').textContent = (v.author || '?').charAt(0).toUpperCase();
+		$('wsub').textContent = [views(v.views), v.when].filter(Boolean).join(' • ');
+		// The proxy page stays loaded between videos; later videos are sent to it with postMessage.
+		if (proxyReady && $('pframe').contentWindow) $('pframe').contentWindow.postMessage({ npYouTube: v.id }, '*');
+		else { $('pframe').src = PROXY + '#yt=' + v.id; proxyReady = true; }
+		var others = list.filter(function (x) { return x.id !== v.id; }).slice(0, 20);
+		$('nxlist').innerHTML = others.map(function (x) {
+			return '<div class="nx" data-id="' + esc(x.id) + '"><div class="thumb"><img loading="lazy" src="' + esc(x.thumb) + '" data-id="' + esc(x.id) + '" alt="">' +
+				(x.len ? '<span class="dur">' + dur(x.len) + '</span>' : '') + '</div><div style="min-width:0;padding-top:2px"><div class="ttl">' + esc(x.title) +
+				'</div><div class="sub">' + esc(x.author) + '</div><div class="sub">' + esc(views(x.views)) + '</div></div></div>';
+		}).join('');
+		thumbFallback($('nxlist'));
+		$('main').scrollTop = 0;
+	}
+	function closeWatch() {
+		if (!document.body.classList.contains('watching')) return;
+		document.body.classList.remove('watching');
+		$('pframe').src = 'about:blank'; proxyReady = false; current = null;
+	}
+	function byId(id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+	$('grid').addEventListener('click', function (e) { var c = e.target.closest('.card'); if (c) play(byId(c.dataset.id)); });
+	$('nxlist').addEventListener('click', function (e) { var c = e.target.closest('.nx'); if (c) play(byId(c.dataset.id)); });
+	$('wback').onclick = closeWatch;
+	$('pretry').onclick = function () { if (current) { proxyReady = false; play(current); } };
+	window.addEventListener('message', function (e) {
+		if (e.source === $('pframe').contentWindow && e.data && e.data.npFailed && current) $('pmsg').classList.add('show');
+	});
+	document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.activeElement !== $('q')) closeWatch(); });
+
+	load(CHIPS[0][1]);
+})();
+</script>
+</body>
+</html>
