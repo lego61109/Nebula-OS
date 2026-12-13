@@ -6,129 +6,82 @@
 <title>Account Helper</title>
 <style>
 	* { box-sizing: border-box; }
-	html, body { margin: 0; height: 100%; font-family: "Segoe UI", Arial, sans-serif; color: #e8eefc; background: linear-gradient(160deg, #0b1630, #0a2a3a 60%, #071322); }
+	html, body { margin: 0; height: 100%; font-family: "Segoe UI", Roboto, Arial, sans-serif; color: #e8eefc; background: linear-gradient(160deg, #0b1630, #0a2a3a 60%, #071322); }
 	body { overflow: auto; }
-	button, input, select { font: inherit; color: inherit; }
-	button { cursor: pointer; }
-	main { max-width: 640px; margin: 0 auto; padding: 28px 20px 40px; display: flex; flex-direction: column; gap: 16px; }
-	h1 { margin: 0; font-size: 28px; }
-	.sub { color: #9fb3d9; font-size: 14px; margin-top: -8px; }
-	.card { background: #ffffff0d; border: 1px solid #ffffff1a; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-	.card h2 { margin: 0; font-size: 16px; color: #cfe0ff; }
+	button { font: inherit; color: inherit; cursor: pointer; }
+	main { max-width: 620px; margin: 0 auto; padding: 24px 18px 40px; display: flex; flex-direction: column; gap: 16px; }
+	h1 { margin: 0; font-size: 26px; }
+	.card { background: #ffffff0d; border: 1px solid #ffffff1a; border-radius: 16px; padding: 24px 22px; display: flex; flex-direction: column; gap: 14px; }
+	h2 { margin: 0; font-size: 22px; color: #fff; }
+	p { margin: 0; color: #cfdcf5; font-size: 16px; line-height: 1.5; }
+	.small { font-size: 14px; color: #9fb3d9; }
 	.out { display: flex; gap: 8px; align-items: stretch; }
-	.out code { flex: 1; min-width: 0; font: 600 18px/1.3 Consolas, "Courier New", monospace; background: #00000040; border: 1px solid #ffffff1f; border-radius: 10px; padding: 12px; word-break: break-all; user-select: all; }
-	.btn { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 600; background: #ffffff1a; }
+	.out code { flex: 1; min-width: 0; font: 600 20px/1.3 Consolas, "Roboto Mono", "Courier New", monospace; background: #00000040; border: 1px solid #ffffff1f; border-radius: 10px; padding: 12px; word-break: break-all; user-select: all; }
+	.btn { border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; background: #ffffff1a; }
 	.btn:hover { background: #ffffff2e; }
 	.btn.main { background: #2dd4bf; color: #062a2a; }
 	.btn.main:hover { background: #5eead4; }
-	.btn:disabled, .btn:disabled:hover { opacity: .35; cursor: default; background: #ffffff1a; color: inherit; }
-	.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 14px; color: #b9c8e6; }
-	.row input[type=text] { flex: 1; min-width: 160px; height: 38px; border-radius: 9px; border: 1px solid #ffffff26; background: #00000033; padding: 0 10px; outline: none; }
-	.row input[type=text]:focus { border-color: #2dd4bf; }
-	.row select { height: 38px; border-radius: 9px; border: 1px solid #ffffff26; background: #0d2236; padding: 0 8px; }
-	.row label { display: flex; gap: 6px; align-items: center; }
-	#strength { font-size: 13px; }
-	#strength b { color: #5eead4; }
-	.steps { font-size: 14px; line-height: 1.7; color: #b9c8e6; }
-	.steps ol { margin: 4px 0 0; padding-left: 20px; }
-	.steps b { color: #fff; }
-	.note { font-size: 12px; color: #8aa0c8; }
-	.bm { display: inline-block; padding: 9px 14px; border-radius: 10px; background: #f59e0b; color: #1f1300; font-weight: 700; text-decoration: none; cursor: grab; }
-	#mails { display: flex; flex-direction: column; gap: 8px; }
-	.mail { background: #00000033; border: 1px solid #ffffff1a; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
-	.mail .from { color: #9fb3d9; font-size: 12px; }
-	.mail .subj { font-weight: 600; margin: 2px 0; }
-	.mail .body { color: #cbd6ee; font-size: 13px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; margin-top: 6px; }
-	.code { display: inline-flex; gap: 8px; align-items: center; margin-top: 6px; }
-	.code b { font: 700 22px Consolas, monospace; letter-spacing: 2px; color: #5eead4; }
-	#inboxState { font-size: 13px; color: #9fb3d9; }
-	#bridge { position: absolute; width: 1px; height: 1px; left: -10px; top: -10px; border: 0; opacity: 0; }
-	.wiz { padding: 26px 24px; gap: 14px; }
-	.wiz h2 { font-size: 22px; color: #fff; }
-	.wiz p { margin: 0; color: #cfdcf5; font-size: 16px; line-height: 1.5; }
+	.btn.big { font-size: 18px; padding: 14px 22px; align-self: flex-start; }
+	.btn.link { background: transparent; color: #9fb3d9; padding: 10px 6px; text-decoration: underline; }
 	.step { display: none; flex-direction: column; gap: 14px; }
 	.step.on { display: flex; }
 	.prog { display: flex; gap: 6px; }
 	.prog i { flex: 1; height: 5px; border-radius: 3px; background: #ffffff1f; }
 	.prog i.done { background: #2dd4bf; }
-	.btn.big { font-size: 18px; padding: 14px 22px; align-self: flex-start; }
-	.lbl { font-size: 13px; color: #9fb3d9; margin-bottom: -8px; }
-	.navrow { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
-	.navrow .back { background: transparent; color: #9fb3d9; padding: 10px 6px; }
-	.bigcode { font: 700 40px Consolas, monospace; letter-spacing: 6px; color: #5eead4; }
-	.wait { color: #9fb3d9; font-size: 15px; }
-	.wiz ol { margin: 0; padding-left: 22px; color: #cfdcf5; font-size: 16px; line-height: 1.8; }
-	details#more { margin-top: 6px; }
-	details#more > summary { cursor: pointer; color: #9fb3d9; font-size: 14px; padding: 6px 0; }
-	details#more[open] > summary { margin-bottom: 12px; }
-	details#more > .inner { display: flex; flex-direction: column; gap: 16px; }
+	.navrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+	ol { margin: 0; padding-left: 22px; color: #cfdcf5; font-size: 16px; line-height: 1.8; }
+	kbd { font: 600 13px Consolas, monospace; background: #ffffff1f; border-radius: 5px; padding: 1px 6px; }
 	#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; transition: .2s; background: #2dd4bf; color: #062a2a; font-weight: 700; padding: 8px 16px; border-radius: 20px; pointer-events: none; }
 	#toast.show { opacity: 1; transform: translateX(-50%); }
-	#web { position: fixed; inset: 0; display: none; background: #000; z-index: 10; }
-	#web.open { display: block; }
-	#web iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-	#web.open { display: flex; flex-direction: column; }
+	#web { position: fixed; inset: 0; display: none; flex-direction: column; background: #000; z-index: 10; }
+	#web.open { display: flex; }
 	#webBar { flex: 0 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 10px; background: #0b1630; border-bottom: 1px solid #ffffff1f; font-size: 13px; }
 	#webBar code { font: 600 13px Consolas, monospace; background: #00000055; padding: 4px 8px; border-radius: 6px; user-select: all; }
 	#webBar .sp { flex: 1; }
 	#webBar .btn { padding: 6px 12px; }
-	#web iframe { position: relative; flex: 1; inset: auto; height: auto; }
+	#web iframe { flex: 1; width: 100%; border: 0; background: #fff; }
 </style>
 </head>
 <body>
 <main>
 	<h1>Account Helper</h1>
-
-	<div class="card wiz" id="wiz">
+	<div class="card">
 		<div class="prog" id="prog"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
 		<div class="step" data-s="0">
 			<h2>Make a free Microsoft account</h2>
-			<p>You need one to play Fortnite in Nebula. It takes about 2 minutes, and this guide shows you one step at a time.</p>
-			<button class="btn main big" id="wStart">Start</button>
+			<p>You need one to play Fortnite in Nebula. It takes about 2 minutes.</p>
+			<p>You'll need an email you can open, like your school email or Gmail. Microsoft sends a code to it.</p>
+			<button class="btn main big" id="start">Start</button>
 		</div>
 
 		<div class="step" data-s="1">
-			<h2>1. Your new email and password</h2>
-			<div class="wait" id="wMaking">Making your email...</div>
-			<div id="wOwn" style="display:none; flex-direction:column; gap:12px">
-				<p id="wOwnWhy"></p>
-				<div class="row"><input id="wOwnIn" type="text" placeholder="you@gmail.com" spellcheck="false" autocomplete="email"><button class="btn main" id="wOwnGo">Use this email</button></div>
-				<div class="row"><button class="btn" id="wRetry">Try the temp email again</button></div>
-			</div>
-			<div id="wMade" style="display:none; flex-direction:column; gap:14px">
-				<div class="lbl">Email</div>
-				<div class="out"><code id="wEmail1"></code><button class="btn" data-copy="wEmail1">Copy</button></div>
-				<div class="lbl">Password</div>
-				<div class="out"><code id="wPass1"></code><button class="btn" data-copy="wPass1">Copy</button></div>
-				<p><b>Write both down on paper now.</b> You'll need them to sign in.</p>
-			</div>
-			<div class="navrow"><button class="btn main big" id="wNext1" disabled>Next</button><button class="btn back" data-back>Back</button></div>
+			<h2>1. Your password</h2>
+			<p>Here's a strong password for your new account. <b>Write it down on paper now.</b></p>
+			<div class="out"><code class="pw"></code><button class="btn" data-copy>Copy</button></div>
+			<div class="navrow"><button class="btn main big" data-go="2">Next</button><button class="btn" id="newPass">Make a different one</button><button class="btn link" data-back>Back</button></div>
 		</div>
 
 		<div class="step" data-s="2">
 			<h2>2. Open Microsoft sign-up</h2>
-			<p>Press the button to open Microsoft's page in a new tab. Then <b>paste your email</b> there and press <b>Next</b>.</p>
-			<div class="out"><code id="wEmail2"></code><button class="btn" data-copy="wEmail2">Copy</button></div>
-			<button class="btn main big" id="wOpen">Open Microsoft sign-up</button>
-			<div class="navrow"><button class="btn big" id="wNext2">I pressed Next</button><button class="btn back" data-back>Back</button></div>
+			<p>Press the button to open Microsoft's page in a new tab. Type <b>your email</b> there and press <b>Next</b>.</p>
+			<button class="btn main big" id="openTab">Open Microsoft sign-up</button>
+			<p class="small">Page blocked on this Chromebook? <button class="btn link" id="openProxy" style="padding:0">Open it through Nebula instead</button>.</p>
+			<div class="navrow"><button class="btn big" data-go="3">I pressed Next</button><button class="btn link" data-back>Back</button></div>
 		</div>
 
 		<div class="step" data-s="3">
-			<h2>3. Copy your code</h2>
-			<p id="wCodeTemp">Microsoft is emailing you a code. It shows up here.</p>
-			<p id="wCodeOwn" style="display:none">Microsoft emailed a code to <b id="wEmail3"></b>. Open that email (check Spam too) and find the code.</p>
-			<div class="wait" id="wWait">Waiting for Microsoft's email...</div>
-			<div id="wGot" style="display:none; align-items:center; gap:14px"><span class="bigcode" id="wCode"></span><button class="btn" data-copy="wCode">Copy</button></div>
-			<p>Paste the code on Microsoft's page and press <b>Next</b>.</p>
-			<div class="navrow"><button class="btn big" id="wNext3">Next</button><button class="btn back" data-back>Back</button></div>
+			<h2>3. Type in your code</h2>
+			<p>Microsoft emailed you a code. Open your email in another tab (check <b>Spam</b> too), find the code, type it on Microsoft's page and press <b>Next</b>.</p>
+			<p class="small">No email after a minute? Press "Resend code" on Microsoft's page.</p>
+			<div class="navrow"><button class="btn big" data-go="4">Next</button><button class="btn link" data-back>Back</button></div>
 		</div>
 
 		<div class="step" data-s="4">
 			<h2>4. Paste your password</h2>
-			<p>Microsoft asks you to make a password. Copy this one, paste it there and press <b>Next</b>.</p>
-			<div class="out"><code id="wPass4"></code><button class="btn" data-copy="wPass4">Copy</button></div>
-			<div class="navrow"><button class="btn big" id="wNext4">Next</button><button class="btn back" data-back>Back</button></div>
+			<p>Microsoft asks you to make a password. Copy this one, paste it there (<kbd>Ctrl</kbd> + <kbd>V</kbd>) and press <b>Next</b>.</p>
+			<div class="out"><code class="pw"></code><button class="btn" data-copy>Copy</button></div>
+			<div class="navrow"><button class="btn big" data-go="5">Next</button><button class="btn link" data-back>Back</button></div>
 		</div>
 
 		<div class="step" data-s="5">
@@ -138,338 +91,87 @@
 				<li>Enter a first and last name.</li>
 				<li>For "prove you're human": press and hold the button until it finishes.</li>
 			</ol>
-			<div class="navrow"><button class="btn main big" id="wNext5">My account is made</button><button class="btn back" data-back>Back</button></div>
+			<p class="small">If the press-and-hold keeps failing, you're probably on the Nebula version of the page, where it doesn't work. Finish in a normal tab, or make the account on your phone at signup.live.com.</p>
+			<div class="navrow"><button class="btn main big" data-go="6">My account is made</button><button class="btn link" data-back>Back</button></div>
 		</div>
 
 		<div class="step" data-s="6">
 			<h2>You're done!</h2>
-			<p>Open <b>Fortnite</b> in Nebula and sign in with:</p>
-			<div class="out"><code id="wEmail6"></code><button class="btn" data-copy="wEmail6">Copy</button></div>
-			<div class="out"><code id="wPass6"></code><button class="btn" data-copy="wPass6">Copy</button></div>
-			<p id="wDoneNote">Keep them written down. This email inbox is temporary, so don't lose the password.</p>
-			<div class="navrow"><button class="btn big" id="wAgain">Make another account</button></div>
+			<p>Open <b>Fortnite</b> in Nebula and sign in with your email and this password:</p>
+			<div class="out"><code class="pw"></code><button class="btn" data-copy>Copy</button></div>
+			<p>Keep it written down. If you forget it, Microsoft can send a reset code to your email.</p>
+			<div class="navrow"><button class="btn big" id="again">Start over</button></div>
 		</div>
 	</div>
-
-	<details id="more"><summary>More options</summary><div class="inner">
-
-	<div class="card">
-		<h2>Email address</h2>
-		<div class="row">
-			<input id="name" type="text" placeholder="Your nickname (optional)" maxlength="20" spellcheck="false" autocomplete="off">
-			<select id="domain"><option>outlook.com</option><option>hotmail.com</option></select>
-		</div>
-		<div class="out"><code id="email"></code><button class="btn" data-copy="email">Copy</button></div>
-		<div class="row"><button class="btn" id="newEmail">New email</button></div>
-		<div class="note">This is a suggestion: Microsoft makes the address when you create the account. If it's taken, press New email.</div>
-	</div>
-
-	<div class="card">
-		<h2>Temp inbox (for sign-up codes)</h2>
-		<div class="out"><code id="inboxAddr">No inbox yet</code><button class="btn" data-copy="inboxAddr">Copy</button></div>
-		<div class="row"><button class="btn main" id="inboxNew">Make temp inbox</button><button class="btn" id="inboxUse">Use as sign-up email</button><button class="btn" id="inboxDel">Delete inbox</button></div>
-		<div id="inboxState"></div>
-		<div id="mails"></div>
-		<div class="note">A free inbox from mail.tm (if your network blocks it, the app tries Nebula Proxy). Codes show up here within a minute. Only this browser can read it, and the inbox is temporary: if you lose it, you can't get codes for that account again, so for an account you care about use your real email.</div>
-	</div>
-
-	<div class="card">
-		<h2>Password</h2>
-		<div class="out"><code id="pass"></code><button class="btn" data-copy="pass">Copy</button></div>
-		<div class="row">
-			<label>Length <input id="len" type="range" min="12" max="32" value="16"> <span id="lenV">16</span></label>
-			<label><input id="sym" type="checkbox" checked> Symbols</label>
-			<button class="btn" id="newPass">New password</button>
-		</div>
-		<div id="strength"></div>
-	</div>
-
-	<div class="card steps">
-		<h2>Auto-fill on the real sign-up page</h2>
-		<ol>
-			<li>Show your bookmarks bar (Ctrl+Shift+B), then <b>drag this button onto it</b>: <a class="bm" id="bm" href="#">Nebula Auto-fill</a></li>
-			<li>Press <b>Open sign-up in a normal tab</b> below.</li>
-			<li>On Microsoft's page, click <b>Nebula Auto-fill</b> in your bookmarks bar. It fills the email now and the password on the next page.</li>
-		</ol>
-		<div class="note">The bookmark holds the email and password shown above. If you make new ones, drag it again (and delete the old one). Delete it when you're done, since anyone using this browser could see it. Some school computers block bookmarks like this.</div>
-	</div>
-
-	<div class="card steps">
-		<h2>Make the account</h2>
-		<ol>
-			<li>Press <b>Open Microsoft sign-up</b> below. The email and password are filled in for you.</li>
-			<li>Press <b>Next</b> on each page. If Microsoft says the email is taken, go Back, press New email and try again.</li>
-			<li>Finish the remaining steps yourself (birth date, name and Microsoft's "are you human" check).</li>
-			<li><b>Write the email and password down</b> somewhere safe.</li>
-		</ol>
-		<div class="row"><button class="btn main" id="signup">Open Microsoft sign-up</button><button class="btn" id="signupTab">Open sign-up in a normal tab</button></div>
-		<div class="note">If the "press and hold" check keeps failing, use <b>Open sign-up in a normal tab</b>. It opens Microsoft's real page outside the proxy, where the check works. Copy the email and password from here and paste them there. Then sign in to Fortnite in Nebula with the new account.</div>
-	</div>
-	</div></details>
 </main>
-<div id="web"><div id="webBar"><span>Email</span><code id="barEmail"></code><button class="btn" data-copy="barEmail">Copy</button><span>Password</span><code id="barPass"></code><button class="btn" data-copy="barPass">Copy</button><span class="sp"></span><button class="btn" id="barTab">Normal tab</button><button class="btn" id="webBack">Back</button></div><iframe id="webFrame" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>
-<iframe id="bridge" title="" aria-hidden="true" tabindex="-1"></iframe>
+<div id="web"><div id="webBar"><span>Password</span><code class="pw"></code><button class="btn" data-copy>Copy</button><span class="sp"></span><button class="btn" id="webBack">Back to the guide</button></div><iframe id="webFrame" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>
 <div id="toast">Copied</div>
 <script>
 (function () {
 	var $ = function (id) { return document.getElementById(id); };
+	var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
 	var PROXY = new URL('../../../Proxy/start.svg', document.baseURI).href;
+	var SIGNUP = 'https://signup.live.com/';
 
-	function rand(n) { var a = new Uint32Array(1); var lim = Math.floor(4294967296 / n) * n, x; do { crypto.getRandomValues(a); x = a[0]; } while (x >= lim); return x % n; }
-	function pick(list) { return list[rand(list.length)]; }
+	// Older versions kept a temp inbox and a different guide here; they're gone now.
+	try { localStorage.removeItem('nah-inbox'); localStorage.removeItem('nah-wiz'); } catch (e) {}
 
-	var ADJ = ['swift','silent','cosmic','lucky','frosty','golden','neon','brave','clever','mighty','rapid','sunny','stormy','hidden','wild','pixel','turbo','lunar','solar','epic','calm','bright','crimson','shadow','atomic','royal','arctic','blazing','nova','cyber'];
-	var NOUN = ['falcon','tiger','comet','panda','wolf','otter','fox','dragon','phoenix','rocket','nebula','koala','shark','eagle','lynx','raven','orbit','storm','blaze','knight','ninja','wizard','racer','pilot','gecko','bison','hawk','spark','quasar','titan'];
-
-	function cleanName(s) { return s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16); }
-	function makeEmail() {
-		var base = cleanName($('name').value);
-		var user = base ? base + '.' + pick(NOUN) : pick(ADJ) + '.' + pick(NOUN);
-		user += (rand(9000) + 1000);
-		$('email').textContent = user + '@' + $('domain').value;
-		if (window.updateBm) updateBm();
-	}
-
-	var LOWER = 'abcdefghijkmnopqrstuvwxyz', UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ', DIGIT = '23456789', SYM = '!@#$%^&*-_=+?';
+	function rand(n) { var a = new Uint32Array(1), lim = Math.floor(4294967296 / n) * n, x; do { crypto.getRandomValues(a); x = a[0]; } while (x >= lim); return x % n; }
+	function pick(s) { return s[rand(s.length)]; }
+	// Microsoft wants upper and lower case letters, numbers and symbols. Symbols are kept to
+	// ones that are easy to type on any keyboard, including a Chromebook's.
+	var SETS = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%&*?'];
 	function makePass() {
-		var len = +$('len').value, sets = [LOWER, UPPER, DIGIT];
-		if ($('sym').checked) sets.push(SYM);
-		var all = sets.join(''), chars = sets.map(function (s) { return pick(s); });
-		while (chars.length < len) chars.push(pick(all));
+		var chars = SETS.map(pick), every = SETS.join('');
+		while (chars.length < 14) chars.push(pick(every));
 		for (var i = chars.length - 1; i > 0; i--) { var j = rand(i + 1), t = chars[i]; chars[i] = chars[j]; chars[j] = t; }
-		$('pass').textContent = chars.join('');
-		if (window.updateBm) updateBm();
-		var bits = Math.round(len * Math.log2(all.length));
-		$('strength').innerHTML = 'Strength: <b>' + (bits >= 100 ? 'Very strong' : bits >= 75 ? 'Strong' : 'Good') + '</b> (about ' + bits + ' bits)';
+		return chars.join('');
 	}
 
-	function bookmarklet(email, pass) {
-		var code = '(function(){var E=' + JSON.stringify(email) + ',P=' + JSON.stringify(pass) + ';'
-			+ 'if(location.hostname!=="signup.live.com"){alert("Open this on signup.live.com (Microsoft sign-up).");return}'
-			+ 'function f(el,v){var s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set;el.focus();s.call(el,v);'
-			+ 'el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));el.setAttribute("data-nf","1")}'
-			+ 'var n=0,t=setInterval(function(){var e=document.querySelector("input[type=email]:not([data-nf]),input[name=email]:not([data-nf])");if(e&&!e.value)f(e,E);'
-			+ 'var p=document.querySelector("input[type=password][autocomplete=new-password]:not([data-nf])");if(p&&!p.value)f(p,P);if(++n>1200)clearInterval(t)},500)})();';
-		return 'javascript:' + encodeURIComponent(code);
-	}
-	function updateBookmark() { $('bm').href = bookmarklet($('email').textContent, $('pass').textContent); }
-	$('bm').onclick = function (e) { e.preventDefault(); toast('Drag it to your bookmarks bar'); };
+	var state = { step: 0, pass: '' };
+	try { var saved = JSON.parse(localStorage.getItem('nah-guide') || 'null'); if (saved && typeof saved.step === 'number' && typeof saved.pass === 'string') state = { step: saved.step, pass: saved.pass }; } catch (e) {}
+	if (state.step > 0 && !state.pass) state.step = 0;
+	function save() { try { localStorage.setItem('nah-guide', JSON.stringify(state)); } catch (e) {} }
 
-	function toast(t) { var e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('show'); }, 1200); }
-	function copy(id) {
-		var text = $(id).textContent;
-		(navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject())
-			.then(function () { toast('Copied'); })
-			.catch(function () { var r = document.createRange(); r.selectNodeContents($(id)); var s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Press Ctrl+C to copy'); });
+	function show() {
+		all('.pw').forEach(function (el) { el.textContent = state.pass; });
+		all('.step').forEach(function (el) { el.classList.toggle('on', +el.dataset.s === state.step); });
+		all('#prog i').forEach(function (el, i) { el.classList.toggle('done', i < state.step); });
+		$('prog').style.display = state.step === 0 ? 'none' : '';
 	}
-	document.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { copy(b.dataset.copy); }; });
+	function go(n) { state.step = n; save(); show(); window.scrollTo(0, 0); }
 
-	$('newEmail').onclick = makeEmail;
-	$('name').oninput = makeEmail;
-	$('domain').onchange = makeEmail;
-	$('newPass').onclick = makePass;
-	$('sym').onchange = makePass;
-	$('len').oninput = function () { $('lenV').textContent = this.value; makePass(); };
-	$('signup').onclick = function () {
-		if (!$('sym').checked) { $('sym').checked = true; makePass(); }
-		var fill = { email: $('email').textContent, password: $('pass').textContent };
-		$('barEmail').textContent = fill.email; $('barPass').textContent = fill.password;
-		var f = $('webFrame');
-		// start.svg reloads into the proxy page, so send the details after every load
+	function toast(t) { var e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('show'); }, 1400); }
+	function copy(el) {
+		var text = el.textContent;
+		var fallback = function () { var r = document.createRange(); r.selectNodeContents(el); var s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Press Ctrl + C to copy'); };
+		if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast('Copied'); }, fallback);
+		else fallback();
+	}
+	all('[data-copy]').forEach(function (b) { b.onclick = function () { copy(b.parentNode.querySelector('.pw')); }; });
+	all('[data-go]').forEach(function (b) { b.onclick = function () { go(+b.dataset.go); }; });
+	all('[data-back]').forEach(function (b) { b.onclick = function () { go(Math.max(0, state.step - 1)); }; });
+
+	$('start').onclick = function () { state.pass = makePass(); go(1); };
+	$('newPass').onclick = function () { state.pass = makePass(); save(); show(); };
+	$('again').onclick = function () { state = { step: 0, pass: '' }; save(); show(); };
+
+	$('openTab').onclick = function () {
+		var t = window.open(SIGNUP, '_blank');
+		if (t) { try { t.opener = null; } catch (e) {} }
+		else toast('Pop-up blocked. Use "Open it through Nebula instead".');
+	};
+	// Through Nebula Proxy: for networks that block signup.live.com. The proxy page fills in
+	// the password when Microsoft asks for it.
+	$('openProxy').onclick = function () {
+		var f = $('webFrame'), fill = { password: state.pass };
 		f.onload = function () { try { f.contentWindow.postMessage({ npFill: fill }, '*'); } catch (e) {} };
-		f.src = PROXY + '#play=' + encodeURIComponent('https://signup.live.com/');
+		f.src = PROXY + '#play=' + encodeURIComponent(SIGNUP);
 		$('web').classList.add('open');
 	};
-	function openTab() {
-		if (!$('sym').checked) { $('sym').checked = true; makePass(); }
-		var t = window.open('https://signup.live.com/', '_blank');
-		if (t) { try { t.opener = null; } catch (e) {} } else toast('Pop-up blocked: open signup.live.com yourself');
-	}
-	$('signupTab').onclick = openTab;
-	$('barTab').onclick = openTab;
-	$('webBack').onclick = function () { $('web').classList.remove('open'); $('webFrame').onload = null; $('webFrame').src = 'about:blank'; };
+	$('webBack').onclick = function () { $('web').classList.remove('open'); var f = $('webFrame'); f.onload = null; f.src = 'about:blank'; };
 
-	// ---- Temp inbox (mail.tm), requested through the proxy page's fetch bridge ----
-	var API = 'https://api.mail.tm', BRIDGE = new URL('../../../Proxy/start.svg#bridge', document.baseURI).href;
-	var bridgeReady = null, pending = {}, reqId = 0, inbox = null, seen = {}, pollT = null;
-	try { inbox = JSON.parse(localStorage.getItem('nah-inbox') || 'null'); } catch (e) {}
-	window.addEventListener('message', function (e) {
-		var r = e.data && e.data.npFetchRes;
-		if (r && pending[r.id]) { pending[r.id](r); delete pending[r.id]; }
-	});
-	function viaBridge(req) {
-		// start.svg sets up the proxy's worker and then reloads into the proxy page, which says when it's ready
-		if (!bridgeReady) bridgeReady = new Promise(function (res, rej) {
-			var f = $('bridge'), t = setTimeout(function () { bridgeReady = null; rej(new Error('Nebula Proxy did not start')); }, 45000);
-			window.addEventListener('message', function on(e) { if (e.source === f.contentWindow && e.data && e.data.npBridgeReady) { clearTimeout(t); window.removeEventListener('message', on); res(f.contentWindow); } });
-			f.src = BRIDGE;
-		});
-		return bridgeReady.then(function (w) {
-			return new Promise(function (res, rej) {
-				var id = ++reqId; req.id = id;
-				var t = setTimeout(function () { delete pending[id]; rej(new Error('timeout')); }, 30000);
-				pending[id] = function (r) { clearTimeout(t); r.error ? rej(new Error(r.error)) : res(r); };
-				w.postMessage({ npFetch: req }, '*');
-			});
-		});
-	}
-	function api(method, path, body, token) {
-		var headers = { 'Accept': 'application/json' };
-		if (body) headers['Content-Type'] = 'application/json';
-		if (token) headers['Authorization'] = 'Bearer ' + token;
-		var req = { url: API + path, method: method, headers: headers, body: body ? JSON.stringify(body) : undefined };
-		// straight to mail.tm first; if this network blocks it, go through Nebula Proxy
-		return fetch(req.url, { method: method, headers: headers, body: req.body })
-			.then(function (r) { return r.text().then(function (t) { return { status: r.status, text: t }; }); })
-			.catch(function () { return viaBridge(req); })
-			.then(function (r) {
-			var data = null; try { data = r.text ? JSON.parse(r.text) : null; } catch (e) {}
-			if (r.status >= 400) { var err = new Error((data && (data.detail || data.message)) || ('error ' + r.status)); err.status = r.status; throw err; }
-			return data;
-		});
-	}
-	function members(d) { return Array.isArray(d) ? d : (d && d['hydra:member']) || []; }
-	function inboxMsg(t) { $('inboxState').textContent = t; }
-	function showInbox() {
-		$('inboxAddr').textContent = inbox ? inbox.address : 'No inbox yet';
-		$('inboxUse').disabled = $('inboxDel').disabled = !inbox;
-		if (!inbox) { $('mails').innerHTML = ''; inboxMsg(''); }
-	}
-	function login() {
-		return api('POST', '/token', { address: inbox.address, password: inbox.password }).then(function (d) { inbox.token = d.token; localStorage.setItem('nah-inbox', JSON.stringify(inbox)); });
-	}
-	function findCode(text) { var m = /(?:^|[^\d])(\d{4,8})(?!\d)/.exec(text || ''); return m ? m[1] : ''; }
-	function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
-	function renderMail(m, full) {
-		var el = document.getElementById('m-' + m.id);
-		if (!el) { el = document.createElement('div'); el.className = 'mail'; el.id = 'm-' + m.id; $('mails').insertBefore(el, $('mails').firstChild); }
-		var text = full ? (full.text || '') : (m.intro || '');
-		var code = findCode((m.subject || '') + ' ' + text);
-		if (code && window.onCode) window.onCode(code);
-		el.innerHTML = '<div class="from">' + esc(m.from && (m.from.name || m.from.address)) + '</div><div class="subj">' + esc(m.subject) + '</div>'
-			+ (code ? '<div class="code">Code: <b>' + esc(code) + '</b><button class="btn">Copy</button></div>' : '')
-			+ '<div class="body">' + esc(text.trim().slice(0, 2000)) + '</div>';
-		var b = el.querySelector('.code button');
-		if (b) b.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Code: ' + code); }); };
-	}
-	function poll() {
-		clearTimeout(pollT);
-		if (!inbox) return;
-		var run = function () { return api('GET', '/messages', null, inbox.token); };
-		run().catch(function (e) { if (e.status === 401) return login().then(run); throw e; }).then(function (d) {
-			var list = members(d);
-			inboxMsg(list.length ? list.length + ' email(s). Checking for new ones...' : 'Waiting for emails...');
-			list.slice().reverse().forEach(function (m) {
-				if (seen[m.id]) return; seen[m.id] = 1; renderMail(m);
-				api('GET', '/messages/' + m.id, null, inbox.token).then(function (full) { renderMail(m, full); }).catch(function () {});
-			});
-		}).catch(function (e) {
-			if (e.status === 401 || e.status === 404) { inboxMsg('This inbox has expired. Make a new one.'); return; }
-			inboxMsg('Could not check the inbox (' + e.message + '). Trying again...');
-		}).then(function () { if (inbox) pollT = setTimeout(poll, 5000); });
-	}
-	function makeInbox() {
-		inboxMsg('Making an inbox...');
-		return api('GET', '/domains').then(function (d) {
-			var doms = (members(d)).filter(function (x) { return x.isActive; });
-			if (!doms.length) throw new Error('no domains available');
-			var pw = ''; for (var i = 0; i < 20; i++) pw += pick(LOWER + UPPER + DIGIT);
-			// mail.tm turns some names down (taken or not allowed): try a few
-			var tries = 0;
-			function attempt() {
-				inbox = { address: pick(ADJ) + pick(NOUN) + (rand(90000) + 10000) + '@' + pick(doms).domain, password: pw };
-				return api('POST', '/accounts', { address: inbox.address, password: pw }).catch(function (e) {
-					if (e.status === 422 && ++tries < 5) return attempt();
-					throw e;
-				});
-			}
-			return attempt();
-		}).then(login).then(function () {
-			seen = {}; $('mails').innerHTML = ''; showInbox(); poll();
-		}).catch(function (e) { inbox = null; localStorage.removeItem('nah-inbox'); showInbox(); inboxMsg('Could not make an inbox: ' + e.message); throw e; });
-	}
-	$('inboxNew').onclick = function () {
-		var b = this; b.disabled = true;
-		makeInbox().catch(function () {}).then(function () { b.disabled = false; });
-	};
-	$('inboxUse').onclick = function () { if (!inbox) return; $('email').textContent = inbox.address; updateBookmark(); toast('Sign-up will use the temp inbox'); };
-	$('inboxDel').onclick = function () {
-		if (!inbox) return; var old = inbox; inbox = null; localStorage.removeItem('nah-inbox'); clearTimeout(pollT); seen = {}; showInbox();
-		if (old.token) api('GET', '/me', null, old.token).then(function (me) { return api('DELETE', '/accounts/' + me.id, null, old.token); }).catch(function () {});
-	};
-	showInbox(); if (inbox) { inboxMsg('Checking inbox...'); poll(); }
-
-	window.updateBm = updateBookmark;
-	makeEmail(); makePass();
-
-	// ---- Step-by-step guide ----
-	var wiz = { step: 0, email: '', pass: '', code: '' }, ownOpen = false;
-	try { var sv = JSON.parse(localStorage.getItem('nah-wiz') || 'null'); if (sv && typeof sv.step === 'number') wiz = sv; } catch (e) {}
-	function save() { localStorage.setItem('nah-wiz', JSON.stringify(wiz)); }
-	function fill() {
-		['wEmail1', 'wEmail2', 'wEmail6'].forEach(function (id) { $(id).textContent = wiz.email; });
-		['wPass1', 'wPass4', 'wPass6'].forEach(function (id) { $(id).textContent = wiz.pass; });
-		$('wCode').textContent = wiz.code;
-		$('wEmail3').textContent = wiz.email;
-		$('wCodeTemp').style.display = wiz.own ? 'none' : '';
-		$('wCodeOwn').style.display = wiz.own ? '' : 'none';
-		$('wGot').style.display = !wiz.own && wiz.code ? 'flex' : 'none';
-		$('wWait').style.display = !wiz.own && !wiz.code ? '' : 'none';
-		$('wDoneNote').textContent = wiz.own ? 'Keep them written down. If you forget the password, Microsoft can send a reset code to your email.' : "Keep them written down. This email inbox is temporary, so don't lose the password.";
-		$('wMade').style.display = wiz.email ? 'flex' : 'none';
-		$('wMaking').style.display = wiz.email || ownOpen ? 'none' : '';
-		$('wOwn').style.display = !wiz.email && ownOpen ? 'flex' : 'none';
-		$('wNext1').disabled = !wiz.email;
-	}
-	function go(n) {
-		wiz.step = n; save(); fill();
-		document.querySelectorAll('.step').forEach(function (el) { el.classList.toggle('on', +el.dataset.s === n); });
-		document.querySelectorAll('#prog i').forEach(function (el, i) { el.classList.toggle('done', i < n); });
-		$('prog').style.display = n === 0 ? 'none' : '';
-	}
-	window.onCode = function (code) { if (!wiz.own && wiz.email && inbox && inbox.address === wiz.email && code !== wiz.code) { wiz.code = code; save(); fill(); } };
-	function newPass() { if (!$('sym').checked) $('sym').checked = true; makePass(); return $('pass').textContent; }
-	// Try the temp inbox a few times; if the mail service keeps refusing (it turns away some
-	// proxy servers), carry on with the person's own email instead of stopping.
-	function startAccount() {
-		wiz = { step: 1, email: '', pass: '', code: '' }; ownOpen = false; go(1);
-		var old = inbox; if (old) { inbox = null; localStorage.removeItem('nah-inbox'); clearTimeout(pollT); seen = {}; $('mails').innerHTML = ''; }
-		var tries = 0;
-		(function attempt() {
-			tries++;
-			$('wMaking').textContent = tries === 1 ? 'Making your email...' : 'Making your email... (try ' + tries + ' of 3)';
-			makeInbox().then(function () {
-				$('email').textContent = inbox.address; updateBookmark();
-				wiz.email = inbox.address; wiz.pass = newPass(); save(); fill();
-			}).catch(function (e) {
-				if (tries < 3) { setTimeout(attempt, 3000 * tries); return; }
-				ownOpen = true;
-				$('wOwnWhy').textContent = "The temp email service isn't working here right now (" + (e.status ? 'error ' + e.status : 'no connection') + "). Use an email you can open instead, like Gmail or your school email. Microsoft will send the code there.";
-				fill(); $('wOwnIn').focus();
-			});
-		})();
-	}
-	$('wOwnGo').onclick = function () {
-		var v = $('wOwnIn').value.trim();
-		if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { toast('Type your full email address'); return; }
-		wiz.own = true; wiz.email = v; wiz.pass = newPass(); ownOpen = false; save(); fill();
-	};
-	$('wOwnIn').onkeydown = function (e) { if (e.key === 'Enter') $('wOwnGo').onclick(); };
-	$('wRetry').onclick = startAccount;
-	$('wStart').onclick = startAccount;
-	$('wAgain').onclick = function () { wiz = { step: 0, email: '', pass: '', code: '' }; ownOpen = false; go(0); };
-	$('wNext1').onclick = function () { go(2); };
-	$('wOpen').onclick = function () {
-		var t = window.open('https://signup.live.com/', '_blank');
-		if (t) { try { t.opener = null; } catch (e) {} } else toast('Pop-up blocked: open signup.live.com yourself');
-	};
-	$('wNext2').onclick = function () { go(3); };
-	$('wNext3').onclick = function () { go(4); };
-	$('wNext4').onclick = function () { go(5); };
-	$('wNext5').onclick = function () { go(6); };
-	document.querySelectorAll('[data-back]').forEach(function (b) { b.onclick = function () { go(Math.max(0, wiz.step - 1)); }; });
-	if (wiz.step >= 1 && !wiz.email) wiz.step = 0;
-	go(wiz.step);
+	show();
 })();
 </script>
 </body>
