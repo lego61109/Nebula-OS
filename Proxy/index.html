@@ -496,41 +496,11 @@
 	}
 	setInterval(rescueBlankPage, 700);
 
-	// Sign-up auto-fill (used by the Account Helper app): {npFill: {password}}.
-	// Only on Microsoft's sign-up page, and only into empty fields; the person still
-	// presses Next and does every other step (birth date, the human check) themselves.
-	let fillData = null;
-	function setField(w, el, value) {
-		const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value").set;
-		el.focus();
-		setter.call(el, value);
-		el.dispatchEvent(new w.Event("input", { bubbles: true }));
-		el.dispatchEvent(new w.Event("change", { bubbles: true }));
-		el.dataset.npFilled = "1";
-	}
-	function autoFill() {
-		if (!fillData) return;
-		const el = $("frames").querySelector("iframe");
-		let w;
-		try { w = el && el.contentWindow; if (!w || !w.document || !w.document.body) return; } catch { return; }
-		const m = /\/sj\/[^/]+\/[^/]+\/([^?#]+)/.exec(w.location.pathname);
-		let host = "";
-		try { host = new URL(decodeURIComponent(m ? m[1] : "")).hostname; } catch {}
-		if (host !== "signup.live.com") return;
-		const d = w.document;
-		const pass = d.querySelector('input[type=password][autocomplete=new-password]:not([data-np-filled])');
-		if (pass && !pass.value && fillData.password) setField(w, pass, fillData.password);
-	}
-	setInterval(autoFill, 500);
 	ready.catch((err) => { if (document.body.classList.contains("player")) $("ptext").textContent = "Proxy failed to start: " + (err && err.message || err); });
 	window.addEventListener("hashchange", playFromHash);
 	window.addEventListener("message", (e) => {
 		if (e.data && typeof e.data.npPlay === "string") { location.hash = "play=" + encodeURIComponent(e.data.npPlay); }
 		if (e.data && typeof e.data.npYouTube === "string") { location.hash = "yt=" + e.data.npYouTube; }
-		if (e.data && e.data.npFill && typeof e.data.npFill === "object") {
-			const f = e.data.npFill;
-			fillData = { password: typeof f.password === "string" ? f.password.slice(0, 100) : "" };
-		}
 		if (e.data && Array.isArray(e.data.npRelay)) {
 			const ok = e.data.npRelay.filter((x) => x && x.urls && typeof x.username === "string" && typeof x.credential === "string");
 			if (ok.length) startRelay(ok);
