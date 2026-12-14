@@ -44,6 +44,9 @@
 	#settings { position:fixed; top:56px; right:10px; width:320px; background:var(--panel); border:1px solid var(--line); border-radius:12px;
 		padding:14px; z-index:6; display:none; box-shadow:0 14px 40px #000a; font-size:13px; }
 	#settings.open { display:block; }
+	#settings label.chk { display:flex; align-items:center; gap:8px; margin-top:12px; color:var(--text); cursor:pointer; }
+	#settings label.chk input { width:16px; height:16px; margin:0; }
+	#adCount { color:var(--dim); font-size:12px; margin-top:4px; }
 	#settings label { display:block; color:var(--dim); margin:8px 0 4px; }
 	#settings input, #settings select { width:100%; height:32px; border-radius:8px; border:1px solid var(--line); background:#0b0919; color:var(--text); padding:0 10px; }
 	#settings .row { display:flex; gap:8px; margin-top:12px; }
@@ -84,6 +87,8 @@
 		<option value="https://www.google.com/search?q=%s">Google</option>
 		<option value="https://www.bing.com/search?q=%s">Bing</option>
 	</select>
+	<label class="chk"><input type="checkbox" id="adIn"> Block ads and trackers</label>
+	<div id="adCount"></div>
 	<div class="row"><button id="reset">Reset</button><button class="pri" id="save">Save</button></div>
 </div>
 
@@ -136,7 +141,38 @@
 	const cfg = {
 		wisp: PLAYER ? "auto" : (localStorage.getItem("np-wisp") || DEFAULT_WISP),
 		engine: localStorage.getItem("np-engine") || "https://duckduckgo.com/?q=%s",
+		adblock: localStorage.getItem("np-adblock") !== "off",
 	};
+
+	// Ad blocker: requests to these ad, pop-up and tracking servers (and their subdomains)
+	// are never sent, so the ads never load.
+	const AD_HOSTS = new Set([
+		"doubleclick.net", "googlesyndication.com", "googleadservices.com", "googletagservices.com", "adservice.google.com",
+		"google-analytics.com", "2mdn.net", "adsafeprotected.com", "doubleverify.com", "moatads.com", "amazon-adsystem.com",
+		"adnxs.com", "adsrvr.org", "criteo.com", "criteo.net", "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com",
+		"indexww.com", "media.net", "adform.net", "smartadserver.com", "sharethrough.com", "teads.tv", "33across.com", "sovrn.com",
+		"lijit.com", "gumgum.com", "triplelift.com", "3lift.com", "bidswitch.net", "contextweb.com", "advertising.com", "yieldmo.com",
+		"taboola.com", "outbrain.com", "revcontent.com", "mgid.com", "zergnet.com", "adskeeper.com", "adskeeper.co.uk",
+		"popads.net", "popcash.net", "propellerads.com", "propellerclick.com", "adsterra.com", "adsterratech.com", "exoclick.com",
+		"exosrv.com", "juicyads.com", "trafficjunky.net", "hilltopads.net", "adcash.com", "a-ads.com", "coinzilla.com",
+		"bidvertiser.com", "infolinks.com", "buysellads.com", "carbonads.net", "adroll.com", "scorecardresearch.com",
+		"quantserve.com", "quantcount.com", "hotjar.com", "bounceexchange.com", "adtechus.com", "yieldlove.com", "zedo.com",
+		"onclickads.net", "onclkds.com", "clickadu.com", "popmyads.com", "adsco.re", "admaven.com", "ad-maven.com",
+		"richpartners.co", "pushame.com", "realsrv.com", "magsrv.com", "adspyglass.com", "highperformanceformat.com",
+		"effectivegatecpm.com", "profitablegatecpm.com", "cpmrevenuegate.com", "displayvertising.com", "rtmark.net",
+		"serving-sys.com", "adition.com", "adhigh.net", "adkernel.com", "undertone.com", "kargo.com", "unrulymedia.com",
+		"ads.yahoo.com", "adtech.de", "media6degrees.com", "demdex.net", "everesttech.net", "rlcdn.com", "krxd.net",
+		"bluekai.com", "mathtag.com", "turn.com", "adgrx.com", "id5-sync.com", "agkn.com", "omnitagjs.com", "seedtag.com",
+	]);
+	let adsBlocked = 0;
+	function isAd(remote) {
+		if (!cfg.adblock) return false;
+		let host;
+		try { host = new URL(String(remote)).hostname.toLowerCase(); } catch { return false; }
+		for (let h = host; h.includes("."); h = h.slice(h.indexOf(".") + 1)) if (AD_HOSTS.has(h)) return true;
+		return false;
+	}
+	function showAdCount() { $("adCount").textContent = cfg.adblock ? adsBlocked + " ads and trackers blocked on this visit" : ""; }
 
 	const setStatus = (state, text) => { $("dot").className = state; $("dot").title = text; };
 	const say = (t) => { $("msg").textContent = t || ""; };
@@ -195,6 +231,7 @@
 			return this.fixing;
 		}
 		async request(remote, method, body, headers, signal) {
+			if (isAd(remote)) { adsBlocked++; showAdCount(); throw new Error("Blocked by Nebula ad blocker"); }
 			await this.init();
 			if (body && typeof body.getReader === "function") body = await new Response(body).arrayBuffer();
 			else if (body instanceof Blob) body = await body.arrayBuffer();
@@ -510,8 +547,11 @@
 
 	$("wispIn").value = cfg.wisp;
 	$("engIn").value = cfg.engine;
+	$("adIn").checked = cfg.adblock;
+	$("adIn").onchange = () => { cfg.adblock = $("adIn").checked; localStorage.setItem("np-adblock", cfg.adblock ? "on" : "off"); showAdCount(); };
+	showAdCount();
 	$("gear").onclick = () => $("settings").classList.toggle("open");
-	$("reset").onclick = () => { $("wispIn").value = DEFAULT_WISP; $("engIn").value = "https://duckduckgo.com/?q=%s"; };
+	$("reset").onclick = () => { $("wispIn").value = DEFAULT_WISP; $("engIn").value = "https://duckduckgo.com/?q=%s"; $("adIn").checked = true; $("adIn").onchange(); };
 	$("save").onclick = async () => {
 		cfg.wisp = $("wispIn").value.trim() || DEFAULT_WISP;
 		cfg.engine = $("engIn").value;
