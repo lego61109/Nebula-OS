@@ -152,10 +152,12 @@
     // Each version is a single Eaglercraft HTML file in the Games folder at the top of Nebula-OS.
     // Game files are added by hand and never uploaded to GitHub (see Games/README.md).
     var GAMES = '../../../Games/';
+    // Versions with a url open that website through Nebula Proxy instead of a file in Games/.
+    var PROXY = new URL('../../../Proxy/start.svg', document.baseURI).href;
     var VERSIONS = [
         {
-            id: 'java-26.2', edition: 'java', name: 'Eaglercraft 26.2', file: 'eaglercraft.html',
-            note: 'Latest release'
+            id: 'java-web', edition: 'java', name: 'Eaglercraft', url: 'https://eaglercraft.com/',
+            note: 'eaglercraft.com · through Nebula Proxy'
         },
         {
             id: 'eagler-1.8.8', edition: 'classic', name: 'Eaglercraft 1.8.8', file: 'eaglercraft-1.8.8.html',
@@ -178,6 +180,7 @@
     // Check whether a version's file is in the folder. From file:// this cannot be checked,
     // so the launcher just tries to start it.
     function check(v) {
+        if(v.url) { available[v.file] = true; return Promise.resolve(); }
         return fetch(GAMES + v.file, { method: 'HEAD', cache: 'no-store' }).then(function(r) {
             available[v.file] = r.ok;
         }).catch(function() { available[v.file] = null; });
@@ -216,7 +219,7 @@
             var ok = available[v.file];
             var tag = ok === false ? '<span class="tag">Not installed</span>' : '<span class="tag ok">Ready</span>';
             return '<div class="inst"><img src="icon.jpg" alt=""><div class="meta"><strong>' + v.name + '</strong>' +
-                '<small>' + v.note + ' · ' + v.file + '</small></div>' + tag +
+                '<small>' + v.note + (v.url ? '' : ' · ' + v.file) + '</small></div>' + tag +
                 (ok === false ? '' : '<button class="btn" data-play="' + v.id + '">Play</button>') + '</div>';
         }).join('');
     }
@@ -225,7 +228,7 @@
         if(!v || available[v.file] === false) return;
         $('hero-video').pause();
         var f = document.createElement('iframe');
-        f.src = GAMES + v.file;
+        f.src = v.url ? PROXY + '#play=' + encodeURIComponent(v.url) : GAMES + v.file;
         f.setAttribute('allow', 'fullscreen; autoplay; gamepad; pointer-lock; clipboard-read; clipboard-write');
         f.setAttribute('allowfullscreen', '');
         $('game').appendChild(f);
