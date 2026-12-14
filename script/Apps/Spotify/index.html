@@ -416,6 +416,7 @@
 
     // ---------- Nebula Premium: free users hear the first 30 seconds of each song ----------
     const premium = { on: false, limit: 30, asked: false };
+    try { premium.on = !!JSON.parse(localStorage.getItem('nebula_premium_v1') || 'null'); } catch (e) {}
     (function() {
         let seq = 0; const pending = {};
         function call(method, arg) {
@@ -433,7 +434,7 @@
             if (m.nebula === 'premium') { premium.on = !!m.premium; return; }
             if (m.nebula === 'reply' && pending[m.id]) { pending[m.id](m.result); delete pending[m.id]; }
         });
-        call('status').then(function(st) { if (st) { premium.on = !!st.premium; premium.limit = st.freeSongSeconds || 30; } }).catch(function() {});
+        call('status').then(function(st) { if (st && typeof st.premium === 'boolean') { premium.on = st.premium; premium.limit = st.freeSongSeconds || 30; } }).catch(function() {});
         premium.paywall = function() { call('paywall', 'full-length music').catch(function() {}); };
     })();
     audio.addEventListener('timeupdate', function() {

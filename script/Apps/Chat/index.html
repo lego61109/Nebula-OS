@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Global Chat</title>
+<style>
+    :root { --bg: #0b0b0f; --panel: #14141a; --line: #25252e; --text: #f2f2f5; --muted: #8b8b96; --accent: #7c5cff; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    header { flex: none; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+    header h1 { font-size: 18px; font-weight: 700; }
+    header .dot { width: 9px; height: 9px; border-radius: 50%; background: #666; flex: none; }
+    header .dot.on { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+    header #status { font-size: 12px; color: var(--muted); }
+    header .sp { flex: 1; }
+    header button { background: #24242c; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+    header button:hover { border-color: #3a3a46; }
+    .notice { flex: none; font-size: 12px; color: var(--muted); padding: 8px 18px; border-bottom: 1px solid var(--line); }
+    #log { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+    #log::-webkit-scrollbar { width: 9px; }
+    #log::-webkit-scrollbar-thumb { background: #2a2a32; border-radius: 9px; }
+    .msg { display: flex; gap: 10px; align-items: flex-start; }
+    .av { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #fff; }
+    .bd { min-width: 0; flex: 1; }
+    .hd { display: flex; align-items: baseline; gap: 8px; }
+    .nm { font-weight: 700; font-size: 14px; cursor: pointer; }
+    .tm { font-size: 11px; color: var(--muted); }
+    .tx { font-size: 15px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; }
+    .msg.me .nm::after { content: " (you)"; color: var(--muted); font-weight: 400; }
+    .sys { text-align: center; font-size: 12px; color: var(--muted); }
+    form { flex: none; display: flex; gap: 10px; padding: 12px 18px 16px; border-top: 1px solid var(--line); background: var(--panel); }
+    #text { flex: 1; min-width: 0; background: #1c1c24; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; font: inherit; font-size: 15px; outline: none; }
+    #text:focus { border-color: var(--accent); }
+    form button { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 0 18px; font: inherit; font-weight: 700; cursor: pointer; }
+    form button:disabled { opacity: .5; cursor: default; }
+    #namebox { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: center; justify-content: center; z-index: 5; }
+    #namebox.open { display: flex; }
+    #namebox .card { width: min(380px, 90vw); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+    #namebox h2 { font-size: 20px; margin-bottom: 6px; }
+    #namebox p { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+    #namebox input { width: 100%; background: #1c1c24; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 15px; outline: none; margin-bottom: 12px; }
+    #namebox button { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 10px; font: inherit; font-weight: 700; cursor: pointer; }
+    #err { color: #ff6b6b; font-size: 13px; min-height: 18px; }
+</style>
+</head>
+<body>
+<header>
+    <span class="dot" id="dot"></span>
+    <h1>Global Chat</h1>
+    <span id="status">Connecting...</span>
+    <span class="sp"></span>
+    <button id="rename" title="Change your name">Change name</button>
+</header>
+<div class="notice">Everyone using Nebula-OS sees this chat. Be nice, and never share your real name, school, address or passwords. Messages disappear after 12 hours. Click a name to hide that person.</div>
+<main id="log" aria-live="polite"></main>
+<form id="send">
+    <input id="text" type="text" maxlength="300" placeholder="Message everyone..." autocomplete="off" aria-label="Message">
+    <button type="submit" id="sendbtn">Send</button>
+</form>
+<div id="namebox">
+    <div class="card">
+        <h2>Pick a name</h2>
+        <p>This is what other people see. Don't use your real name.</p>
+        <input id="nameinput" type="text" maxlength="20" placeholder="Nickname" autocomplete="off">
+        <div id="err"></div>
+        <button id="namesave">Join chat</button>
+    </div>
+</div>
+<script>
+(function() {
+    // Messages go through ntfy.sh, a free public message service (no account or key needed).
+    // ntfy keeps messages for about 12 hours. Change TOPIC to start a fresh chat room.
+    var SERVER = 'https://ntfy.sh/';
+    var TOPIC = 'nebula-os-global-chat-7q4k2x';
+    var MAX_LEN = 300, COOLDOWN = 2500;
+
+    var log = document.getElementById('log');
+    var text = document.getElementById('text');
+    var sendBtn = document.getElementById('sendbtn');
+    var seen = {};
+    var lastId = null;
+    var lastSent = 0;
+    var me = localStorage.getItem('nebula_chat_name') || '';
+    var myId = localStorage.getItem('nebula_chat_id');
+    if(!myId) { myId = Math.random().toString(36).slice(2, 10); localStorage.setItem('nebula_chat_id', myId); }
+    var hidden = JSON.parse(localStorage.getItem('nebula_chat_hidden') || '[]');
+
+    // Bad words are replaced with *** before anything is shown or sent.
+    var BAD = ['fuck','shit','bitch','cunt','dick','pussy','nigger','nigga','faggot','fag','retard','slut','whore','porn','penis','vagina','sex','nude','nudes','kys','rape','cock','asshole','bastard','damn','hoe','tits','boobs'];
+    var badRe = new RegExp('\\b(' + BAD.join('|') + ')(s|es|ed|ing|er|ers)?\\b', 'gi');
+    function clean(s) { return String(s).replace(badRe, function(m) { return m[0] + '***'; }); }
+
+    function esc(s) { return String(s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function color(s) { var h = 0; for(var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return 'hsl(' + (h % 360) + ',60%,45%)'; }
+    function time(t) { var d = new Date(t * 1000); return d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); }
+    function atBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 80; }
+    function sys(msg) { var d = document.createElement('div'); d.className = 'sys'; d.textContent = msg; log.appendChild(d); log.scrollTop = log.scrollHeight; }
+
+    function show(ev) {
+        if(!ev || ev.event !== 'message' || seen[ev.id]) return;
+        seen[ev.id] = true;
+        lastId = ev.id;
+        var m;
+        try { m = JSON.parse(ev.message); } catch(e) { return; }
+        if(!m || typeof m.t !== 'string' || typeof m.n !== 'string') return;
+        var uid = String(m.u || m.n);
+        if(hidden.indexOf(uid) !== -1) return;
+        var name = clean(m.n.slice(0, 20)) || 'Guest';
+        var body = clean(m.t.slice(0, MAX_LEN));
+        var stick = atBottom();
+        var d = document.createElement('div');
+        d.className = 'msg' + (uid === myId ? ' me' : '');
+        d.innerHTML = '<div class="av" style="background:' + color(uid) + '">' + esc(name.charAt(0).toUpperCase()) + '</div>' +
+            '<div class="bd"><div class="hd"><span class="nm" style="color:' + color(uid) + '">' + esc(name) + '</span><span class="tm">' + time(ev.time) + '</span></div>' +
+            '<div class="tx">' + esc(body) + '</div></div>';
+        d.querySelector('.nm').addEventListener('click', function() {
+            if(uid === myId) return;
+            if(!confirm('Hide all messages from ' + name + '?')) return;
+            hidden.push(uid);
+            localStorage.setItem('nebula_chat_hidden', JSON.stringify(hidden));
+            location.reload();
+        });
+        log.appendChild(d);
+        if(stick || uid === myId) log.scrollTop = log.scrollHeight;
+    }
+
+    function setStatus(on, msg) {
+        document.getElementById('dot').classList.toggle('on', on);
+        document.getElementById('status').textContent = msg;
+    }
+
+    // Earlier messages (last 12 hours), then live ones.
+    function loadHistory() {
+        return fetch(SERVER + TOPIC + '/json?poll=1&since=12h').then(function(r) {
+            if(!r.ok) throw new Error('HTTP ' + r.status);
+            return r.text();
+        }).then(function(t) {
+            t.split('\n').forEach(function(line) { if(line.trim()) { try { show(JSON.parse(line)); } catch(e) {} } });
+            if(!log.children.length) sys('No messages yet. Say hi!');
+        });
+    }
+
+    var es = null;
+    function listen() {
+        if(es) es.close();
+        es = new EventSource(SERVER + TOPIC + '/sse' + (lastId ? '?since=' + encodeURIComponent(lastId) : ''));
+        es.onopen = function() { setStatus(true, 'Live'); };
+        es.onmessage = function(e) { try { show(JSON.parse(e.data)); } catch(err) {} };
+        es.onerror = function() {
+            setStatus(false, 'Reconnecting...');
+            // EventSource retries by itself; if it gave up, start again from the last message.
+            if(es.readyState === 2) setTimeout(listen, 5000);
+        };
+    }
+
+    function send(e) {
+        e.preventDefault();
+        var t = text.value.trim();
+        if(!t) return;
+        if(!me) { askName(); return; }
+        var wait = lastSent + COOLDOWN - Date.now();
+        if(wait > 0) { sys('Slow down a little (' + Math.ceil(wait / 1000) + 's).'); return; }
+        lastSent = Date.now();
+        sendBtn.disabled = true;
+        var body = JSON.stringify({v: 1, n: me, u: myId, t: clean(t.slice(0, MAX_LEN))});
+        fetch(SERVER + TOPIC, {method: 'POST', body: body}).then(function(r) {
+            if(r.status === 429) throw new Error('Too many messages from this network. Wait a minute and try again.');
+            if(!r.ok) throw new Error('Could not send (HTTP ' + r.status + ').');
+            return r.json();
+        }).then(function(ev) {
+            text.value = '';
+            show(ev);
+        }).catch(function(err) {
+            sys(err.message || 'Could not send. Check your connection.');
+        }).then(function() { sendBtn.disabled = false; text.focus(); });
+    }
+
+    var box = document.getElementById('namebox');
+    var nameInput = document.getElementById('nameinput');
+    function askName() {
+        nameInput.value = me;
+        document.getElementById('err').textContent = '';
+        box.classList.add('open');
+        setTimeout(function() { nameInput.focus(); }, 30);
+    }
+    function saveName() {
+        var n = nameInput.value.trim().replace(/\s+/g, ' ');
+        var err = document.getElementById('err');
+        if(n.length < 2) { err.textContent = 'Use at least 2 characters.'; return; }
+        if(clean(n) !== n) { err.textContent = 'Pick a different name.'; return; }
+        me = n;
+        localStorage.setItem('nebula_chat_name', me);
+        box.classList.remove('open');
+        text.focus();
+    }
+    document.getElementById('namesave').addEventListener('click', saveName);
+    nameInput.addEventListener('keydown', function(e) { if(e.key === 'Enter') saveName(); });
+    document.getElementById('rename').addEventListener('click', askName);
+    document.getElementById('send').addEventListener('submit', send);
+
+    if(!me) askName();
+    loadHistory().catch(function() {
+        sys('Could not load earlier messages. Your network might block the chat server (ntfy.sh).');
+    }).then(listen);
+})();
+</script>
+</body>
+</html>

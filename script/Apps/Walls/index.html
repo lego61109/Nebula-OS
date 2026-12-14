@@ -82,7 +82,10 @@
     var current = { home: null, lock: null };
     var query = '';
     // Without Nebula Premium only the first few wallpapers can be set.
+    // Start from the unlock saved in this browser, so a Premium user never sees the locks,
+    // even for a moment or if the OS is slow to answer. The OS's answer below is the final word.
     var premium = false, freeCount = 6;
+    try { premium = !!JSON.parse(localStorage.getItem('nebula_premium_v1') || 'null'); } catch(e) {}
     function locked(i) { return !premium && i >= freeCount; }
 
     // ---------- Talk to Nebula-OS (postMessage works from a server and from file://) ----------
@@ -187,7 +190,7 @@
     document.getElementById('get-premium').addEventListener('click', function() { call('paywall', 'every wallpaper').catch(function() {}); });
 
     render();
-    call('status').then(function(st) { if(st) { premium = !!st.premium; freeCount = st.freeWallpapers || freeCount; render(); } }).catch(function() {});
+    call('status').then(function(st) { if(st && typeof st.premium === 'boolean') { premium = st.premium; freeCount = st.freeWallpapers || freeCount; render(); } }).catch(function() {});
     call('current').then(function(c) { if(c) { current = c; render(); } }).catch(function() {});
 })();
 </script>

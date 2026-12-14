@@ -228,6 +228,11 @@ var STORE_CATALOG = {
         path: 'script/Apps/Spotify/index.html', icon: 'https://cdn.pixabay.com/photo/2016/10/22/00/15/spotify-1759471_1280.jpg',
         description: 'Nebula Music: search and play songs (30-second previews for free, full songs with Nebula Premium), with trending playlists for every genre.'
     },
+    'chat': {
+        title: 'Global Chat', subtitle: 'Talk to everyone on Nebula', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '12 KB', age: '13+',
+        path: 'script/Apps/Chat/index.html', icon: 'script/Apps/Chat/icon.svg',
+        description: 'A free public chat room for everyone using Nebula-OS. Pick a nickname and start talking. Messages are public and disappear after 12 hours, so never share personal info. Click someone\'s name to hide their messages.'
+    },
     'files': {
         title: 'Nebula Play', subtitle: 'Your own games', category: 'Games', developer: 'Nebula-OS', version: '4.0', size: '2 KB', age: '12+',
         path: 'script/Apps/Ps5/index.html', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-OeL_be7RFaoHi3PswkuAR5XcMgBNRDynsg&s', allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; encrypted-media; keyboard-map; pointer-lock',
@@ -496,22 +501,42 @@ window.updateCloak = function(key) {
     applyCloak();
 };
 
+// The browser tab belongs to the top page. When Nebula is opened through nebula.svg the OS runs
+// in a frame inside that SVG, so the cloak has to change the SVG's title and icon, not ours.
+function cloakDocs() {
+    var docs = [document];
+    try { if(window.top !== window && window.top.document) docs.push(window.top.document); } catch(e) {}
+    return docs;
+}
+function setTabLook(doc, title, icon) {
+    var root = doc.documentElement;
+    if(!root) return;
+    var XHTML = 'http://www.w3.org/1999/xhtml';
+    if(root.namespaceURI === 'http://www.w3.org/2000/svg') {
+        // An SVG page takes its tab title from a <title> right inside the <svg>.
+        var t = null;
+        for(var i = 0; i < root.children.length; i++) if(root.children[i].localName === 'title') t = root.children[i];
+        if(!t) { t = doc.createElementNS('http://www.w3.org/2000/svg', 'title'); root.insertBefore(t, root.firstChild); }
+        if(t.textContent !== title) t.textContent = title;
+    } else if(doc.title !== title) {
+        doc.title = title;
+    }
+    var old = doc.querySelectorAll("link[rel*='icon']");
+    var same = icon && old.length === 1 && old[0].getAttribute('href') === icon;
+    if(same) return;
+    for(var j = 0; j < old.length; j++) old[j].remove();
+    if(!icon) return;
+    var n = doc.createElementNS(XHTML, 'link');
+    n.setAttribute('rel', 'icon');
+    n.setAttribute('href', icon);
+    (doc.head || root).appendChild(n);
+}
 function applyCloak() {
     var k = sysConfig.cloak || 'none';
-    var sel = cloaks[k];
-    var icons = document.querySelectorAll("link[rel*='icon']");
-    for(var i=0; i<icons.length; i++) icons[i].remove();
-    
-    if(sel && k !== 'none') {
-        document.title = sel.title;
-        let n = document.createElement('link');
-        n.type = 'image/x-icon';
-        n.rel = 'shortcut icon';
-        n.href = sel.icon;
-        document.getElementsByTagName('head')[0].appendChild(n);
-    } else {
-        document.title = "Nebula-OS";
-    }
+    var sel = cloaks[k] || cloaks.none;
+    var title = k === 'none' ? 'Nebula-OS' : sel.title;
+    var icon = k === 'none' ? '' : sel.icon;
+    cloakDocs().forEach(function(d) { try { setTabLook(d, title, icon); } catch(e) {} });
 }
 setInterval(applyCloak, 2000);
 
@@ -657,11 +682,56 @@ function hideAllCtx() {
 }
 document.addEventListener('click', hideAllCtx);
 
-document.addEventListener('keydown', function(e) {
-    if(e.key && sysConfig.panicKey && e.key.toLowerCase() === sysConfig.panicKey.toLowerCase()) {
-        window.location.href = "https://google.com";
+// ---------- Panic key ----------
+// Sends the whole tab to google.com right away, with no "Leave site?" box, from the OS or
+// from inside any app window.
+function nebulaWindows() {
+    var list = [];
+    function walk(w, depth) {
+        try { if(!w.document) return; } catch(e) { return; }
+        list.push(w);
+        if(depth > 6) return;
+        try { for(var i = 0; i < w.frames.length; i++) walk(w.frames[i], depth + 1); } catch(e) {}
     }
-});
+    var root = window;
+    try { if(window.top.document) root = window.top; } catch(e) {}
+    walk(root, 0);
+    return list;
+}
+function panicNow() {
+    // Turn off every "Leave site?" handler first (Redirect Confirmation and any app's own).
+    nebulaWindows().forEach(function(w) {
+        try {
+            w.onbeforeunload = null;
+            w.addEventListener('beforeunload', function(ev) { ev.stopImmediatePropagation(); }, true);
+        } catch(e) {}
+    });
+    var url = 'https://www.google.com/';
+    try { window.top.location.replace(url); } catch(e) { window.location.replace(url); }
+}
+function panicKeyDown(e) {
+    var k = sysConfig.panicKey;
+    if(!k || !e.key || e.key.toLowerCase() !== String(k).toLowerCase()) return;
+    var t = e.target;
+    if(t && t.id === 'panic-input') return;   // setting the key in Settings
+    // While typing in a text box, letters, numbers and spaces are just typing.
+    var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
+    if(typing && /^[a-z0-9 ]$/i.test(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    panicNow();
+}
+function hookPanicKey() {
+    nebulaWindows().forEach(function(w) {
+        try {
+            if(w.__nebPanicHooked) return;
+            w.__nebPanicHooked = true;
+            w.addEventListener('keydown', panicKeyDown, true);
+        } catch(e) {}
+    });
+}
+hookPanicKey();
+setInterval(hookPanicKey, 1000);   // app windows that open later
 
 function showLockScreen() {
     document.getElementById('lock-screen').classList.add('active');
@@ -965,18 +1035,19 @@ function openWindow(id) {
                             <option value="google">Google</option>
                             <option value="drive">Google Drive</option>
                             <option value="canvas">Canvas</option>
+                            <option value="classroom">Google Classroom</option>
                         </select>
                     </div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Panic Key</b><small>Instant site redirection shortcut</small></div>
-                        <input type="text" id="panic-input" maxlength="1" style="width:40px; text-align:center; font-weight:bold; font-size:16px;" onkeyup="window.parent.updateSysSetting('panicKey',this.value)">
+                        <input type="text" id="panic-input" maxlength="1" style="width:40px; text-align:center; font-weight:bold; font-size:16px;" onkeydown="if(event.key.length===1){this.value=event.key;event.preventDefault();window.parent.updateSysSetting('panicKey',event.key);}">
                     </div>
                     <script>
                         var prefs = window.parent.sysConfig;
                         document.getElementById('chk-bg').checked = prefs.optBg;
                         document.getElementById('chk-idle').checked = prefs.idleLock;
                         document.getElementById('chk-redir').checked = prefs.redirectConfirm;
-                        document.getElementById('cloak-select').value = prefs.cloak;
+                        document.getElementById('cloak-select').value = prefs.cloak || 'none';
                         document.getElementById('panic-input').value = prefs.panicKey;
                     <\/script>
                 </body>
