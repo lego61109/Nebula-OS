@@ -38,7 +38,12 @@
       function needsProxy(u) {
         return !!u && isPage(u) && (u.indexOf("https://cdn.jsdelivr.net/gh/") === 0 || u.indexOf("https://raw.githubusercontent.com/") === 0);
       }
-      // jsDelivr refuses files over 20 MB: retry any failed request on GitHub's raw host.
+      // jsDelivr refuses files over 20 MB: retry a failed request on the repo's GitHub Pages
+      // site, then on GitHub's raw host (school networks often block the raw host).
+      function toPages(u) {
+        var m = u && /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^\/]+)\/([^@\/]+)@([^\/]+)\/(.*)$/.exec(u);
+        return m ? "https://" + m[1].toLowerCase() + ".github.io/" + m[2] + "/" + m[4] : null;
+      }
       function toRaw(u) {
         var m = u && /^https:\/\/cdn\.jsdelivr\.net\/gh\/([^\/]+)\/([^@\/]+)@([^\/]+)\/(.*)$/.exec(u);
         return m ? "https://raw.githubusercontent.com/" + m[1] + "/" + m[2] + "/" + m[3] + "/" + m[4] : null;
@@ -46,10 +51,13 @@
       var realFetch = window.fetch;
       window.fetch = function (input, init) {
         var u = abs(typeof input === "string" || input instanceof RealURL ? String(input) : input && input.url);
-        var alt = toRaw(u);
+        var alt = toRaw(u), pages = toPages(u);
         var p = realFetch.apply(window, arguments);
         if (!alt) return p;
-        var retry = function () { return realFetch.call(window, alt, init); };
+        var raw = function () { return realFetch.call(window, alt, init); };
+        var retry = function () {
+          return realFetch.call(window, pages, init).then(function (r) { return r.ok ? r : raw(); }, raw);
+        };
         return p.then(function (r) { return r.ok ? r : retry(); }, retry);
       };
       // A <video>, <img>, <audio> or <source> that fails on jsDelivr: use GitHub's raw host.
