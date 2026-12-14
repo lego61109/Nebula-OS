@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nebula AI</title>
+<style>
+  :root { --bg:#0b0a14; --side:#100e1c; --panel:#17152a; --line:#262342; --text:#ecebf5; --dim:#9a98b5; --accent:#7c5cff; --accent2:#38bdf8; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  .app { display:flex; height:100%; }
+  .side { width:230px; flex-shrink:0; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  .brand { display:flex; align-items:center; gap:10px; padding:16px; font-weight:800; font-size:17px; }
+  .brand img { width:30px; height:30px; }
+  .new { margin:0 12px 10px; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--panel); cursor:pointer; text-align:left; }
+  .new:hover { border-color:var(--accent); }
+  .chats { flex:1; overflow-y:auto; padding:0 8px; }
+  .chat { display:flex; align-items:center; gap:6px; padding:8px 10px; border-radius:8px; cursor:pointer; color:var(--dim); font-size:14px; }
+  .chat span { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chat:hover, .chat.on { background:var(--panel); color:var(--text); }
+  .chat .x { opacity:0; border:none; background:none; cursor:pointer; color:var(--dim); padding:0 4px; }
+  .chat:hover .x { opacity:1; }
+  .side-foot { padding:12px; border-top:1px solid var(--line); }
+  .side-foot button { width:100%; padding:9px; border-radius:10px; border:1px solid var(--line); background:none; cursor:pointer; color:var(--dim); }
+  .side-foot button:hover { color:var(--text); border-color:var(--accent); }
+  .main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .msgs { flex:1; overflow-y:auto; padding:24px 0; }
+  .wrap { max-width:760px; margin:0 auto; padding:0 20px; }
+  .hello { text-align:center; margin-top:12vh; }
+  .hello img { width:64px; height:64px; }
+  .hello h1 { margin:12px 0 6px; font-size:28px; background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hello p { color:var(--dim); margin:0 0 22px; }
+  .ideas { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  .ideas button { text-align:left; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--panel); cursor:pointer; font-size:14px; }
+  .ideas button:hover { border-color:var(--accent); }
+  .msg { display:flex; gap:12px; margin:0 0 20px; }
+  .msg .who { width:30px; height:30px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; }
+  .msg.user .who { background:#2b2850; }
+  .msg.ai .who { background:linear-gradient(135deg,var(--accent),var(--accent2)); }
+  .msg .body { min-width:0; flex:1; line-height:1.6; font-size:15px; overflow-wrap:anywhere; padding-top:4px; }
+  .msg.user .body { white-space:pre-wrap; }
+  .body p { margin:0 0 10px; } .body p:last-child { margin-bottom:0; }
+  .body pre { background:#06050c; border:1px solid var(--line); border-radius:10px; padding:12px; overflow-x:auto; font-size:13px; position:relative; }
+  .body code { font-family:Consolas,"Courier New",monospace; }
+  .body :not(pre) > code { background:#1f1c38; padding:1px 6px; border-radius:5px; font-size:13px; }
+  .body ul, .body ol { margin:0 0 10px; padding-left:22px; }
+  .body h3 { margin:12px 0 6px; font-size:16px; }
+  .copy { position:absolute; top:6px; right:6px; font-size:11px; padding:3px 8px; border-radius:6px; border:1px solid var(--line); background:var(--panel); cursor:pointer; color:var(--dim); }
+  .err { color:#ff7b8b; }
+  .dots::after { content:"..."; animation:d 1.2s steps(4) infinite; display:inline-block; width:1.2em; overflow:hidden; vertical-align:bottom; }
+  @keyframes d { from { width:0 } to { width:1.2em } }
+  .bar { padding:10px 0 16px; }
+  .box { display:flex; gap:8px; align-items:flex-end; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:8px 8px 8px 14px; }
+  .box:focus-within { border-color:var(--accent); }
+  textarea { flex:1; border:none; outline:none; background:none; resize:none; max-height:180px; padding:6px 0; font-size:15px; line-height:1.5; }
+  .send { width:38px; height:38px; border-radius:12px; border:none; background:linear-gradient(135deg,var(--accent),var(--accent2)); cursor:pointer; color:#fff; font-size:18px; flex-shrink:0; }
+  .send:disabled { opacity:.4; cursor:default; }
+  .note { text-align:center; color:var(--dim); font-size:12px; margin-top:8px; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:10; padding:16px; }
+  .modal.show { display:flex; }
+  .card { width:100%; max-width:440px; background:var(--side); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .card h2 { margin:0 0 4px; font-size:18px; }
+  .card p { color:var(--dim); font-size:13px; margin:0 0 14px; line-height:1.5; }
+  .card label { display:block; font-size:12px; color:var(--dim); margin:10px 0 4px; }
+  .card select, .card input { width:100%; padding:9px 10px; border-radius:9px; border:1px solid var(--line); background:var(--panel); outline:none; }
+  .card a { color:var(--accent2); }
+  .row { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+  .row button { padding:9px 16px; border-radius:9px; border:1px solid var(--line); background:var(--panel); cursor:pointer; }
+  .row .pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  @media (max-width:640px) { .side { display:none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><img src="icon.svg" alt=""> Nebula AI</div>
+    <button class="new" id="new">+ New chat</button>
+    <div class="chats" id="chats"></div>
+    <div class="side-foot"><button id="open-set">⚙ AI settings</button></div>
+  </aside>
+  <main class="main">
+    <div class="msgs" id="msgs"><div class="wrap" id="list"></div></div>
+    <div class="bar"><div class="wrap">
+      <div class="box">
+        <textarea id="input" rows="1" placeholder="Message Nebula AI..."></textarea>
+        <button class="send" id="send" title="Send">➤</button>
+      </div>
+      <div class="note" id="note"></div>
+    </div></div>
+  </main>
+</div>
+
+<div class="modal" id="set">
+  <div class="card">
+    <h2>AI settings</h2>
+    <p>Nebula AI works for free with no key. If you have your own free API key, you can use it instead. Your key stays only in this browser.</p>
+    <label for="prov">AI service</label>
+    <select id="prov"></select>
+    <div id="keywrap">
+      <label for="key">API key</label>
+      <input id="key" type="password" autocomplete="off" placeholder="Paste your key">
+      <p id="keyhelp" style="margin:6px 0 0"></p>
+    </div>
+    <label for="model">Model</label>
+    <input id="model" autocomplete="off">
+    <div class="row"><button id="cancel">Cancel</button><button class="pri" id="save">Save</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var SYSTEM = 'You are Nebula AI, a friendly and helpful assistant built into Nebula OS. Answer clearly and keep replies focused.';
+
+  // All of these speak the same chat format. "free" needs no key.
+  var PROVIDERS = {
+    free:       { name: 'Free (no key needed)', url: 'https://text.pollinations.ai/openai', model: 'openai', key: false },
+    groq:       { name: 'Groq (free key)', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', key: true,
+                  help: 'Get a free key at <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a>.' },
+    gemini:     { name: 'Google Gemini (free key)', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash', key: true,
+                  help: 'Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>.' },
+    openrouter: { name: 'OpenRouter (free key)', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: true,
+                  help: 'Get a free key at <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a>. Free models end in ":free".' }
+  };
+
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var cfg = store.get('nebula_ai_cfg', { prov: 'free', keys: {}, models: {} });
+  var chats = store.get('nebula_ai_chats', []);
+  var cur = chats[0] ? chats[0].id : null;
+  var busy = false;
+
+  function save() { store.set('nebula_ai_chats', chats.slice(0, 50)); }
+  function chat() { return chats.filter(function (c) { return c.id === cur; })[0]; }
+  function prov() { return PROVIDERS[cfg.prov] || PROVIDERS.free; }
+  function model() { return (cfg.models && cfg.models[cfg.prov]) || prov().model; }
+
+  // ---------- Text formatting (safe: everything is escaped first) ----------
+  function esc(s) { return s.replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function inline(s) {
+    return s.replace(/`([^`]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+            .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
+  }
+  function md(text) {
+    var parts = text.split(/```/), out = '';
+    parts.forEach(function (part, i) {
+      if (i % 2) { out += '<pre><button class="copy">Copy</button><code>' + esc(part.replace(/^[\w+-]*\n/, '')) + '</code></pre>'; return; }
+      var lines = esc(part).split('\n'), list = null, para = [];
+      function flushP() { if (para.length) { out += '<p>' + inline(para.join('<br>')) + '</p>'; para = []; } }
+      function flushL() { if (list) { out += '<' + list.t + '>' + list.items.map(function (x) { return '<li>' + inline(x) + '</li>'; }).join('') + '</' + list.t + '>'; list = null; } }
+      lines.forEach(function (l) {
+        var ul = /^\s*[-*•]\s+(.*)/.exec(l), ol = /^\s*\d+[.)]\s+(.*)/.exec(l), h = /^\s*#{1,6}\s+(.*)/.exec(l);
+        if (ul || ol) { flushP(); var t = ul ? 'ul' : 'ol'; if (!list || list.t !== t) { flushL(); list = { t: t, items: [] }; } list.items.push((ul || ol)[1]); }
+        else if (h) { flushP(); flushL(); out += '<h3>' + inline(h[1]) + '</h3>'; }
+        else if (!l.trim()) { flushP(); flushL(); }
+        else { flushL(); para.push(l); }
+      });
+      flushP(); flushL();
+    });
+    return out;
+  }
+
+  // ---------- Drawing ----------
+  function renderChats() {
+    $('chats').innerHTML = '';
+    chats.forEach(function (c) {
+      var d = document.createElement('div');
+      d.className = 'chat' + (c.id === cur ? ' on' : '');
+      d.innerHTML = '<span></span><button class="x" title="Delete">✕</button>';
+      d.firstChild.textContent = c.title || 'New chat';
+      d.onclick = function () { cur = c.id; render(); };
+      d.lastChild.onclick = function (e) {
+        e.stopPropagation();
+        chats = chats.filter(function (x) { return x !== c; });
+        if (cur === c.id) cur = chats[0] ? chats[0].id : null;
+        save(); render();
+      };
+      $('chats').appendChild(d);
+    });
+  }
+  function bubble(role, html) {
+    var d = document.createElement('div');
+    d.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
+    d.innerHTML = '<div class="who">' + (role === 'user' ? 'You' : '✦') + '</div><div class="body"></div>';
+    var b = d.lastChild;
+    if (role === 'user') b.textContent = html; else b.innerHTML = html;
+    $('list').appendChild(d);
+    return b;
+  }
+  function render() {
+    renderChats();
+    var c = chat();
+    $('list').innerHTML = '';
+    if (!c || !c.msgs.length) {
+      $('list').innerHTML = '<div class="hello"><img src="icon.svg" alt=""><h1>Nebula AI</h1><p>Ask me anything.</p><div class="ideas"></div></div>';
+      ['Explain black holes simply', 'Help me write a story opening', 'Give me 5 fun facts about space', 'Help me study for a math test'].forEach(function (t) {
+        var b = document.createElement('button'); b.textContent = t; b.onclick = function () { $('input').value = t; send(); };
+        $('list').querySelector('.ideas').appendChild(b);
+      });
+    } else {
+      c.msgs.forEach(function (m) { bubble(m.role, m.role === 'user' ? m.content : md(m.content)); });
+    }
+    $('note').textContent = 'Using ' + prov().name.replace(/ \(.*\)/, '') + ' · ' + model() + ' · AI can make mistakes.';
+    scroll();
+  }
+  function scroll() { var m = $('msgs'); m.scrollTop = m.scrollHeight; }
+
+  // ---------- Talking to the AI ----------
+  function ask(messages, onText) {
+    var p = prov(), headers = { 'Content-Type': 'application/json' };
+    if (p.key) {
+      var k = cfg.keys && cfg.keys[cfg.prov];
+      if (!k) return Promise.reject(new Error('Add your ' + p.name.replace(/ \(.*\)/, '') + ' API key in AI settings first.'));
+      headers.Authorization = 'Bearer ' + k;
+    }
+    var body = { model: model(), messages: [{ role: 'system', content: SYSTEM }].concat(messages), stream: true };
+    return fetch(p.url, { method: 'POST', headers: headers, body: JSON.stringify(body) }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) {
+        var m = t; try { var j = JSON.parse(t); m = (j.error && (j.error.message || j.error)) || j.message || t; } catch (e) {}
+        throw new Error('The AI service said ' + r.status + ': ' + String(m).slice(0, 200));
+      });
+      var type = r.headers.get('content-type') || '';
+      if (!r.body || type.indexOf('event-stream') < 0) {
+        return r.json().then(function (j) { var t = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || ''; onText(t); return t; });
+      }
+      var reader = r.body.getReader(), dec = new TextDecoder(), buf = '', full = '';
+      function pump() {
+        return reader.read().then(function (res) {
+          if (res.done) return full;
+          buf += dec.decode(res.value, { stream: true });
+          var lines = buf.split('\n'); buf = lines.pop();
+          lines.forEach(function (line) {
+            line = line.trim();
+            if (line.indexOf('data:') !== 0) return;
+            var data = line.slice(5).trim();
+            if (!data || data === '[DONE]') return;
+            try {
+              var j = JSON.parse(data), d = j.choices && j.choices[0] && j.choices[0].delta;
+              if (d && d.content) { full += d.content; onText(full); }
+            } catch (e) {}
+          });
+          return pump();
+        });
+      }
+      return pump();
+    });
+  }
+
+  function send() {
+    var text = $('input').value.trim();
+    if (!text || busy) return;
+    var c = chat();
+    if (!c) { c = { id: Date.now().toString(36), title: '', msgs: [] }; chats.unshift(c); cur = c.id; }
+    if (!c.title) c.title = text.slice(0, 40);
+    c.msgs.push({ role: 'user', content: text });
+    $('input').value = ''; grow();
+    save(); render();
+    busy = true; $('send').disabled = true;
+    var out = bubble('ai', '<span class="dots">Thinking</span>');
+    scroll();
+    var history = c.msgs.slice(-20).map(function (m) { return { role: m.role, content: m.content }; });
+    ask(history, function (t) { out.innerHTML = md(t); scroll(); }).then(function (t) {
+      t = (t || '').trim();
+      if (!t) throw new Error('The AI sent back an empty answer. Try again.');
+      c.msgs.push({ role: 'assistant', content: t });
+      save(); out.innerHTML = md(t);
+    }).catch(function (e) {
+      out.innerHTML = '<span class="err">' + esc(e.message || 'Something went wrong.') + (/fetch/i.test(e.message || '') ? ' The AI service may be blocked on this network.' : '') + '</span>';
+    }).then(function () { busy = false; $('send').disabled = false; scroll(); $('input').focus(); });
+  }
+
+  function grow() { var t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(180, t.scrollHeight) + 'px'; }
+  $('input').addEventListener('input', grow);
+  $('input').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+  $('send').onclick = send;
+  $('new').onclick = function () { cur = null; render(); $('input').focus(); };
+  $('list').addEventListener('click', function (e) {
+    if (!e.target.classList.contains('copy')) return;
+    var code = e.target.parentNode.querySelector('code').textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(function () { e.target.textContent = 'Copied'; }, function () { e.target.textContent = 'Copy failed'; });
+  });
+
+  // ---------- Settings ----------
+  Object.keys(PROVIDERS).forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = PROVIDERS[k].name; $('prov').appendChild(o); });
+  function fillSet() {
+    var k = $('prov').value, p = PROVIDERS[k];
+    $('keywrap').style.display = p.key ? '' : 'none';
+    $('key').value = (cfg.keys && cfg.keys[k]) || '';
+    $('keyhelp').innerHTML = p.help || '';
+    $('model').value = (cfg.models && cfg.models[k]) || p.model;
+  }
+  $('prov').onchange = fillSet;
+  $('open-set').onclick = function () { $('prov').value = cfg.prov; fillSet(); $('set').classList.add('show'); };
+  $('cancel').onclick = function () { $('set').classList.remove('show'); };
+  $('save').onclick = function () {
+    var k = $('prov').value;
+    cfg.prov = k; cfg.keys = cfg.keys || {}; cfg.models = cfg.models || {};
+    if (PROVIDERS[k].key) cfg.keys[k] = $('key').value.trim();
+    cfg.models[k] = $('model').value.trim() || PROVIDERS[k].model;
+    store.set('nebula_ai_cfg', cfg);
+    $('set').classList.remove('show'); render();
+  };
+
+  render();
+  $('input').focus();
+})();
+</script>
+</body>
+</html>

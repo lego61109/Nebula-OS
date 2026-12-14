@@ -76,6 +76,11 @@ var STORE_CATALOG = {
         path: 'script/Apps/YouTube/index.html', icon: 'script/Apps/YouTube/icon.svg', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture',
         description: 'Search and watch YouTube videos. Videos play right inside the app through Nebula Proxy, even where YouTube is blocked.'
     },
+    'ai': {
+        title: 'Nebula AI', subtitle: 'Chat with AI for free', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '16 KB', age: '12+',
+        path: 'script/Apps/AI/index.html', icon: 'script/Apps/AI/icon.svg', allow: 'clipboard-write',
+        description: 'Ask questions, get help with homework, write stories and more. Works for free with no key, or use your own free Groq, Gemini or OpenRouter key.'
+    },
     'term': {
         title: 'Spotify', subtitle: 'Nebula Music', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '44 KB', age: '4+',
         path: 'script/Apps/Spotify/index.html', icon: 'https://cdn.pixabay.com/photo/2016/10/22/00/15/spotify-1759471_1280.jpg',
