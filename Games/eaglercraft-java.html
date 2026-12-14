@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html style="width:100%;height:100%;background:black;">
+<head>
+<!-- Must match the game page's charset: the game checks document.characterSet. -->
+<meta charset="windows-1252">
+<title>Eaglercraft</title>
+</head>
+<body style="margin:0;width:100%;height:100%;background:black;color:#ccc;font:16px sans-serif;display:flex;align-items:center;justify-content:center;">
+<div id="status">Loading...</div>
+<script>
+// Change this to your jsDelivr folder, ending with a slash, e.g.
+//   "https://cdn.jsdelivr.net/gh/YOUR-NAME/YOUR-REPO@v1/"
+// Leave it as "" to load part1.bin and part2.bin from the same folder as this page.
+var BASE = "https://cdn.jsdelivr.net/gh/lego61109/Minecraft-java-test@main/";
+var PARTS = ["part1.bin", "part2.bin"];
+
+(function () {
+  var status = document.getElementById("status");
+  var loaded = new Array(PARTS.length).fill(0), total = new Array(PARTS.length).fill(0);
+  function show() {
+    var l = 0, t = 0;
+    for (var i = 0; i < PARTS.length; i++) { l += loaded[i]; t += total[i]; }
+    status.textContent = "Downloading... " + (l / 1048576).toFixed(1) + " MB" +
+      (t ? " / " + (t / 1048576).toFixed(1) + " MB" : "");
+  }
+  function get(i) {
+    return fetch(BASE + PARTS[i]).then(function (res) {
+      if (!res.ok) throw new Error(PARTS[i] + ": HTTP " + res.status);
+      total[i] = Number(res.headers.get("content-length")) || 0;
+      if (!res.body) return res.arrayBuffer().then(function (b) { loaded[i] = b.byteLength; show(); return new Uint8Array(b); });
+      var reader = res.body.getReader(), chunks = [];
+      return (function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) {
+            var out = new Uint8Array(loaded[i]), o = 0;
+            chunks.forEach(function (c) { out.set(c, o); o += c.length; });
+            return out;
+          }
+          chunks.push(r.value); loaded[i] += r.value.length; show();
+          return pump();
+        });
+      })();
+    });
+  }
+  Promise.all(PARTS.map(function (_, i) { return get(i); })).then(function (parts) {
+    status.textContent = "Starting...";
+    var size = parts.reduce(function (s, p) { return s + p.length; }, 0);
+    var all = new Uint8Array(size), o = 0;
+    parts.forEach(function (p) { all.set(p, o); o += p.length; });
+    // The game page is stored as windows-1252 text; decode it the same way the browser would.
+    var html = new TextDecoder("windows-1252").decode(all);
+    all = parts = null;
+    setTimeout(function () {
+      document.open();
+      document.write(html);
+      document.close();
+    }, 0);
+  }).catch(function (e) {
+    status.textContent = "Could not load the game: " + e.message;
+  });
+})();
+</script>
+</body>
+</html>
