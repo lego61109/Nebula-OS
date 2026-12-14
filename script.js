@@ -82,9 +82,9 @@ var STORE_CATALOG = {
         description: 'Nebula Music: search and play full songs, with trending playlists for every genre.'
     },
     'files': {
-        title: 'Nebula Play', subtitle: 'Games from gn-math', category: 'Games', developer: 'Nebula-OS', version: '2.0', size: '3 KB', age: '12+',
-        path: 'script/Apps/Ps5/index.html', icon: 'script/Apps/Ps5/icon.svg', allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; encrypted-media; keyboard-map; pointer-lock',
-        description: 'Hundreds of free web games from gn-math, loaded through Nebula Proxy so they work even where game sites are blocked.'
+        title: 'Nebula Play', subtitle: 'Seraph, UGS and GN-Math games', category: 'Games', developer: 'Nebula-OS', version: '3.0', size: '56 KB', age: '12+',
+        path: 'script/Apps/Ps5/index.html', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-OeL_be7RFaoHi3PswkuAR5XcMgBNRDynsg&s', allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; encrypted-media; keyboard-map; pointer-lock',
+        description: 'Hundreds of free web games from Seraph and UGS that play right inside the app, plus GN-Math loaded through Nebula Proxy.'
     },
     'geodash': {
         title: 'Geometry Dash', subtitle: 'Jump, fly and flip', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '52 KB', age: '4+',
