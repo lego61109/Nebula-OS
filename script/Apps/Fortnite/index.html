@@ -38,6 +38,11 @@
 	.rrow { display: flex; gap: 8px; }
 	.rrow button { flex: 1; border: 0; border-radius: 9px; padding: 8px; background: #ffffff1c; font-weight: 600; }
 	.rrow button:hover { background: #ffffff33; }
+	#utoggle { border: 0; background: none; color: #a8a2d8; font-size: 13px; text-decoration: underline; padding: 0; margin-top: -14px; }
+	#uset { display: none; flex-direction: column; gap: 8px; width: 420px; max-width: 100%; background: #00000040; border-radius: 14px; padding: 14px; }
+	#uset.open { display: flex; }
+	#uset input { height: 36px; border-radius: 9px; border: 2px solid #ffffff22; background: #00000040; padding: 0 10px; outline: none; }
+	#uset input:focus { border-color: #ffe34d; }
 	.steps { max-width: 560px; color: #a8a2d8; font-size: 13px; line-height: 1.7; background: #00000030; border-radius: 14px; padding: 14px 20px; }
 	.steps b { color: #fff; }
 	.steps ol { margin: 4px 0 0; padding-left: 20px; }
@@ -72,6 +77,12 @@
 		<input id="rpass" type="password" placeholder="Password" autocomplete="new-password">
 		<div class="rrow"><button id="rsave">Save</button><button id="rclear">Clear</button></div>
 	</div>
+	<button id="utoggle">Use your own link</button>
+	<div id="uset">
+		<div class="rhint">Type a web address to open it here, through Nebula Proxy. Saved only on this browser.</div>
+		<input id="uurl" placeholder="https://..." spellcheck="false" autocomplete="off">
+		<div class="rrow"><button id="ugo">Open</button><button id="uclear">Clear</button></div>
+	</div>
 	<div class="steps"><b>How it works</b>
 		<ol>
 			<li>Press <b>Play</b> and sign in with a free <b>Microsoft account</b> (or make one).</li>
@@ -99,6 +110,15 @@
 	var RELAY_URL = '';
 	var DEFAULT_SERVER = 'free.expressturn.com:3478';
 	var relay = null, relayAt = 0;
+	var target = XBOX;
+	// A web address typed into "Use your own link" (kept in this browser only).
+	function savedUrl() { try { return localStorage.getItem('nfn-url') || ''; } catch (e) { return ''; } }
+	function cleanUrl(v) {
+		v = (v || '').trim();
+		if (!v) return '';
+		if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = 'https://' + v;
+		try { var u = new URL(v); return /^https?:$/.test(u.protocol) && u.hostname.indexOf('.') > 0 ? u.href : ''; } catch (e) { return ''; }
+	}
 
 	// A relay login typed into Relay settings (kept in this browser only).
 	function savedLogin() {
@@ -136,7 +156,7 @@
 			// Tell the proxy to send the game video through the relay. start.svg reloads
 			// itself into the proxy page, so send it on every load.
 			f.onload = r ? function () { try { f.contentWindow.postMessage({ npRelay: r }, '*'); } catch (e) {} } : null;
-			f.src = PROXY + '#play=' + encodeURIComponent(XBOX);
+			f.src = PROXY + '#play=' + encodeURIComponent(target);
 		});
 	}
 	function stop() {
@@ -174,7 +194,7 @@
 			}
 			if (blank && signin && !signinRetried) return showStat(Date.now() - blankSince > 2000 ? 'Finishing sign-in...' : '');
 			if (Date.now() - playStart < 15000 || !blank) return showStat('');
-			return showStat(signin ? 'Sign-in didn\'t finish. Press Reconnect: you should already be signed in.' : 'Xbox\'s page is blank. Press Reconnect to load it again.', false, 'Page: ' + (r.where || 'not loaded') + (r.vis === false ? ' (hidden)' : '') + ' · ' + detail
+			return showStat(signin ? 'Sign-in didn\'t finish. Press Reconnect: you should already be signed in.' : (target === XBOX ? 'Xbox\'s page' : 'The page') + ' is blank. Press Reconnect to load it again.', false, 'Page: ' + (r.where || 'not loaded') + (r.vis === false ? ' (hidden)' : '') + ' · ' + detail
 				+ (r.errors && r.errors.length ? ' · errors: ' + r.errors.join(' | ') : ' · no errors'));
 		}
 		if (r.state === 'failed' || r.ice === 'failed') {
@@ -190,10 +210,19 @@
 		if (e.data && e.data.npRtc && document.body.classList.contains('playing')) onRtc(e.data.npRtc);
 		if (e.data && typeof e.data.npFailed === 'string' && e.data.npFailed !== 'stalled' && document.body.classList.contains('playing')) {
 			stop();
-			$('msg').textContent = 'Xbox Cloud Gaming didn\'t load through Nebula Proxy. Press Play to try again.';
+			$('msg').textContent = target === XBOX ? 'Xbox Cloud Gaming didn\'t load through Nebula Proxy. Press Play to try again.' : 'That page didn\'t load through Nebula Proxy. Check the address and try again.';
 		}
 	});
-	$('play').onclick = function () { signinRetried = false; start(); };
+	$('play').onclick = function () { target = XBOX; signinRetried = false; start(); };
+	$('utoggle').onclick = function () { $('uurl').value = savedUrl(); $('uset').classList.toggle('open'); if ($('uset').classList.contains('open')) $('uurl').focus(); };
+	$('ugo').onclick = function () {
+		var u = cleanUrl($('uurl').value);
+		if (!u) { $('msg').textContent = 'Type a web address, like example.com'; return; }
+		try { localStorage.setItem('nfn-url', u); } catch (e) {}
+		$('uurl').value = u; target = u; signinRetried = false; start();
+	};
+	$('uurl').onkeydown = function (e) { if (e.key === 'Enter') $('ugo').onclick(); };
+	$('uclear').onclick = function () { try { localStorage.removeItem('nfn-url'); } catch (e) {} $('uurl').value = ''; $('msg').textContent = ''; };
 	$('rtoggle').onclick = function () {
 		var l = savedLogin() || {};
 		$('rserver').value = l.server || DEFAULT_SERVER; $('ruser').value = l.username || ''; $('rpass').value = l.password || '';
