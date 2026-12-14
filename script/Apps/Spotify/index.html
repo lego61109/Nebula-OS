@@ -413,6 +413,36 @@
 <script>
     const audio = new Audio();
     audio.crossOrigin = "anonymous"; 
+
+    // ---------- Nebula Premium: free users hear the first 30 seconds of each song ----------
+    const premium = { on: false, limit: 30, asked: false };
+    (function() {
+        let seq = 0; const pending = {};
+        function call(method, arg) {
+            return new Promise(function(resolve, reject) {
+                if (window.parent === window) { reject(new Error('standalone')); return; }
+                const id = 'pm' + (++seq);
+                pending[id] = resolve;
+                window.parent.postMessage({ nebula: 'call', api: 'premium', method: method, arg: arg, id: id }, '*');
+                setTimeout(function() { if (pending[id]) { delete pending[id]; reject(new Error('timeout')); } }, 5000);
+            });
+        }
+        window.addEventListener('message', function(e) {
+            const m = e.data;
+            if (e.source !== window.parent || !m) return;
+            if (m.nebula === 'premium') { premium.on = !!m.premium; return; }
+            if (m.nebula === 'reply' && pending[m.id]) { pending[m.id](m.result); delete pending[m.id]; }
+        });
+        call('status').then(function(st) { if (st) { premium.on = !!st.premium; premium.limit = st.freeSongSeconds || 30; } }).catch(function() {});
+        premium.paywall = function() { call('paywall', 'full-length music').catch(function() {}); };
+    })();
+    audio.addEventListener('timeupdate', function() {
+        if (premium.on || audio.currentTime < premium.limit) { premium.asked = false; return; }
+        audio.pause();
+        audio.currentTime = 0;
+        if (typeof state !== 'undefined') { state.isPlaying = false; if (typeof player !== 'undefined') player.updatePlayIcon(); }
+        if (!premium.asked) { premium.asked = true; premium.paywall(); }
+    });
     
     // Store all songs fetched during the session to avoid re-fetching
     let songDatabase = {};

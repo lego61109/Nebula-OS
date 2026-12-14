@@ -72,19 +72,19 @@ var STORE_CATALOG = {
         description: 'Thousands of free movies with trending, top rated and new releases. Movies play right inside the app through Nebula Proxy.'
     },
     'youtube': {
-        title: 'YouTube', subtitle: 'Watch videos', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '24 KB', age: '4+',
+        title: 'YouTube', subtitle: 'Premium · Watch videos', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '24 KB', age: '4+',
         path: 'script/Apps/YouTube/index.html', icon: 'script/Apps/YouTube/icon.svg', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture',
-        description: 'Search and watch YouTube videos. Videos play right inside the app through Nebula Proxy, even where YouTube is blocked.'
+        description: 'Needs Nebula Premium ($5 one-time).\n\nSearch and watch YouTube videos. Videos play right inside the app through Nebula Proxy, even where YouTube is blocked.'
     },
     'ai': {
-        title: 'Nebula AI', subtitle: 'Chat with AI for free', category: 'Apps', developer: 'Nebula-OS', version: '1.1', size: '24 KB', age: '12+',
+        title: 'Nebula AI', subtitle: 'Premium · Chat with AI', category: 'Apps', developer: 'Nebula-OS', version: '1.1', size: '24 KB', age: '12+',
         path: 'script/Apps/AI/index.html', icon: 'script/Apps/AI/icon.svg', allow: 'clipboard-write',
-        description: 'Ask questions, get help with homework, write stories and ask about pictures. Works for free with no key, or use your own free key from Gemini, Groq, OpenRouter, Mistral, Cerebras, Hugging Face or Cohere.'
+        description: 'Needs Nebula Premium ($5 one-time).\n\nAsk questions, get help with homework, write stories and ask about pictures. Works with no key, or use your own free key from Gemini, Groq, OpenRouter, Mistral, Cerebras, Hugging Face or Cohere.'
     },
     'term': {
         title: 'Spotify', subtitle: 'Nebula Music', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '44 KB', age: '4+',
         path: 'script/Apps/Spotify/index.html', icon: 'https://cdn.pixabay.com/photo/2016/10/22/00/15/spotify-1759471_1280.jpg',
-        description: 'Nebula Music: search and play full songs, with trending playlists for every genre.'
+        description: 'Nebula Music: search and play songs (30-second previews for free, full songs with Nebula Premium), with trending playlists for every genre.'
     },
     'files': {
         title: 'Nebula Play', subtitle: 'Your own games', category: 'Games', developer: 'Nebula-OS', version: '4.0', size: '2 KB', age: '12+',
@@ -231,7 +231,7 @@ var NebulaWalls = {
 // Apps run inside iframes and talk to the OS with postMessage. This works both from a
 // web server and when index.html is opened straight from disk (file://), where the
 // browser blocks apps from touching window.parent directly.
-var APP_BRIDGE = {store: NebulaStore, walls: NebulaWalls};
+var APP_BRIDGE = {store: NebulaStore, walls: NebulaWalls, premium: NebulaPremium.bridge};
 
 window.addEventListener('message', function(e) {
     let m = e.data;
@@ -242,7 +242,8 @@ window.addEventListener('message', function(e) {
     for(let i = 0; i < frames.length; i++) {
         if(frames[i].contentWindow === e.source) appId = frames[i].id.replace('frame-', '');
     }
-    if(appId !== m.api) return;
+    // The premium API (status + paywall) is open to every app window.
+    if(!appId || (appId !== m.api && m.api !== 'premium')) return;
     let api = APP_BRIDGE[m.api];
     if(!api || typeof api[m.method] !== 'function') return;
     let result;
@@ -305,7 +306,8 @@ if(!sysConfig.defaultWp2) {
     sysConfig.defaultWp2 = true;
     localStorage.setItem('nebula_sys_config', JSON.stringify(sysConfig));
 }
-if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
+if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
+
 // Wallpapers that were taken out (not school appropriate). Anyone using one goes back to the defaults.
 var REMOVED_WALLPAPERS = ["bd807a33e2_skirk-unlimited-throwing-simulation-genshin-impact-live-wall-wallsflow-com.mp4", "09aa78b609_world-of-warcraft-magtheridon-wallsflow-com.mp4", "39ec29f9de_0001-0090-wallsflow-com.mp4", "c5e2113db0_ghost-force-141-call-of-duty-modern-warfare-3-wallsflow-com.mp4", "bae62bb080_ghost-in-modern-warfare-2-wallsflow-com.mp4", "de84320d5e_cyberpunk-2077-girl-bike-wallsflow-com.mp4", "fb2ef3351e_wuthering-waves-phrolova-wallsflow-com.mp4", "842fd95445_zzz-hoshimi-miyabi-wallsflow-com.mp4", "bcf9df71c5_kitsune-girl-gamer-wallsflow-com.mp4", "dc6c5c262b_leon-burning-streets-wallsflow-com.mp4", "bc12c31b93_honkai-star-rail-sparxie-wallsflow-com.mp4", "20702903c6_gta-vi-welcome-to-vice-city-wallsflow-com.mp4", "dl/4k/10630/", "dl/4k/10615/", "dl/4k/10587/", "dl/4k/10594/", "dl/4k/10585/", "dl/4k/10584/", "dl/4k/10544/", "dl/4k/10569/", "dl/4k/10504/", "dl/4k/10519/", "dl/4k/10494/", "dl/4k/10495/", "dl/4k/9299/", "dl/4k/10366/", "dl/4k/10383/", "dl/4k/10446/", "dl/4k/10393/", "dl/4k/10466/", "dl/4k/10443/", "dl/4k/10439/", "dl/4k/10434/", "dl/4k/10424/", "dl/4k/10423/", "dl/4k/10405/", "dl/4k/10403/", "dl/4k/10385/", "dl/4k/10357/", "dl/4k/10345/", "dl/4k/10353/", "dl/4k/10341/", "dl/4k/10330/", "dl/4k/10246/", "dl/4k/10268/", "dl/4k/10293/", "dl/4k/10282/", "dl/4k/10321/", "dl/4k/10291/", "dl/4k/10298/", "dl/4k/10290/", "dl/4k/10259/", "dl/4k/10249/", "dl/4k/10227/", "dl/4k/10229/", "dl/4k/10214/", "dl/4k/10192/", "dl/4k/10164/", "dl/4k/10167/", "dl/4k/10115/", "dl/4k/10123/", "dl/4k/10139/", "dl/4k/10136/", "dl/4k/10130/", "dl/4k/10146/", "dl/4k/10147/", "dl/4k/10135/", "dl/4k/10085/", "dl/4k/10095/", "dl/4k/10069/", "dl/4k/10023/", "dl/4k/10012/", "dl/4k/10016/", "dl/4k/10007/", "dl/4k/9982/", "dl/4k/9981/", "dl/4k/9928/", "dl/4k/9968/", "dl/4k/9162/", "dl/4k/9946/", "dl/4k/9930/", "dl/4k/9922/", "dl/4k/9900/", "dl/4k/9901/", "dl/4k/9867/", "dl/4k/9891/", "dl/4k/9874/", "dl/4k/9863/", "dl/4k/9851/", "dl/4k/9779/", "dl/4k/9852/", "dl/4k/9826/", "dl/4k/9848/", "dl/4k/9816/", "dl/4k/9790/", "dl/4k/9759/", "dl/4k/9749/", "dl/4k/9715/", "dl/4k/9717/", "dl/4k/9709/", "dl/4k/9508/", "dl/4k/10655/", "dl/4k/10658/", "dl/4k/10654/", "dl/4k/10651/", "dl/4k/10650/", "dl/4k/10652/", "dl/4k/10647/", "dl/4k/10625/", "dl/4k/10574/", "dl/4k/10550/", "dl/4k/10539/", "dl/4k/10472/", "dl/4k/10367/", "dl/4k/10532/", "dl/4k/10534/", "dl/4k/10536/", "dl/4k/10515/", "dl/4k/10486/", "dl/4k/10372/", "dl/4k/10450/", "dl/4k/10425/", "dl/4k/10430/", "dl/4k/10407/", "dl/4k/10346/", "dl/4k/10319/", "dl/4k/10315/", "dl/4k/10261/", "dl/4k/10184/", "dl/4k/10187/", "dl/4k/10189/", "dl/4k/10181/", "dl/4k/10168/", "dl/4k/10140/", "dl/4k/10141/", "dl/4k/9195/", "dl/4k/10065/", "dl/4k/10043/", "dl/4k/9990/", "dl/4k/10000/", "dl/4k/9951/", "dl/4k/9931/", "dl/4k/9971/", "dl/4k/9932/", "dl/4k/9972/", "dl/4k/9164/", "dl/4k/9956/", "dl/4k/9937/", "dl/4k/9950/", "dl/4k/9941/", "dl/4k/9936/", "dl/4k/9864/", "dl/4k/9850/", "dl/4k/9849/", "dl/4k/9819/", "dl/4k/9820/", "dl/4k/9785/", "dl/4k/9763/", "dl/4k/9743/", "dl/4k/9747/", "dl/4k/9745/", "dl/4k/9730/", "dl/4k/9731/", "dl/4k/9702/", "dl/4k/9705/", "dl/4k/9711/", "dl/4k/9704/"];
 function wallpaperAllowed(k) {
@@ -746,6 +748,11 @@ function toggleApp(id) {
 }
 
 function openWindow(id) {
+    // YouTube and Nebula AI need Nebula Premium.
+    if(NebulaPremium.requiresPremium(id) && !NebulaPremium.isPremium()) {
+        NebulaPremium.show((APPS[id] || STORE_CATALOG[id] || {}).title, function() { openWindow(id); });
+        return;
+    }
     let m = document.getElementById('start-menu');
     if(m) {
         m.classList.remove('open');

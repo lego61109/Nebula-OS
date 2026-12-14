@@ -43,6 +43,14 @@
     .info strong { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .set { flex-shrink: 0; background: #2c2c33; color: #fff; border: none; border-radius: 14px; font: inherit; font-size: 12px; font-weight: 700; padding: 6px 14px; cursor: pointer; }
     .set:hover { background: var(--accent); }
+    .card.is-locked .thumb img { filter: blur(3px) brightness(0.55); }
+    .lock { position: absolute; inset: 0; z-index: 2; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #fff; }
+    .lock span:first-child { font-size: 26px; }
+    .card.is-locked .lock { display: flex; }
+    .card.is-locked .set { background: #00a827; }
+    .premium-bar { display: flex; align-items: center; gap: 14px; margin: 20px 28px 0; padding: 12px 16px; border: 1px solid #1f5e2c; background: rgba(0,214,50,0.08); border-radius: 12px; font-size: 14px; }
+    .premium-bar span { flex: 1; }
+    .premium-bar button { background: #00d632; color: #000; border: none; border-radius: 10px; font: inherit; font-weight: 700; padding: 7px 14px; cursor: pointer; }
     .empty { color: var(--muted); padding: 40px 28px; font-size: 14px; }
 
     .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 30px); opacity: 0; background: rgba(40,40,46,0.95); border: 1px solid var(--line); padding: 10px 18px; border-radius: 12px; font-size: 14px; transition: all 0.3s ease; pointer-events: none; z-index: 10; }
@@ -61,6 +69,7 @@
         <button data-mode="lock">Lock</button>
     </div>
 </header>
+<div class="premium-bar" id="premium-bar" hidden><span>Free wallpapers are limited. Get every wallpaper with <b>Nebula Premium</b> for $5.</span><button id="get-premium">Get Premium</button></div>
 <main class="grid" id="grid"></main>
 <div class="toast" id="toast"></div>
 
@@ -72,6 +81,9 @@
     var mode = 'both';
     var current = { home: null, lock: null };
     var query = '';
+    // Without Nebula Premium only the first few wallpapers can be set.
+    var premium = false, freeCount = 6;
+    function locked(i) { return !premium && i >= freeCount; }
 
     // ---------- Talk to Nebula-OS (postMessage works from a server and from file://) ----------
     var pending = {}, seq = 0;
@@ -80,12 +92,13 @@
             if(window.parent === window) { reject(new Error('standalone')); return; }
             var id = ++seq;
             pending[id] = resolve;
-            window.parent.postMessage({ nebula: 'call', api: 'walls', method: method, arg: arg, id: id }, '*');
+            window.parent.postMessage({ nebula: 'call', api: method === 'status' || method === 'paywall' ? 'premium' : 'walls', method: method, arg: arg, id: id }, '*');
             setTimeout(function() { if(pending[id]) { delete pending[id]; reject(new Error('timeout')); } }, 5000);
         });
     }
     window.addEventListener('message', function(e) {
         var m = e.data;
+        if(e.source === window.parent && m && m.nebula === 'premium') { premium = !!m.premium; render(); return; }
         if(e.source !== window.parent || !m || m.nebula !== 'reply' || !pending[m.id]) return;
         pending[m.id](m.result);
         delete pending[m.id];
@@ -115,15 +128,18 @@
         if(!list.length) { grid.innerHTML = '<div class="empty">No wallpapers match “' + esc(query) + '”.</div>'; return; }
         grid.innerHTML = list.map(function(w) {
             var i = WALLPAPERS.indexOf(w);
-            return '<div class="card' + (isCurrent(w) ? ' is-current' : '') + '" data-i="' + i + '">' +
-                '<div class="thumb"><span class="badge">Current</span><img src="' + esc(w.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></div>' +
+            var lk = locked(i);
+            return '<div class="card' + (isCurrent(w) ? ' is-current' : '') + (lk ? ' is-locked' : '') + '" data-i="' + i + '">' +
+                '<div class="thumb"><span class="badge">Current</span><div class="lock"><span>&#128274;</span><span>Premium</span></div><img src="' + esc(w.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></div>' +
                 '<div class="info"><strong title="' + esc(w.title) + '">' + esc(w.title) + '</strong>' +
-                '<button class="set" data-i="' + i + '">Set</button></div></div>';
+                '<button class="set" data-i="' + i + '">' + (lk ? 'Unlock' : 'Set') + '</button></div></div>';
         }).join('');
+        document.getElementById('premium-bar').hidden = premium;
     }
 
     function apply(i) {
         var w = WALLPAPERS[i];
+        if(locked(i)) { call('paywall', 'every wallpaper').catch(function() { toast('Open Wallpapers from Nebula-OS to get Premium.'); }); return; }
         call('set', { url: w.video, mode: mode }).then(function(ok) {
             if(!ok) { toast('Could not set that wallpaper.'); return; }
             if(mode !== 'lock') current.home = w.video;
@@ -139,7 +155,7 @@
     // Hover preview: load the video only when the pointer is on the card.
     grid.addEventListener('mouseover', function(e) {
         var card = e.target.closest('.card');
-        if(!card || card.querySelector('video')) return;
+        if(!card || card.querySelector('video') || card.classList.contains('is-locked')) return;
         var w = WALLPAPERS[+card.dataset.i];
         var v = document.createElement('video');
         v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
@@ -168,7 +184,10 @@
 
     document.getElementById('search').addEventListener('input', function(e) { query = e.target.value.trim(); render(); });
 
+    document.getElementById('get-premium').addEventListener('click', function() { call('paywall', 'every wallpaper').catch(function() {}); });
+
     render();
+    call('status').then(function(st) { if(st) { premium = !!st.premium; freeCount = st.freeWallpapers || freeCount; render(); } }).catch(function() {});
     call('current').then(function(c) { if(c) { current = c; render(); } }).catch(function() {});
 })();
 </script>
