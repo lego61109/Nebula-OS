@@ -300,7 +300,7 @@ if(!sysConfig.defaultWp2) {
     sysConfig.defaultWp2 = true;
     localStorage.setItem('nebula_sys_config', JSON.stringify(sysConfig));
 }
-if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
+if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
 // Wallpapers that were taken out (not school appropriate). Anyone using one goes back to the defaults.
 var REMOVED_WALLPAPERS = ["bd807a33e2_skirk-unlimited-throwing-simulation-genshin-impact-live-wall-wallsflow-com.mp4", "09aa78b609_world-of-warcraft-magtheridon-wallsflow-com.mp4", "39ec29f9de_0001-0090-wallsflow-com.mp4", "c5e2113db0_ghost-force-141-call-of-duty-modern-warfare-3-wallsflow-com.mp4", "bae62bb080_ghost-in-modern-warfare-2-wallsflow-com.mp4", "de84320d5e_cyberpunk-2077-girl-bike-wallsflow-com.mp4", "fb2ef3351e_wuthering-waves-phrolova-wallsflow-com.mp4", "842fd95445_zzz-hoshimi-miyabi-wallsflow-com.mp4", "bcf9df71c5_kitsune-girl-gamer-wallsflow-com.mp4", "dc6c5c262b_leon-burning-streets-wallsflow-com.mp4", "bc12c31b93_honkai-star-rail-sparxie-wallsflow-com.mp4", "20702903c6_gta-vi-welcome-to-vice-city-wallsflow-com.mp4"];
 function wallpaperAllowed(k) {
