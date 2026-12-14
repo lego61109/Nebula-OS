@@ -77,9 +77,9 @@ var STORE_CATALOG = {
         description: 'Search and watch YouTube videos. Videos play right inside the app through Nebula Proxy, even where YouTube is blocked.'
     },
     'ai': {
-        title: 'Nebula AI', subtitle: 'Chat with AI for free', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '16 KB', age: '12+',
+        title: 'Nebula AI', subtitle: 'Chat with AI for free', category: 'Apps', developer: 'Nebula-OS', version: '1.1', size: '24 KB', age: '12+',
         path: 'script/Apps/AI/index.html', icon: 'script/Apps/AI/icon.svg', allow: 'clipboard-write',
-        description: 'Ask questions, get help with homework, write stories and more. Works for free with no key, or use your own free Groq, Gemini or OpenRouter key.'
+        description: 'Ask questions, get help with homework, write stories and ask about pictures. Works for free with no key, or use your own free key from Gemini, Groq, OpenRouter, Mistral, Cerebras, Hugging Face or Cohere.'
     },
     'term': {
         title: 'Spotify', subtitle: 'Nebula Music', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '44 KB', age: '4+',

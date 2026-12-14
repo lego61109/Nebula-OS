@@ -54,6 +54,19 @@
   .box { display:flex; gap:8px; align-items:flex-end; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:8px 8px 8px 14px; }
   .box:focus-within { border-color:var(--accent); }
   textarea { flex:1; border:none; outline:none; background:none; resize:none; max-height:180px; padding:6px 0; font-size:15px; line-height:1.5; }
+  .att { width:38px; height:38px; border-radius:12px; border:1px solid var(--line); background:none; cursor:pointer; color:var(--dim); font-size:18px; flex-shrink:0; }
+  .att:hover { color:var(--text); border-color:var(--accent); }
+  .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .thumbs:empty { display:none; }
+  .thumb { position:relative; }
+  .thumb img { width:64px; height:64px; object-fit:cover; border-radius:10px; border:1px solid var(--line); display:block; }
+  .thumb button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; border:none; background:#000; color:#fff; font-size:11px; cursor:pointer; }
+  .pics { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+  .pics img { max-width:220px; max-height:180px; border-radius:10px; border:1px solid var(--line); display:block; }
+  .box.drag { border-color:var(--accent2); }
+  .mrow { display:flex; gap:8px; }
+  .mrow input { flex:1; }
+  .mrow button { padding:0 12px; border-radius:9px; border:1px solid var(--line); background:var(--panel); cursor:pointer; white-space:nowrap; }
   .send { width:38px; height:38px; border-radius:12px; border:none; background:linear-gradient(135deg,var(--accent),var(--accent2)); cursor:pointer; color:#fff; font-size:18px; flex-shrink:0; }
   .send:disabled { opacity:.4; cursor:default; }
   .note { text-align:center; color:var(--dim); font-size:12px; margin-top:8px; }
@@ -82,7 +95,10 @@
   <main class="main">
     <div class="msgs" id="msgs"><div class="wrap" id="list"></div></div>
     <div class="bar"><div class="wrap">
-      <div class="box">
+      <div class="thumbs" id="thumbs"></div>
+      <div class="box" id="box">
+        <button class="att" id="att" title="Add a picture">📎</button>
+        <input type="file" id="file" accept="image/*" multiple hidden>
         <textarea id="input" rows="1" placeholder="Message Nebula AI..."></textarea>
         <button class="send" id="send" title="Send">➤</button>
       </div>
@@ -94,7 +110,7 @@
 <div class="modal" id="set">
   <div class="card">
     <h2>AI settings</h2>
-    <p>Nebula AI works for free with no key. If you have your own free API key, you can use it instead. Your key stays only in this browser.</p>
+    <p>Nebula AI works for free with no key. For more AIs, or to ask about pictures, pick a service below and paste your own free API key. Your key stays only in this browser.</p>
     <label for="prov">AI service</label>
     <select id="prov"></select>
     <div id="keywrap">
@@ -103,7 +119,9 @@
       <p id="keyhelp" style="margin:6px 0 0"></p>
     </div>
     <label for="model">Model</label>
-    <input id="model" autocomplete="off">
+    <div class="mrow"><input id="model" autocomplete="off" list="models"><button id="loadm" type="button">Load models</button></div>
+    <datalist id="models"></datalist>
+    <p id="mhelp" style="margin:6px 0 0"></p>
     <div class="row"><button id="cancel">Cancel</button><button class="pri" id="save">Save</button></div>
   </div>
 </div>
@@ -115,13 +133,21 @@
 
   // All of these speak the same chat format. "free" needs no key.
   var PROVIDERS = {
-    free:       { name: 'Free (no key needed)', url: 'https://text.pollinations.ai/openai', model: 'openai', key: false },
-    groq:       { name: 'Groq (free key)', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', key: true,
-                  help: 'Get a free key at <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a>.' },
-    gemini:     { name: 'Google Gemini (free key)', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash', key: true,
-                  help: 'Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>.' },
-    openrouter: { name: 'OpenRouter (free key)', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: true,
-                  help: 'Get a free key at <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a>. Free models end in ":free".' }
+    free:       { name: 'Free (no key needed)', url: 'https://text.pollinations.ai/openai', model: 'openai', key: false, vision: false },
+    gemini:     { name: 'Google Gemini (free key)', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash', key: true, vision: true,
+                  help: 'Free key: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>. Best pick for pictures.' },
+    groq:       { name: 'Groq (free key)', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', key: true, vision: true,
+                  help: 'Free key: <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a>. Very fast.' },
+    openrouter: { name: 'OpenRouter (free key)', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: true, vision: true,
+                  help: 'Free key: <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a>. Free models end in ":free".' },
+    mistral:    { name: 'Mistral (free key)', url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest', key: true, vision: true,
+                  help: 'Free key: <a href="https://console.mistral.ai/api-keys" target="_blank">console.mistral.ai/api-keys</a> (choose the free Experiment plan).' },
+    cerebras:   { name: 'Cerebras (free key)', url: 'https://api.cerebras.ai/v1/chat/completions', model: 'gpt-oss-120b', key: true, vision: false,
+                  help: 'Free key: <a href="https://cloud.cerebras.ai" target="_blank">cloud.cerebras.ai</a>. Super fast, text only.' },
+    huggingface:{ name: 'Hugging Face (free key)', url: 'https://router.huggingface.co/v1/chat/completions', model: 'openai/gpt-oss-20b', key: true, vision: true,
+                  help: 'Free token: <a href="https://huggingface.co/settings/tokens" target="_blank">huggingface.co/settings/tokens</a> (give it "Inference Providers" access).' },
+    cohere:     { name: 'Cohere (free key)', url: 'https://api.cohere.ai/compatibility/v1/chat/completions', model: 'command-a-03-2025', key: true, vision: true,
+                  help: 'Free trial key: <a href="https://dashboard.cohere.com/api-keys" target="_blank">dashboard.cohere.com/api-keys</a>.' }
   };
 
   var store = {
@@ -133,7 +159,15 @@
   var cur = chats[0] ? chats[0].id : null;
   var busy = false;
 
-  function save() { store.set('nebula_ai_chats', chats.slice(0, 50)); }
+  function save() {
+    var list = chats.slice(0, 50);
+    try { localStorage.setItem('nebula_ai_chats', JSON.stringify(list)); return; } catch (e) {}
+    // Too big to keep (pictures): keep pictures only in the chat you're in.
+    var slim = list.map(function (c) {
+      return c.id === cur ? c : { id: c.id, title: c.title, msgs: c.msgs.map(function (m) { return m.imgs ? { role: m.role, content: m.content } : m; }) };
+    });
+    try { localStorage.setItem('nebula_ai_chats', JSON.stringify(slim)); } catch (e) {}
+  }
   function chat() { return chats.filter(function (c) { return c.id === cur; })[0]; }
   function prov() { return PROVIDERS[cfg.prov] || PROVIDERS.free; }
   function model() { return (cfg.models && cfg.models[cfg.prov]) || prov().model; }
@@ -182,12 +216,17 @@
       $('chats').appendChild(d);
     });
   }
-  function bubble(role, html) {
+  function bubble(role, html, imgs) {
     var d = document.createElement('div');
     d.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
     d.innerHTML = '<div class="who">' + (role === 'user' ? 'You' : '✦') + '</div><div class="body"></div>';
     var b = d.lastChild;
-    if (role === 'user') b.textContent = html; else b.innerHTML = html;
+    if (imgs && imgs.length) {
+      var pics = document.createElement('div'); pics.className = 'pics';
+      imgs.forEach(function (src) { var i = document.createElement('img'); i.src = src; pics.appendChild(i); });
+      b.appendChild(pics);
+    }
+    if (role === 'user') b.appendChild(document.createTextNode(html)); else b.insertAdjacentHTML('beforeend', html);
     $('list').appendChild(d);
     return b;
   }
@@ -202,12 +241,19 @@
         $('list').querySelector('.ideas').appendChild(b);
       });
     } else {
-      c.msgs.forEach(function (m) { bubble(m.role, m.role === 'user' ? m.content : md(m.content)); });
+      c.msgs.forEach(function (m) { bubble(m.role, m.role === 'user' ? m.content : md(m.content), m.imgs); });
     }
     $('note').textContent = 'Using ' + prov().name.replace(/ \(.*\)/, '') + ' · ' + model() + ' · AI can make mistakes.';
     scroll();
   }
   function scroll() { var m = $('msgs'); m.scrollTop = m.scrollHeight; }
+
+  function baseUrl(p) { return p.url.replace(/\/chat\/completions$/, ''); }
+  function authHeaders(k) {
+    var p = PROVIDERS[k], h = { 'Content-Type': 'application/json' };
+    if (p.key) { var key = cfg.keys && cfg.keys[k]; if (key) h.Authorization = 'Bearer ' + key; }
+    return h;
+  }
 
   // ---------- Talking to the AI ----------
   function ask(messages, onText) {
@@ -221,7 +267,12 @@
     return fetch(p.url, { method: 'POST', headers: headers, body: JSON.stringify(body) }).then(function (r) {
       if (!r.ok) return r.text().then(function (t) {
         var m = t; try { var j = JSON.parse(t); m = (j.error && (j.error.message || j.error)) || j.message || t; } catch (e) {}
-        throw new Error('The AI service said ' + r.status + ': ' + String(m).slice(0, 200));
+        m = typeof m === 'string' ? m : JSON.stringify(m);
+        var hint = '';
+        if (r.status === 401 || r.status === 403) hint = ' Check your API key in AI settings.';
+        else if (r.status === 404 || /model/i.test(m)) hint = ' Open AI settings, press "Load models" and pick a model.';
+        else if (r.status === 429) hint = ' Too many messages for now. Wait a minute or pick another service in AI settings.';
+        throw new Error('The AI service said ' + r.status + ': ' + String(m).slice(0, 200) + hint);
       });
       var type = r.headers.get('content-type') || '';
       if (!r.body || type.indexOf('event-stream') < 0) {
@@ -250,19 +301,32 @@
     });
   }
 
+  var pending = [];   // pictures waiting to be sent (data: URLs)
+
   function send() {
     var text = $('input').value.trim();
-    if (!text || busy) return;
+    if ((!text && !pending.length) || busy) return;
+    if (pending.length && !prov().vision) {
+      var warn = bubble('ai', '<span class="err">' + esc(prov().name.replace(/ \(.*\)/, '')) + " can't look at pictures. Open ⚙ AI settings and pick a service with a free key, like Google Gemini, then send again.</span>");
+      scroll(); return;
+    }
+    if (!text) text = 'What is in this picture?';
+    var imgs = pending; pending = []; drawThumbs();
     var c = chat();
     if (!c) { c = { id: Date.now().toString(36), title: '', msgs: [] }; chats.unshift(c); cur = c.id; }
     if (!c.title) c.title = text.slice(0, 40);
-    c.msgs.push({ role: 'user', content: text });
+    var um = { role: 'user', content: text };
+    if (imgs.length) um.imgs = imgs;
+    c.msgs.push(um);
     $('input').value = ''; grow();
     save(); render();
     busy = true; $('send').disabled = true;
     var out = bubble('ai', '<span class="dots">Thinking</span>');
     scroll();
-    var history = c.msgs.slice(-20).map(function (m) { return { role: m.role, content: m.content }; });
+    var history = c.msgs.slice(-20).map(function (m) {
+      if (!m.imgs || !m.imgs.length || !prov().vision) return { role: m.role, content: m.content };
+      return { role: m.role, content: [{ type: 'text', text: m.content }].concat(m.imgs.map(function (u) { return { type: 'image_url', image_url: { url: u } }; })) };
+    });
     ask(history, function (t) { out.innerHTML = md(t); scroll(); }).then(function (t) {
       t = (t || '').trim();
       if (!t) throw new Error('The AI sent back an empty answer. Try again.');
@@ -272,6 +336,44 @@
       out.innerHTML = '<span class="err">' + esc(e.message || 'Something went wrong.') + (/fetch/i.test(e.message || '') ? ' The AI service may be blocked on this network.' : '') + '</span>';
     }).then(function () { busy = false; $('send').disabled = false; scroll(); $('input').focus(); });
   }
+
+  // Shrink pictures so they send fast and fit in storage.
+  function addFile(file) {
+    if (!file || !/^image\//.test(file.type) || pending.length >= 4) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var max = 1024, s = Math.min(1, max / Math.max(im.width, im.height));
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        pending.push(cv.toDataURL('image/jpeg', 0.85)); drawThumbs();
+      };
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  }
+  function drawThumbs() {
+    $('thumbs').innerHTML = '';
+    pending.forEach(function (src, i) {
+      var t = document.createElement('div'); t.className = 'thumb';
+      t.innerHTML = '<img alt=""><button title="Remove">✕</button>';
+      t.firstChild.src = src;
+      t.lastChild.onclick = function () { pending.splice(i, 1); drawThumbs(); };
+      $('thumbs').appendChild(t);
+    });
+  }
+  $('att').onclick = function () { $('file').click(); };
+  $('file').onchange = function () { [].forEach.call(this.files, addFile); this.value = ''; };
+  $('input').addEventListener('paste', function (e) {
+    var items = (e.clipboardData && e.clipboardData.items) || [];
+    [].forEach.call(items, function (it) { if (it.kind === 'file') addFile(it.getAsFile()); });
+  });
+  var box = $('box');
+  box.addEventListener('dragover', function (e) { e.preventDefault(); box.classList.add('drag'); });
+  box.addEventListener('dragleave', function () { box.classList.remove('drag'); });
+  box.addEventListener('drop', function (e) { e.preventDefault(); box.classList.remove('drag'); [].forEach.call(e.dataTransfer.files, addFile); });
 
   function grow() { var t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(180, t.scrollHeight) + 'px'; }
   $('input').addEventListener('input', grow);
@@ -292,7 +394,23 @@
     $('key').value = (cfg.keys && cfg.keys[k]) || '';
     $('keyhelp').innerHTML = p.help || '';
     $('model').value = (cfg.models && cfg.models[k]) || p.model;
+    $('models').innerHTML = ''; $('mhelp').textContent = '';
+    $('loadm').style.display = p.key ? '' : 'none';
   }
+  $('loadm').onclick = function () {
+    var k = $('prov').value, p = PROVIDERS[k], key = $('key').value.trim();
+    if (p.key && !key) { $('mhelp').textContent = 'Paste your API key first.'; return; }
+    $('mhelp').textContent = 'Loading models...';
+    var h = { Authorization: 'Bearer ' + key };
+    fetch(baseUrl(p) + '/models', { headers: h }).then(function (r) {
+      if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'That key was not accepted.' : 'The service said ' + r.status + '.');
+      return r.json();
+    }).then(function (j) {
+      var ids = (j.data || j.models || []).map(function (m) { return (m.id || m.name || '').replace(/^models\//, ''); }).filter(Boolean).sort();
+      $('models').innerHTML = ids.map(function (id) { return '<option value="' + esc(id) + '">'; }).join('');
+      $('mhelp').textContent = ids.length + ' models found. Click the Model box to pick one.';
+    }).catch(function (e) { $('mhelp').textContent = 'Could not load models: ' + e.message; });
+  };
   $('prov').onchange = fillSet;
   $('open-set').onclick = function () { $('prov').value = cfg.prov; fillSet(); $('set').classList.add('show'); };
   $('cancel').onclick = function () { $('set').classList.remove('show'); };
