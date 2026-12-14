@@ -1226,12 +1226,12 @@ async function openGame(game) {
       const res = await fetch(fullUrl);
       let html = await res.text();
 
-      if (game.provider === 'petezah') {
+      {
         const base = fullUrl.substring(0, fullUrl.lastIndexOf('/') + 1);
         if (/<head[^>]*>/i.test(html)) {
-          html = html.replace(/<head[^>]*>/i, '$&<base href="' + base + '">');
+          html = html.replace(/<head[^>]*>/i, '$&<' + 'base href="' + base + '">');
         } else {
-          html = html.replace(/<html[^>]*>/i, '$&<head><base href="' + base + '"></head>');
+          html = html.replace(/<html[^>]*>/i, '$&<head><' + 'base href="' + base + '"></head>');
         }
       }
 
