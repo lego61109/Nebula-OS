@@ -949,6 +949,9 @@ async function loadGames() {
   } catch (e) {
     console.error(e);
     storeGrid.innerHTML = '<div class="state-msg error">Failed to load games. ' + escapeHtml(e.message || '') + '</div>';
+    heroTitle.textContent = 'No games loaded';
+    heroSub.textContent = e.message || 'Failed to load games.';
+    appEl.style.backgroundImage = 'none';
     track.innerHTML = '';
     gameCount.textContent = '';
   }
