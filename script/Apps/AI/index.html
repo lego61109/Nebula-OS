@@ -307,7 +307,8 @@
     var text = $('input').value.trim();
     if ((!text && !pending.length) || busy) return;
     if (pending.length && !prov().vision) {
-      var warn = bubble('ai', '<span class="err">' + esc(prov().name.replace(/ \(.*\)/, '')) + " can't look at pictures. Open ⚙ AI settings and pick a service with a free key, like Google Gemini, then send again.</span>");
+      bubble('ai', '<span class="err">' + esc(prov().name.replace(/ \(.*\)/, '')) + " can't look at pictures, so I took the picture off. To ask about pictures, open ⚙ AI settings and pick a service with a free key, like Google Gemini.</span>");
+      pending = []; drawThumbs();
       scroll(); return;
     }
     if (!text) text = 'What is in this picture?';
