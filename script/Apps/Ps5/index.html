@@ -475,16 +475,8 @@
     </div>
     <div class="sys-icons">
       <div class="provider-pill">
-        <i class="fas fa-database"></i>
-        <select id="providerSelect" onchange="handleProviderChange()">
-          <option value="mine">My Games</option>
-          <option value="truffled">Truffled</option>
-          <option value="petezah">PeteZah</option>
-          <option value="elite">Elite</option>
-          <option value="sea-bean">Sea Bean</option>
-          <option value="ugs">UGS</option>
-          <option value="seraph">Seraph</option>
-        </select>
+        <i class="fas fa-folder-open"></i>
+        <span style="font-size:13px;font-weight:700">My Games</span>
       </div>
       <i class="fas fa-user-circle" style="font-size: 24px;"></i>
       <span id="clock">12:00</span>
@@ -539,23 +531,6 @@
           <option value="a-z">A-Z</option>
           <option value="z-a">Z-A</option>
         </select>
-        <select id="categorySelect" class="filter-select" style="display:none" onchange="applyFilters()">
-          <option value="">All Categories</option>
-          <option value="action">Action</option>
-          <option value="racing">Racing</option>
-          <option value="strategy">Strategy</option>
-          <option value="sports">Sports</option>
-          <option value="skill">Skill</option>
-          <option value="shooting">Shooting</option>
-          <option value="2 player">2 Player</option>
-          <option value="io">Io</option>
-        </select>
-        <select id="truffledProxySelect" class="filter-select" style="display:none" onchange="loadGames()">
-          <option value="https://truffled.lol">truffled.lol (Default)</option>
-          <option value="https://classlink.com.de">classlink.com.de</option>
-          <option value="https://pamson.pl.sophiemaslowski.com">pamson.pl.sophiemaslowski.com</option>
-          <option value="https://lightspeed-sucks.9ibee.com">lightspeed-sucks.9ibee.com</option>
-        </select>
         <div class="filter-spacer"></div>
         <div id="gameCount"></div>
       </div>
@@ -608,25 +583,6 @@
   </div>
 </div>
 
-<!-- Notice -->
-<div id="noticeModal" class="alert-backdrop">
-  <div class="alert-modal">
-    <h3>!Notice!</h3>
-    <p>I do not own these links; they belong to the truffled community. Please don't get pissed off, if you want a link removed, dm me on discord (<strong>dominus.elitus</strong>). Y'all should support fr support them tho :)</p>
-    <a href="https://discord.gg/vVqY36mzvj" target="_blank" class="discord-link"><i class="fab fa-discord"></i> Truffled Discord</a>
-    <button id="noticeContinueBtn" class="primary-btn">Continue</button>
-  </div>
-</div>
-
-<!-- Blocked -->
-<div id="blockedModal" class="alert-backdrop">
-  <div class="alert-modal">
-    <h3 style="color: #ff4444;"><i class="fas fa-ban"></i> Link Blocked!</h3>
-    <p>This truffled link appears to be blocked by your network. Please try selecting another one from the dropdown!</p>
-    <button onclick="document.getElementById('blockedModal').style.display='none'" class="primary-btn">Got it</button>
-  </div>
-</div>
-
 <script>
 /* ═══ DOM refs ═══ */
 const track = document.getElementById('track');
@@ -637,10 +593,7 @@ const libraryGrid = document.getElementById('library-grid');
 const searchGrid = document.getElementById('search-grid');
 const searchInput = document.getElementById('search-input');
 const searchStatus = document.getElementById('search-status');
-const providerSelect = document.getElementById('providerSelect');
 const sortSelect = document.getElementById('sortSelect');
-const categorySelect = document.getElementById('categorySelect');
-const truffledProxySelect = document.getElementById('truffledProxySelect');
 const gameCount = document.getElementById('gameCount');
 const libBadge = document.getElementById('libBadge');
 const libCount = document.getElementById('libCount');
@@ -713,13 +666,6 @@ function updateLibraryBadge() {
 function getFallbackImage(name) {
   return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=0b0c10&color=2b65f6&size=256&font-size=0.33&bold=true`;
 }
-function resolveGameUrl(url, provider) {
-  if (!url) return '';
-  if (url.startsWith('http')) return url;
-  const cleanPath = url.replace(/^\//, '');
-  if (provider === 'seraph') return "https://cdn.jsdelivr.net/gh/a456pur/seraph@main/" + cleanPath;
-  return "https://cdn.jsdelivr.net/gh/tharun9772/tharun9772.github.io@main/" + cleanPath;
-}
 function getFullGameUrl(game) {
   return game.url;
 }
@@ -741,43 +687,10 @@ function popMsg(txt, type = 'info') {
   }, 3200);
 }
 
-/* ══════════════════════════════════════════════════════════════
-   PROVIDER LOGIC — UNCHANGED FROM ORIGINAL games-2.html
-   ══════════════════════════════════════════════════════════════ */
+/* Games come only from your own Nebula-play folder. */
 function handleProviderChange() {
-  currentProvider = providerSelect.value;
-  const currentSort = sortSelect.value;
-  sortSelect.innerHTML = '';
-  sortSelect.innerHTML += '<option value="a-z">A-Z</option>';
-  sortSelect.innerHTML += '<option value="z-a">Z-A</option>';
-  sortSelect.value = (currentSort && sortSelect.querySelector(`option[value="${currentSort}"]`)) ? currentSort : 'a-z';
-
-  if (currentProvider === 'petezah') {
-    categorySelect.style.display = 'block';
-  } else {
-    categorySelect.style.display = 'none';
-    categorySelect.value = '';
-  }
-
-  if (currentProvider === 'truffled') {
-    if (!localStorage.getItem('truffledNoticeSeen')) {
-      document.getElementById('noticeModal').style.display = 'flex';
-      return;
-    }
-    truffledProxySelect.style.display = 'block';
-  } else {
-    truffledProxySelect.style.display = 'none';
-  }
-
   loadGames();
 }
-
-document.getElementById('noticeContinueBtn').onclick = () => {
-  localStorage.setItem('truffledNoticeSeen', 'true');
-  document.getElementById('noticeModal').style.display = 'none';
-  truffledProxySelect.style.display = 'block';
-  loadGames();
-};
 
 /* ═══ My Games: every .html file uploaded to the Nebula-play folder on GitHub ═══ */
 const MY_REPO = (/\/gh\/([^/]+\/[^/@]+)/.exec(document.baseURI) || [, 'lego61109/Nebula-OS'])[1];
@@ -799,7 +712,7 @@ async function loadMyGames() {
     const pic = pics[n.replace(/\.[^.]+$/, '').toLowerCase()];
     const name = niceName(n);
     return {
-      provider: 'mine', name,
+      provider: 'My Games', name,
       cover: pic ? new URL('../../../' + MY_FOLDER + '/' + encodeURIComponent(pic), document.baseURI).href : getFallbackImage(name),
       url: new URL('../../../' + MY_FOLDER + '/' + encodeURIComponent(n), document.baseURI).href,
       isAbsolute: true, local: true, addedOrder: index
@@ -816,117 +729,7 @@ async function loadGames() {
   allGames = [];
 
   try {
-    if (currentProvider === 'mine') {
-      allGames = await loadMyGames();
-
-    } else if (currentProvider === 'elite') {
-      const response = await fetch("https://cdn.jsdelivr.net/gh/elite-gamez/elite-gamez.github.io@main/games.json");
-      const data = await response.json();
-      allGames = data.map((g, index) => {
-        let t = g.title || g.name || "Unknown Game";
-        let u = g.url || '';
-        if (!u.startsWith('http')) u = "https://cdn.jsdelivr.net/gh/elite-gamez/elite-gamez.github.io@main/" + u;
-        return {
-          provider: 'elite',
-          name: t,
-          cover: g.image ? ('https://cdn.jsdelivr.net/gh/elite-gamez/elite-gamez.github.io@main/' + g.image) : getFallbackImage(t),
-          url: u, isAbsolute: true, addedOrder: index
-        };
-      });
-
-    } else if (currentProvider === 'sea-bean') {
-      const response = await fetch("https://cdn.jsdelivr.net/gh/sea-bean-unblocked/sde@main/zzz.json");
-      const data = await response.json();
-      allGames = data.map((g, index) => {
-        let t = g.name || g.id || "Unknown Game";
-        let u = g.html || g.url || "";
-        if (u.includes("{HTML_URL}")) u = u.replace("{HTML_URL}", "https://cdn.jsdelivr.net/gh/sea-bean-unblocked/Singlemile@main/games/");
-        else u = resolveGameUrl(u);
-        let c = (g.cover || g.img || "").replace("{COVER_URL}/", "");
-        let fc = c.startsWith("http") ? c : (c ? 'https://cdn.jsdelivr.net/gh/sea-bean-unblocked/Singlemile@main/Icon/' + c : getFallbackImage(t));
-        return { provider: 'sea-bean', name: t, cover: fc, url: u, isAbsolute: true, addedOrder: index };
-      });
-
-    } else if (currentProvider === 'ugs') {
-      const repos = ["tharun9772/ugs-1", "tharun9772/ugs-2", "tharun9772/ugs-3"];
-      let games = []; let gi = 0;
-      for (const repo of repos) {
-        try {
-          const r = await fetch(`https://api.github.com/repos/${repo}/contents/`);
-          const d = await r.json();
-          d.forEach(f => {
-            if (f.type === "file" && f.name.startsWith("cl") && f.name.endsWith(".html")) {
-              let cn = f.name.replace(/^cl/, "").replace(".html", "");
-              cn = cn.charAt(0).toUpperCase() + cn.slice(1);
-              games.push({
-                provider: 'ugs', name: cn,
-                cover: "https://cdn.jsdelivr.net/gh/tharun9772/game-assets@main/5968517.png",
-                url: `https://cdn.jsdelivr.net/gh/${repo}@main/${f.name}`,
-                isAbsolute: true, addedOrder: gi++
-              });
-            }
-          });
-        } catch (e) { console.warn("UGS fetch failed for:", repo); }
-      }
-      allGames = games;
-
-    } else if (currentProvider === 'truffled') {
-      const proxyBase = truffledProxySelect.value.replace(/\/$/, "");
-      try {
-        await fetch(proxyBase + '/png/logo.png', { mode: 'no-cors', cache: 'no-store' });
-      } catch (err) {
-        document.getElementById('blockedModal').style.display = 'flex';
-        storeGrid.innerHTML = '<div class="state-msg error">Proxy blocked. Please select another from the dropdown.</div>';
-        track.innerHTML = '';
-        return;
-      }
-      const response = await fetch("https://cdn.jsdelivr.net/gh/aukak/truffled@main/public/js/json/g.json");
-      const data = await response.json();
-      allGames = (data.games || []).map((g, index) => {
-        let rawUrl = g.url, gameUrl = g.url, thumb = g.thumbnail || '';
-        if (!gameUrl.startsWith('http')) gameUrl = proxyBase + (gameUrl.startsWith('/') ? '' : '/') + gameUrl;
-        if (thumb && !thumb.startsWith('http')) thumb = proxyBase + (thumb.startsWith('/') ? '' : '/') + thumb;
-        return {
-          provider: 'truffled', name: g.name,
-          cover: thumb || getFallbackImage(g.name),
-          url: gameUrl, rawUrl,
-          isAbsolute: (g.url || '').startsWith('http'),
-          frameType: g.frameType || 'iframe',
-          addedOrder: index
-        };
-      });
-
-    } else if (currentProvider === 'seraph') {
-      const response = await fetch('https://cdn.jsdelivr.net/gh/DominumNetwork/dominum@main/src/assets/libraries/seraph/games.json');
-      const data = await response.json();
-      allGames = data.map((g, index) => {
-        const gamePath = g.url.endsWith('index.html') ? g.url : g.url.replace(/\/?$/, '/index.html');
-        return {
-          provider: 'seraph', name: g.name,
-          cover: g.img ? g.img : getFallbackImage(g.name),
-          url: resolveGameUrl(gamePath, 'seraph'),
-          isAbsolute: true, addedOrder: index
-        };
-      });
-
-    } else if (currentProvider === 'petezah') {
-      const response = await fetch("https://cdn.jsdelivr.net/gh/PeteZah-G/singlefile-json@main/search.json");
-      const data = await response.json();
-      allGames = (data.games || []).map((g, index) => {
-        let finalUrl = g.url || '';
-        if (finalUrl && !finalUrl.endsWith('index.html') && !finalUrl.match(/\.\w+$/)) {
-          finalUrl = finalUrl.replace(/\/$/, '') + '/index.html';
-        }
-        return {
-          provider: 'petezah', name: g.label,
-          cover: g.imageUrl || getFallbackImage(g.label),
-          url: finalUrl,
-          isAbsolute: finalUrl.startsWith('http'),
-          addedOrder: index,
-          categories: g.categories || []
-        };
-      });
-    }
+    allGames = await loadMyGames();
 
     applyFilters();
     buildHomeData();
@@ -947,11 +750,7 @@ async function loadGames() {
 /* ═══ Filters / sort ═══ */
 function getFiltered() {
   const sortMethod = sortSelect.value;
-  const catFilter = (categorySelect.value || '').toLowerCase();
-  let list = allGames.filter(g => {
-    const matchesCat = !catFilter || (g.categories && g.categories.includes(catFilter));
-    return matchesCat;
-  });
+  let list = [...allGames];
   list.sort((a, b) => {
     if (sortMethod === 'a-z') return a.name.localeCompare(b.name);
     if (sortMethod === 'z-a') return b.name.localeCompare(a.name);
@@ -1257,35 +1056,8 @@ async function openGame(game) {
     gameFrame.focus();
   };
 
-  const needsBlob = ['elite', 'sea-bean', 'ugs', 'seraph', 'petezah'];
-
   try {
-    if (game.local) {
-      start(fullUrl);
-      return;
-    }
-    if (game.provider === 'truffled' && game.frameType === 'unity') {
-      const proxyBase = truffledProxySelect.value.replace(/\/$/, "");
-      start(`${proxyBase}/unityframe.html?url=${encodeURIComponent(game.rawUrl)}`);
-      return;
-    }
-
-    if (needsBlob.includes(game.provider)) {
-      const res = await fetch(fullUrl);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      let html = await res.text();
-      const base = fullUrl.substring(0, fullUrl.lastIndexOf('/') + 1);
-      if (/<head[^>]*>/i.test(html)) {
-        html = html.replace(/<head[^>]*>/i, '$&<' + 'base href="' + base + '">');
-      } else {
-        html = html.replace(/<html[^>]*>/i, '$&<head><' + 'base href="' + base + '"></head>');
-      }
-      if (token !== loadToken) return;
-      gameBlobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-      start(gameBlobUrl);
-    } else {
-      start(fullUrl);
-    }
+    start(fullUrl);
   } catch (e) {
     console.error(e);
     if (token === loadToken) showMsg("This game didn't load (" + escapeHtml(e.message) + '). Try another game.');
