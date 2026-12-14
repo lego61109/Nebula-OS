@@ -784,20 +784,23 @@ document.getElementById('noticeContinueBtn').onclick = () => {
   loadGames();
 };
 
-/* ═══ My Games: every .html file uploaded to the Games folder on GitHub ═══ */
+/* ═══ My Games: every .html file uploaded to the Nebula-play folder on GitHub ═══ */
 const MY_REPO = (/\/gh\/([^/]+\/[^/@]+)/.exec(document.baseURI) || [, 'lego61109/Nebula-OS'])[1];
-const MY_FOLDER = 'Games';
+const MY_FOLDER = 'Nebula-play';
 function niceName(file) {
   return file.replace(/\.html?$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 async function loadMyGames() {
   const r = await fetch(`https://api.github.com/repos/${MY_REPO}/contents/${MY_FOLDER}`, { cache: 'no-store' });
+  if (r.status === 404) throw new Error('No Nebula-play folder yet. Upload your game .html files to a folder named Nebula-play in your GitHub repo.');
   if (!r.ok) throw new Error('GitHub said ' + r.status + (r.status === 403 ? ' (too many lookups, try again in a bit)' : ''));
   const files = await r.json();
   const names = files.filter(f => f.type === 'file').map(f => f.name);
   const pics = {};
   names.filter(n => /\.(png|jpe?g|gif|webp|svg)$/i.test(n)).forEach(n => { pics[n.replace(/\.[^.]+$/, '').toLowerCase()] = n; });
-  return names.filter(n => /\.html?$/i.test(n)).map((n, index) => {
+  const games = names.filter(n => /\.html?$/i.test(n));
+  if (!games.length) throw new Error('No games in the Nebula-play folder yet. Upload .html game files there on GitHub.');
+  return games.map((n, index) => {
     const pic = pics[n.replace(/\.[^.]+$/, '').toLowerCase()];
     const name = niceName(n);
     return {
