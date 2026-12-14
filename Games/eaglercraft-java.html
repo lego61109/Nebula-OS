@@ -47,14 +47,11 @@ var PARTS = ["part1.bin", "part2.bin"];
     var size = parts.reduce(function (s, p) { return s + p.length; }, 0);
     var all = new Uint8Array(size), o = 0;
     parts.forEach(function (p) { all.set(p, o); o += p.length; });
-    // The game page is stored as windows-1252 text; decode it the same way the browser would.
-    var html = new TextDecoder("windows-1252").decode(all);
+    // Open the joined file as its own windows-1252 page. Nebula shows game pages
+    // as UTF-8 text (iframe srcdoc), and the game needs windows-1252 to read its data.
+    var url = URL.createObjectURL(new Blob([all], { type: "text/html; charset=windows-1252" }));
     all = parts = null;
-    setTimeout(function () {
-      document.open();
-      document.write(html);
-      document.close();
-    }, 0);
+    location.replace(url);
   }).catch(function (e) {
     status.textContent = "Could not load the game: " + e.message;
   });
