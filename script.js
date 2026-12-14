@@ -79,7 +79,7 @@ var STORE_CATALOG = {
     'accounts': {
         title: 'Account Helper', subtitle: 'Make a Microsoft account', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '8 KB', age: '4+',
         path: 'script/Apps/Accounts/index.html', icon: 'script/Apps/Accounts/icon.svg', allow: 'clipboard-read; clipboard-write; fullscreen',
-        description: 'A step-by-step guide to making a free Microsoft account with your own email, for Fortnite on Xbox Cloud Gaming. Makes a strong password and works on Chromebooks.'
+        description: 'A step-by-step guide to making a free Microsoft account for Fortnite on Xbox Cloud Gaming, with your Google account or your own email. Works on Chromebooks.'
     },
     'fortnite': {
         title: 'Fortnite', subtitle: 'Xbox Cloud Gaming', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '6 KB', age: '12+',

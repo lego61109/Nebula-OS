@@ -51,8 +51,30 @@
 		<div class="step" data-s="0">
 			<h2>Make a free Microsoft account</h2>
 			<p>You need one to play Fortnite in Nebula. It takes about 2 minutes.</p>
-			<p>You'll need an email you can open, like your school email or Gmail. Microsoft sends a code to it.</p>
-			<button class="btn main big" id="start">Start</button>
+			<button class="btn main big" data-go="10">Use my Google account (easiest)</button>
+			<p class="small">No email code and no new password: Microsoft makes your account from your Google account.</p>
+			<div class="navrow"><button class="btn" id="start">Use an email instead</button></div>
+			<p class="small">With an email, Microsoft sends a code to it, so it has to be one you can open.</p>
+		</div>
+
+		<div class="step" data-s="10">
+			<h2>Use your Google account</h2>
+			<ol>
+				<li>Press <b>Open Xbox sign-in</b> below. Microsoft's sign-in page opens in a new tab (if Xbox's page opens instead, press <b>Sign in</b> on it).</li>
+				<li>Under the email box, press <b>Continue with Google</b>.</li>
+				<li>Pick your Google account and press <b>Continue</b>.</li>
+				<li>If Microsoft asks for your birth date, country or a gamertag, fill them in.</li>
+			</ol>
+			<button class="btn main big" id="openXbox">Open Xbox sign-in</button>
+			<p class="small">Xbox blocked on this Chromebook? Do the same steps in Nebula instead: open <b>Fortnite</b>, press <b>Play</b>, then <b>Sign in</b> and <b>Continue with Google</b>.</p>
+			<div class="navrow"><button class="btn big" data-go="11">I'm signed in</button><button class="btn link" data-go="0">Back</button></div>
+		</div>
+
+		<div class="step" data-s="11">
+			<h2>You're done!</h2>
+			<p>Your Microsoft account is linked to your Google account. To play, open <b>Fortnite</b> in Nebula, press <b>Play</b>, then <b>Sign in</b> and <b>Continue with Google</b>.</p>
+			<p class="small">If Google won't sign you in inside Nebula, go back and use an email instead.</p>
+			<div class="navrow"><button class="btn big" id="again2">Start over</button><button class="btn link" data-go="10">Back</button></div>
 		</div>
 
 		<div class="step" data-s="1">
@@ -112,6 +134,8 @@
 	var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
 	var PROXY = new URL('../../../Proxy/start.svg', document.baseURI).href;
 	var SIGNUP = 'https://signup.live.com/';
+	// Xbox's sign-in page has Microsoft's own "Continue with Google" option.
+	var XBOX = 'https://www.xbox.com/en-US/play/launch/fortnite/BT5P2X999VH2';
 
 	// Older versions kept a temp inbox and a different guide here; they're gone now.
 	try { localStorage.removeItem('nah-inbox'); localStorage.removeItem('nah-wiz'); } catch (e) {}
@@ -130,14 +154,14 @@
 
 	var state = { step: 0, pass: '' };
 	try { var saved = JSON.parse(localStorage.getItem('nah-guide') || 'null'); if (saved && typeof saved.step === 'number' && typeof saved.pass === 'string') state = { step: saved.step, pass: saved.pass }; } catch (e) {}
-	if (state.step > 0 && !state.pass) state.step = 0;
+	if (state.step > 0 && state.step < 10 && !state.pass) state.step = 0;
 	function save() { try { localStorage.setItem('nah-guide', JSON.stringify(state)); } catch (e) {} }
 
 	function show() {
 		all('.pw').forEach(function (el) { el.textContent = state.pass; });
 		all('.step').forEach(function (el) { el.classList.toggle('on', +el.dataset.s === state.step); });
 		all('#prog i').forEach(function (el, i) { el.classList.toggle('done', i < state.step); });
-		$('prog').style.display = state.step === 0 ? 'none' : '';
+		$('prog').style.display = state.step === 0 || state.step >= 10 ? 'none' : '';
 	}
 	function go(n) { state.step = n; save(); show(); window.scrollTo(0, 0); }
 
@@ -154,13 +178,15 @@
 
 	$('start').onclick = function () { state.pass = makePass(); go(1); };
 	$('newPass').onclick = function () { state.pass = makePass(); save(); show(); };
-	$('again').onclick = function () { state = { step: 0, pass: '' }; save(); show(); };
+	$('again').onclick = $('again2').onclick = function () { state = { step: 0, pass: '' }; save(); show(); };
 
-	$('openTab').onclick = function () {
-		var t = window.open(SIGNUP, '_blank');
+	function openTab(url, blocked) {
+		var t = window.open(url, '_blank');
 		if (t) { try { t.opener = null; } catch (e) {} }
-		else toast('Pop-up blocked. Use "Open it through Nebula instead".');
-	};
+		else toast(blocked);
+	}
+	$('openTab').onclick = function () { openTab(SIGNUP, 'Pop-up blocked. Use "Open it through Nebula instead".'); };
+	$('openXbox').onclick = function () { openTab(XBOX, 'Pop-up blocked. Do the steps in Nebula\'s Fortnite app instead.'); };
 	// Through Nebula Proxy: for networks that block signup.live.com. The proxy page fills in
 	// the password when Microsoft asks for it.
 	$('openProxy').onclick = function () {
