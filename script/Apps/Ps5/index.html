@@ -477,6 +477,7 @@
       <div class="provider-pill">
         <i class="fas fa-database"></i>
         <select id="providerSelect" onchange="handleProviderChange()">
+          <option value="mine">My Games</option>
           <option value="gn-math">GN-Math</option>
           <option value="truffled">Truffled</option>
           <option value="petezah">PeteZah</option>
@@ -656,7 +657,7 @@ const appEl = document.getElementById('app');
 
 /* ═══ State ═══ */
 let allGames = [];
-let currentProvider = 'gn-math';
+let currentProvider = 'mine';
 let currentGame = null;
 let currentTab = 'games';
 
@@ -783,6 +784,31 @@ document.getElementById('noticeContinueBtn').onclick = () => {
   loadGames();
 };
 
+/* ═══ My Games: every .html file uploaded to the Games folder on GitHub ═══ */
+const MY_REPO = (/\/gh\/([^/]+\/[^/@]+)/.exec(document.baseURI) || [, 'lego61109/Nebula-OS'])[1];
+const MY_FOLDER = 'Games';
+function niceName(file) {
+  return file.replace(/\.html?$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+async function loadMyGames() {
+  const r = await fetch(`https://api.github.com/repos/${MY_REPO}/contents/${MY_FOLDER}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('GitHub said ' + r.status + (r.status === 403 ? ' (too many lookups, try again in a bit)' : ''));
+  const files = await r.json();
+  const names = files.filter(f => f.type === 'file').map(f => f.name);
+  const pics = {};
+  names.filter(n => /\.(png|jpe?g|gif|webp|svg)$/i.test(n)).forEach(n => { pics[n.replace(/\.[^.]+$/, '').toLowerCase()] = n; });
+  return names.filter(n => /\.html?$/i.test(n)).map((n, index) => {
+    const pic = pics[n.replace(/\.[^.]+$/, '').toLowerCase()];
+    const name = niceName(n);
+    return {
+      provider: 'mine', name,
+      cover: pic ? new URL('../../../' + MY_FOLDER + '/' + encodeURIComponent(pic), document.baseURI).href : getFallbackImage(name),
+      url: new URL('../../../' + MY_FOLDER + '/' + encodeURIComponent(n), document.baseURI).href,
+      isAbsolute: true, local: true, addedOrder: index
+    };
+  });
+}
+
 async function loadGames() {
   track.innerHTML = '<div class="state-msg loading"><i class="fas fa-circle-notch fa-spin"></i></div>';
   storeGrid.innerHTML = '<div class="state-msg loading"><i class="fas fa-circle-notch fa-spin"></i> Fetching games...</div>';
@@ -792,7 +818,10 @@ async function loadGames() {
   allGames = [];
 
   try {
-    if (currentProvider === 'gn-math') {
+    if (currentProvider === 'mine') {
+      allGames = await loadMyGames();
+
+    } else if (currentProvider === 'gn-math') {
       // GN-Math: gn-math's own site, opened through Nebula Proxy
       allGames = [{
         provider: 'gn-math', name: 'GN-Math',
@@ -916,7 +945,7 @@ async function loadGames() {
 
   } catch (e) {
     console.error(e);
-    storeGrid.innerHTML = '<div class="state-msg error">Failed to load games. Check console for details.</div>';
+    storeGrid.innerHTML = '<div class="state-msg error">Failed to load games. ' + escapeHtml(e.message || '') + '</div>';
     track.innerHTML = '';
     gameCount.textContent = '';
   }
@@ -1238,6 +1267,10 @@ async function openGame(game) {
   const needsBlob = ['elite', 'sea-bean', 'ugs', 'gn-math', 'seraph', 'petezah'];
 
   try {
+    if (game.local) {
+      start(fullUrl);
+      return;
+    }
     if (game.viaProxy) {
       const proxy = new URL('../../../Proxy/start.svg', document.baseURI).href;
       setTimeout(() => start(proxy + '#play=' + encodeURIComponent(fullUrl)), 50);
