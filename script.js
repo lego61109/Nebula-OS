@@ -37,7 +37,7 @@ var _devBuildVer = "3.0.1";
 
 // System apps. Everything else is downloaded from the Nebula Store (STORE_CATALOG below).
 var APPS = {
-    'settings': {title: 'CONFIG', internal: true, icon: 'https://cdn.iconscout.com/icon/free/png-256/free-apple-settings-icon-svg-download-png-493162.png', pinned: true},
+    'settings': {title: 'Settings', internal: true, icon: 'https://cdn.iconscout.com/icon/free/png-256/free-apple-settings-icon-svg-download-png-493162.png', pinned: true},
     'store': {title: 'Nebula Store', path: 'script/Apps/Store/index.html', icon: 'script/Apps/Store/icons/store.svg', pinned: true},
     'walls': {title: 'Wallpapers', path: 'script/Apps/Walls/index.html', icon: 'script/Apps/Walls/icon.svg', pinned: true},
 };
@@ -82,9 +82,9 @@ var STORE_CATALOG = {
         description: 'Nebula Music: search and play full songs, with trending playlists for every genre.'
     },
     'files': {
-        title: 'PS5 Emu', subtitle: 'Play PlayStation games', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '145 KB', age: '12+',
-        path: 'script/Apps/Ps5/index.html', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-OeL_be7RFaoHi3PswkuAR5XcMgBNRDynsg&s',
-        description: 'A PlayStation 5 style game library for Nebula-OS.'
+        title: 'Nebula Play', subtitle: 'Games from gn-math', category: 'Games', developer: 'Nebula-OS', version: '2.0', size: '3 KB', age: '12+',
+        path: 'script/Apps/Ps5/index.html', icon: 'script/Apps/Ps5/icon.svg', allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; encrypted-media; keyboard-map; pointer-lock',
+        description: 'Hundreds of free web games from gn-math, loaded through Nebula Proxy so they work even where game sites are blocked.'
     },
     'geodash': {
         title: 'Geometry Dash', subtitle: 'Jump, fly and flip', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '52 KB', age: '4+',
@@ -300,7 +300,7 @@ if(!sysConfig.defaultWp2) {
     sysConfig.defaultWp2 = true;
     localStorage.setItem('nebula_sys_config', JSON.stringify(sysConfig));
 }
-if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
+if(!sysConfig.lockWallpaper) sysConfig.lockWallpaper = 'green';
 // Wallpapers that were taken out (not school appropriate). Anyone using one goes back to the defaults.
 var REMOVED_WALLPAPERS = ["bd807a33e2_skirk-unlimited-throwing-simulation-genshin-impact-live-wall-wallsflow-com.mp4", "09aa78b609_world-of-warcraft-magtheridon-wallsflow-com.mp4", "39ec29f9de_0001-0090-wallsflow-com.mp4", "c5e2113db0_ghost-force-141-call-of-duty-modern-warfare-3-wallsflow-com.mp4", "bae62bb080_ghost-in-modern-warfare-2-wallsflow-com.mp4", "de84320d5e_cyberpunk-2077-girl-bike-wallsflow-com.mp4", "fb2ef3351e_wuthering-waves-phrolova-wallsflow-com.mp4", "842fd95445_zzz-hoshimi-miyabi-wallsflow-com.mp4", "bcf9df71c5_kitsune-girl-gamer-wallsflow-com.mp4", "dc6c5c262b_leon-burning-streets-wallsflow-com.mp4", "bc12c31b93_honkai-star-rail-sparxie-wallsflow-com.mp4", "20702903c6_gta-vi-welcome-to-vice-city-wallsflow-com.mp4"];
 function wallpaperAllowed(k) {
@@ -791,7 +791,7 @@ function openWindow(id) {
                     </style>
                 </head>
                 <body>
-                    <h2>SYSTEM CONFIGURATION</h2>
+                    <h2>SETTINGS</h2>
                     <div class="setting-card">
                         <div class="setting-text"><b>Optimized Background</b><small>Disables video background</small></div>
                         <label class="switch"><input type="checkbox" id="chk-bg" onchange="window.parent.updateSysSetting('optBg',this.checked)"><span class="slider"></span></label>
