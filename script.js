@@ -82,9 +82,9 @@ var STORE_CATALOG = {
         description: 'Nebula Music: search and play full songs, with trending playlists for every genre.'
     },
     'files': {
-        title: 'Nebula Play', subtitle: 'Your own games', category: 'Games', developer: 'Nebula-OS', version: '3.0', size: '56 KB', age: '12+',
+        title: 'Nebula Play', subtitle: 'Your own games', category: 'Games', developer: 'Nebula-OS', version: '4.0', size: '2 KB', age: '12+',
         path: 'script/Apps/Ps5/index.html', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-OeL_be7RFaoHi3PswkuAR5XcMgBNRDynsg&s', allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; encrypted-media; keyboard-map; pointer-lock',
-        description: 'Play the games you upload to the Nebula-play folder, right inside the app.'
+        description: 'Opens the games page you put in the Nebula-play folder, right inside Nebula.'
     },
     'geodash': {
         title: 'Geometry Dash', subtitle: 'Jump, fly and flip', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '52 KB', age: '4+',

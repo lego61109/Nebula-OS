@@ -1,9 +1,8 @@
 # Nebula-play folder
 
-Upload your own game `.html` files here on GitHub (Add file → Upload files).
-Every `.html` file in this folder shows up in **Nebula Play → My Games** and
-plays inside the app the same way Geometry Dash does.
+Put your games page here on GitHub (Add file → Upload files), and Nebula Play
+opens it, the same way the Geometry Dash app opens `Games/geometry-dash.html`.
 
-- The game's name comes from the file name: `slope-2.html` shows as "Slope 2".
-- To give a game a picture, upload an image with the same name next to it,
-  for example `slope-2.png` (or `.jpg`, `.gif`, `.webp`, `.svg`).
+- If a file named `Nebula-play.html` is here, Nebula Play opens that one.
+- Otherwise it opens the first `.html` file in this folder.
+- If there's no `.html` file here, Nebula Play shows "Could not be found".
