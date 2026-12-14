@@ -107,12 +107,18 @@
       });
 
       function fetchText(u) {
-        return window.fetch(u.split("#")[0]).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); });
+        return window.fetch(u.split("#")[0]).then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          // Remember where the page really came from (GitHub Pages for files over 20 MB),
+          // so a page that re-downloads itself (Eaglercraft) can use that address.
+          return r.text().then(function (t) { return { text: t, from: r.url }; });
+        });
       }
-      function prepare(html, url) {
+      function prepare(html, url, from) {
         // Keep a page's own <base> if it has one (only the first <base> counts).
         var base = /<base\s[^>]*href\s*=/i.test(html) ? "" : '<base href="' + url.split("#")[0].replace(/"/g, "&quot;") + '">';
-        var inject = base + "<script>" + SHIM_SRC + "</scr" + "ipt>";
+        var src = from && from !== url.split("#")[0] ? "window.__eaglerSourceURL=" + JSON.stringify(from).replace(/</g, "\\u003c") + ";" : "";
+        var inject = base + "<script>" + src + SHIM_SRC + "</scr" + "ipt>";
         if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, function (m) { return m + inject; });
         else if (/<html[^>]*>/i.test(html)) html = html.replace(/<html[^>]*>/i, function (m) { return m + "<head>" + inject + "</head>"; });
         else html = inject + html;
@@ -134,8 +140,8 @@
         if (f.__nebSrc === u) return;
         f.__nebSrc = u;
         f.srcdoc = LOADING;
-        fetchText(u).then(function (html) {
-          if (f.__nebSrc === u) f.srcdoc = prepare(html, u);
+        fetchText(u).then(function (got) {
+          if (f.__nebSrc === u) f.srcdoc = prepare(got.text, u, got.from);
         }).catch(function (e) {
           if (f.__nebSrc === u) f.srcdoc = errorPage(e);
         });
@@ -162,7 +168,7 @@
         var a = u ? abs(String(u)) : null;
         if (!needsProxy(a)) return realOpen.apply(window, arguments);
         var w = realOpen.call(window, "about:blank", arguments[1] || "_blank", arguments[2]);
-        if (w) fetchText(a).then(function (html) { w.document.open(); w.document.write(prepare(html, a)); w.document.close(); })
+        if (w) fetchText(a).then(function (got) { w.document.open(); w.document.write(prepare(got.text, a, got.from)); w.document.close(); })
           .catch(function (e) { w.document.body.innerHTML = errorPage(e); });
         return w;
       };
