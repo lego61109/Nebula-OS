@@ -478,7 +478,6 @@
         <i class="fas fa-database"></i>
         <select id="providerSelect" onchange="handleProviderChange()">
           <option value="mine">My Games</option>
-          <option value="gn-math">GN-Math</option>
           <option value="truffled">Truffled</option>
           <option value="petezah">PeteZah</option>
           <option value="elite">Elite</option>
@@ -749,10 +748,6 @@ function handleProviderChange() {
   currentProvider = providerSelect.value;
   const currentSort = sortSelect.value;
   sortSelect.innerHTML = '';
-  if (currentProvider === 'gn-math') {
-    sortSelect.innerHTML += '<option value="latest">Latest to Oldest</option>';
-    sortSelect.innerHTML += '<option value="oldest">Oldest to Latest</option>';
-  }
   sortSelect.innerHTML += '<option value="a-z">A-Z</option>';
   sortSelect.innerHTML += '<option value="z-a">Z-A</option>';
   sortSelect.value = (currentSort && sortSelect.querySelector(`option[value="${currentSort}"]`)) ? currentSort : 'a-z';
@@ -823,14 +818,6 @@ async function loadGames() {
   try {
     if (currentProvider === 'mine') {
       allGames = await loadMyGames();
-
-    } else if (currentProvider === 'gn-math') {
-      // GN-Math: gn-math's own site, opened through Nebula Proxy
-      allGames = [{
-        provider: 'gn-math', name: 'GN-Math',
-        cover: getFallbackImage('GN Math'),
-        url: 'https://gn-math.dev/', isAbsolute: true, viaProxy: true, addedOrder: 0
-      }];
 
     } else if (currentProvider === 'elite') {
       const response = await fetch("https://cdn.jsdelivr.net/gh/elite-gamez/elite-gamez.github.io@main/games.json");
@@ -1270,16 +1257,11 @@ async function openGame(game) {
     gameFrame.focus();
   };
 
-  const needsBlob = ['elite', 'sea-bean', 'ugs', 'gn-math', 'seraph', 'petezah'];
+  const needsBlob = ['elite', 'sea-bean', 'ugs', 'seraph', 'petezah'];
 
   try {
     if (game.local) {
       start(fullUrl);
-      return;
-    }
-    if (game.viaProxy) {
-      const proxy = new URL('../../../Proxy/start.svg', document.baseURI).href;
-      setTimeout(() => start(proxy + '#play=' + encodeURIComponent(fullUrl)), 50);
       return;
     }
     if (game.provider === 'truffled' && game.frameType === 'unity') {
