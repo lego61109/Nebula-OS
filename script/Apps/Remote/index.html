@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Samsung Remote</title>
+<title>TV Remote</title>
 <style>
-  :root { --bg:#0b0d14; --panel:#151926; --btn:#222839; --btn2:#2c3448; --text:#e8ebf5; --dim:#8b93a8; --blue:#3b82f6; --red:#ef4444; --font: system-ui, "Segoe UI", Roboto, sans-serif; }
+  :root { --bg:#0b0d14; --panel:#151926; --btn:#222839; --btn2:#2c3448; --text:#e8ebf5; --dim:#8b93a8; --blue:#3b82f6; --accent:#3b82f6; --red:#ef4444; --font: system-ui, "Segoe UI", Roboto, sans-serif; }
+  body.roku { --accent:#8b3fd9; --btn:#2a2140; --btn2:#372b54; --panel:#18142a; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
   body { overflow-y: auto; display: flex; justify-content: center; gap: 28px; padding: 24px; flex-wrap: wrap; align-items: flex-start; }
   button { font: inherit; color: inherit; border: 0; cursor: pointer; }
   input { font: inherit; color: var(--text); background: var(--btn); border: 1px solid #333b52; border-radius: 10px; padding: 9px 12px; width: 100%; outline: none; }
-  input:focus { border-color: var(--blue); }
+  input:focus { border-color: var(--accent); }
   h2 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
   .side { width: 330px; display: flex; flex-direction: column; gap: 14px; }
   .card { background: var(--panel); border-radius: 16px; padding: 16px; }
@@ -20,9 +21,12 @@
   .small b { color: var(--text); font-weight: 600; }
   .pill { background: var(--btn); padding: 8px 12px; border-radius: 10px; font-size: 13px; white-space: nowrap; }
   .pill:hover { background: var(--btn2); }
-  .pill.blue { background: var(--blue); }
+  .pill.blue { background: var(--accent); }
+  .seg { display: flex; background: var(--bg); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; padding: 9px; border-radius: 9px; font-weight: 700; font-size: 14px; color: var(--dim); background: transparent; }
+  .seg button.on { color: #fff; background: var(--accent); }
   .tv { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--btn); margin-top: 6px; cursor: pointer; }
-  .tv.on { outline: 2px solid var(--blue); }
+  .tv.on { outline: 2px solid var(--accent); }
   .tv .n { flex: 1; font-size: 14px; }
   .tv .ip { font-size: 12px; color: var(--dim); }
   .tv .x { background: none; color: var(--dim); font-size: 16px; padding: 0 4px; }
@@ -30,15 +34,17 @@
   #dot { width: 10px; height: 10px; border-radius: 50%; background: #555; flex: none; }
   #dot.ok { background: #22c55e; } #dot.wait { background: #f59e0b; } #dot.bad { background: var(--red); }
   ol { padding-left: 18px; } li { margin: 3px 0; }
+  body.roku .only-samsung, body:not(.roku) .only-roku { display: none !important; }
 
   .remote { width: 250px; background: linear-gradient(#1b2030, #10131c); border-radius: 46px; padding: 26px 22px 30px; box-shadow: 0 20px 50px #0008, inset 0 1px 0 #ffffff14; display: flex; flex-direction: column; align-items: center; gap: 16px; user-select: none; }
+  body.roku .remote { background: linear-gradient(#3a2163, #221338); }
   .k { background: var(--btn); border-radius: 50%; width: 46px; height: 46px; font-size: 13px; display: grid; place-items: center; box-shadow: 0 2px 0 #0006; transition: transform .05s, background .1s; }
   .k:hover { background: var(--btn2); }
-  .k:active, .k.hit { transform: scale(.92); background: var(--blue); }
+  .k:active, .k.hit { transform: scale(.92); background: var(--accent); }
   .k svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .k.power { background: var(--red); }
   .grid3 { display: grid; grid-template-columns: repeat(3, 52px); gap: 10px; justify-content: center; }
-  .grid3 .k { width: 52px; height: 40px; border-radius: 12px; }
+  .grid3 .k { width: 52px; height: 40px; border-radius: 12px; font-size: 11px; }
   .dpad { position: relative; width: 170px; height: 170px; border-radius: 50%; background: var(--btn); box-shadow: 0 2px 0 #0006; }
   .dpad .k { position: absolute; background: transparent; box-shadow: none; width: 54px; height: 54px; }
   .dpad .k:hover { background: #ffffff10; }
@@ -53,21 +59,26 @@
   .ytb { background: #c4302b !important; } .nfx { background: #b20710 !important; } .prm { background: #0f79af !important; }
   .dis { background: #113ccf !important; } .spo { background: #1a9b4b !important; } .hulu { background: #16a34a !important; }
   .brand { font-size: 13px; letter-spacing: 4px; color: #9aa6c7; font-weight: 700; margin-top: 4px; }
+  body.roku .brand { color: #d8c2ff; letter-spacing: 2px; font-size: 16px; text-transform: lowercase; }
 </style>
 </head>
 <body>
 
 <div class="side">
   <div class="card">
-    <h2>Your TVs</h2>
-    <div id="tvs" class="small">No TVs yet. Add one below.</div>
+    <div class="seg"><button id="bSamsung" data-brand="samsung">Samsung</button><button id="bRoku" data-brand="roku">Roku</button></div>
+  </div>
+
+  <div class="card">
+    <h2 id="tvsTitle">Your Samsung TVs</h2>
+    <div id="tvs" class="small"></div>
     <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
       <input id="tvName" placeholder="Name, e.g. Living room">
       <input id="tvIp" placeholder="TV IP, e.g. 192.168.1.20">
     </div>
     <div class="row" style="margin-top:8px">
       <button class="pill blue" id="addTv">Add TV</button>
-      <button class="pill" id="trust">Step 1: Trust TV</button>
+      <button class="pill only-samsung" id="trust">Step 1: Trust TV</button>
       <button class="pill" id="connect">Connect</button>
     </div>
   </div>
@@ -85,98 +96,155 @@
     <div class="small" style="margin-top:6px">Open a search box on the TV first.</div>
   </div>
 
-  <div class="card small">
-    <h2 style="color:var(--text)">How to set it up</h2>
+  <div class="card small only-samsung">
+    <h2 style="color:var(--text)">Samsung setup</h2>
     <ol>
-      <li>Your computer and the Samsung TV must be on the <b>same Wi-Fi</b>. Works with Samsung smart TVs from 2016 and newer (Tizen).</li>
+      <li>Your computer and the TV must be on the <b>same Wi-Fi</b>. Works with Samsung smart TVs from 2016 and newer (Tizen).</li>
       <li>On the TV, find its IP: <b>Settings → General → Network → Network Status → IP Settings</b>.</li>
       <li>Add the TV above and press <b>Step 1: Trust TV</b>. A tab opens with a security warning: click <b>Advanced → Proceed</b>, then close that tab. (The TV uses its own certificate, so the browser asks once.)</li>
       <li>Press <b>Connect</b>. If the browser asks to access devices on your local network, allow it. The TV shows an <b>Allow</b> popup: pick Allow with the TV remote. After that it remembers this computer.</li>
     </ol>
-    <p style="margin-top:8px">Keyboard: arrows, Enter = OK, Backspace = Back, H = Home, +/- = volume, M = mute.</p>
     <p style="margin-top:6px">Power only turns the TV <b>off</b>. A browser can't wake a TV that's fully off.</p>
   </div>
+
+  <div class="card small only-roku">
+    <h2 style="color:var(--text)">Roku setup</h2>
+    <ol>
+      <li>Your computer and the Roku TV (or Roku stick/box) must be on the <b>same Wi-Fi</b>.</li>
+      <li>On the Roku, find its IP: <b>Settings → Network → About</b>.</li>
+      <li>Turn on remote control from apps: <b>Settings → System → Advanced system settings → Control by mobile apps → Network access → Permissive</b>.</li>
+      <li>Add it above and press <b>Connect</b>. If the browser asks to access devices on your local network, <b>allow</b> it.</li>
+    </ol>
+    <p style="margin-top:6px">Roku TVs can usually be turned back <b>on</b> with Power if "Fast TV start" is on (Settings → System → Power).</p>
+  </div>
+
+  <div class="card small">Keyboard: arrows, Enter = OK, Backspace = Back, H = Home, +/- = volume, M = mute, Space = play/pause.</div>
 </div>
 
 <div class="remote" id="remote">
   <div class="row" style="width:100%;justify-content:space-between">
-    <button class="k power" data-key="KEY_POWER" title="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></button>
-    <button class="k" data-key="KEY_SOURCE" title="Source">SRC</button>
+    <button class="k power" data-key="POWER" title="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></button>
+    <button class="k only-samsung" data-key="SOURCE" title="Source">SRC</button>
+    <button class="k only-roku" data-key="SEARCH" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
   </div>
 
-  <div class="grid3">
-    <button class="k" data-key="KEY_1">1</button><button class="k" data-key="KEY_2">2</button><button class="k" data-key="KEY_3">3</button>
-    <button class="k" data-key="KEY_4">4</button><button class="k" data-key="KEY_5">5</button><button class="k" data-key="KEY_6">6</button>
-    <button class="k" data-key="KEY_7">7</button><button class="k" data-key="KEY_8">8</button><button class="k" data-key="KEY_9">9</button>
-    <button class="k" data-key="KEY_INFO" style="font-size:11px">INFO</button><button class="k" data-key="KEY_0">0</button><button class="k" data-key="KEY_GUIDE" style="font-size:11px">GUIDE</button>
+  <div class="grid3 only-samsung">
+    <button class="k" data-key="1">1</button><button class="k" data-key="2">2</button><button class="k" data-key="3">3</button>
+    <button class="k" data-key="4">4</button><button class="k" data-key="5">5</button><button class="k" data-key="6">6</button>
+    <button class="k" data-key="7">7</button><button class="k" data-key="8">8</button><button class="k" data-key="9">9</button>
+    <button class="k" data-key="INFO">INFO</button><button class="k" data-key="0">0</button><button class="k" data-key="GUIDE">GUIDE</button>
+  </div>
+
+  <div class="grid3 only-roku">
+    <button class="k" data-key="HDMI1">HDMI 1</button><button class="k" data-key="HDMI2">HDMI 2</button><button class="k" data-key="HDMI3">HDMI 3</button>
+    <button class="k" data-key="HDMI4">HDMI 4</button><button class="k" data-key="TUNER">ANTENNA</button><button class="k" data-key="AV">AV</button>
   </div>
 
   <div class="dpad">
-    <button class="k up" data-key="KEY_UP" title="Up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
-    <button class="k left" data-key="KEY_LEFT" title="Left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <button class="k ok" data-key="KEY_ENTER" title="OK">OK</button>
-    <button class="k right" data-key="KEY_RIGHT" title="Right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
-    <button class="k down" data-key="KEY_DOWN" title="Down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="k up" data-key="UP" title="Up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button class="k left" data-key="LEFT" title="Left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="k ok" data-key="OK" title="OK">OK</button>
+    <button class="k right" data-key="RIGHT" title="Right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="k down" data-key="DOWN" title="Down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
   </div>
 
   <div class="row" style="gap:18px">
-    <button class="k" data-key="KEY_RETURN" title="Back"><svg viewBox="0 0 24 24"><path d="M9 14l-5-5 5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
-    <button class="k" data-key="KEY_HOME" title="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg></button>
-    <button class="k" data-key="KEY_MENU" title="Menu / Settings"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button class="k" data-key="BACK" title="Back"><svg viewBox="0 0 24 24"><path d="M9 14l-5-5 5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button class="k" data-key="HOME" title="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg></button>
+    <button class="k only-samsung" data-key="MENU" title="Menu / Settings"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button class="k only-roku" data-key="OPTIONS" title="Options (✱)" style="font-size:20px">✱</button>
   </div>
 
   <div class="row" style="gap:16px;align-items:center">
     <div class="rocker">
-      <button class="k" data-key="KEY_VOLUP" data-hold="1" title="Volume up">+</button><span>VOL</span>
-      <button class="k" data-key="KEY_VOLDOWN" data-hold="1" title="Volume down">−</button>
+      <button class="k" data-key="VOLUP" data-hold="1" title="Volume up">+</button><span>VOL</span>
+      <button class="k" data-key="VOLDOWN" data-hold="1" title="Volume down">−</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px">
-      <button class="k" data-key="KEY_MUTE" title="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/></svg></button>
-      <button class="k" data-key="KEY_PLAY_BACK" title="Play / Pause" style="font-size:11px">▶❚❚</button>
+      <button class="k" data-key="MUTE" title="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/></svg></button>
+      <button class="k" data-key="PLAYPAUSE" title="Play / Pause" style="font-size:11px">▶❚❚</button>
     </div>
     <div class="rocker">
-      <button class="k" data-key="KEY_CHUP" data-hold="1" title="Channel up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><span>CH</span>
-      <button class="k" data-key="KEY_CHDOWN" data-hold="1" title="Channel down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="k" data-key="CHUP" data-hold="1" title="Channel up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><span>CH</span>
+      <button class="k" data-key="CHDOWN" data-hold="1" title="Channel down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
     </div>
   </div>
 
   <div class="row" style="gap:10px">
-    <button class="k" data-key="KEY_REWIND" title="Rewind" style="font-size:12px">◀◀</button>
-    <button class="k" data-key="KEY_PLAY" title="Play">▶</button>
-    <button class="k" data-key="KEY_PAUSE" title="Pause">❚❚</button>
-    <button class="k" data-key="KEY_FF" title="Fast forward" style="font-size:12px">▶▶</button>
+    <button class="k" data-key="REW" title="Rewind" style="font-size:12px">◀◀</button>
+    <button class="k only-samsung" data-key="PLAY" title="Play">▶</button>
+    <button class="k only-samsung" data-key="PAUSE" title="Pause">❚❚</button>
+    <button class="k only-roku" data-key="REPLAY" title="Instant replay"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></svg></button>
+    <button class="k" data-key="FF" title="Fast forward" style="font-size:12px">▶▶</button>
   </div>
 
   <div class="apps">
-    <button class="k ytb" data-app="111299001912">YouTube</button>
-    <button class="k nfx" data-app="11101200001" data-native="1">Netflix</button>
-    <button class="k prm" data-app="3201512006785">Prime</button>
-    <button class="k dis" data-app="3201901017640">Disney+</button>
-    <button class="k spo" data-app="3201606009684">Spotify</button>
-    <button class="k hulu" data-app="3201601007625">Hulu</button>
+    <button class="k ytb" data-app="youtube">YouTube</button>
+    <button class="k nfx" data-app="netflix">Netflix</button>
+    <button class="k prm" data-app="prime">Prime</button>
+    <button class="k dis" data-app="disney">Disney+</button>
+    <button class="k spo" data-app="spotify">Spotify</button>
+    <button class="k hulu" data-app="hulu">Hulu</button>
   </div>
 
-  <div class="brand">SAMSUNG</div>
+  <div class="brand" id="brandName">SAMSUNG</div>
 </div>
 
 <script>
 (function () {
   var STORE = 'nebula_samsung_tvs';
-  var tvs = [];
-  try { tvs = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { tvs = []; }
-  var current = Number(localStorage.getItem(STORE + '_cur') || 0);
-  var ws = null, ready = false;
   var $ = function (id) { return document.getElementById(id); };
 
-  function save() { localStorage.setItem(STORE, JSON.stringify(tvs)); localStorage.setItem(STORE + '_cur', String(current)); }
+  // Button name -> key code for each brand.
+  var KEYMAP = {
+    samsung: { POWER: 'KEY_POWER', SOURCE: 'KEY_SOURCE', INFO: 'KEY_INFO', GUIDE: 'KEY_GUIDE', UP: 'KEY_UP', DOWN: 'KEY_DOWN', LEFT: 'KEY_LEFT', RIGHT: 'KEY_RIGHT',
+      OK: 'KEY_ENTER', BACK: 'KEY_RETURN', HOME: 'KEY_HOME', MENU: 'KEY_MENU', VOLUP: 'KEY_VOLUP', VOLDOWN: 'KEY_VOLDOWN', MUTE: 'KEY_MUTE',
+      PLAYPAUSE: 'KEY_PLAY_BACK', CHUP: 'KEY_CHUP', CHDOWN: 'KEY_CHDOWN', REW: 'KEY_REWIND', PLAY: 'KEY_PLAY', PAUSE: 'KEY_PAUSE', FF: 'KEY_FF' },
+    roku: { POWER: 'Power', SEARCH: 'Search', HDMI1: 'InputHDMI1', HDMI2: 'InputHDMI2', HDMI3: 'InputHDMI3', HDMI4: 'InputHDMI4', TUNER: 'InputTuner', AV: 'InputAV1',
+      UP: 'Up', DOWN: 'Down', LEFT: 'Left', RIGHT: 'Right', OK: 'Select', BACK: 'Back', HOME: 'Home', OPTIONS: 'Info', VOLUP: 'VolumeUp', VOLDOWN: 'VolumeDown',
+      MUTE: 'VolumeMute', PLAYPAUSE: 'Play', CHUP: 'ChannelUp', CHDOWN: 'ChannelDown', REW: 'Rev', REPLAY: 'InstantReplay', FF: 'Fwd' }
+  };
+  for (var d = 0; d <= 9; d++) KEYMAP.samsung[String(d)] = 'KEY_' + d;
+  var APPS = {
+    samsung: { youtube: '111299001912', netflix: '11101200001', prime: '3201512006785', disney: '3201901017640', spotify: '3201606009684', hulu: '3201601007625' },
+    roku: { youtube: '837', netflix: '12', prime: '13', disney: '291097', spotify: '22297', hulu: '2285' }
+  };
+
+  var tvs = [];
+  try { tvs = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { tvs = []; }
+  tvs.forEach(function (t) { if (!t.brand) t.brand = 'samsung'; });
+  var brand = localStorage.getItem(STORE + '_brand') === 'roku' ? 'roku' : 'samsung';
+  var current = Number(localStorage.getItem(STORE + '_cur') || 0);
+  if (!tvs[current] || tvs[current].brand !== brand) current = firstOf(brand);
+  var ws = null, ready = false;
+
+  function firstOf(b) { for (var i = 0; i < tvs.length; i++) if (tvs[i].brand === b) return i; return -1; }
+  function save() { localStorage.setItem(STORE, JSON.stringify(tvs)); localStorage.setItem(STORE + '_cur', String(current)); localStorage.setItem(STORE + '_brand', brand); }
   function tv() { return tvs[current] || null; }
   function setStatus(kind, text) { $('dot').className = kind; $('statusText').textContent = text; }
+  function label(b) { return b === 'roku' ? 'Roku' : 'Samsung'; }
+
+  function setBrand(b) {
+    if (b !== brand) { disconnect(); brand = b; current = firstOf(b); save(); }
+    document.body.classList.toggle('roku', brand === 'roku');
+    $('bSamsung').classList.toggle('on', brand === 'samsung');
+    $('bRoku').classList.toggle('on', brand === 'roku');
+    $('brandName').textContent = brand === 'roku' ? 'Roku' : 'SAMSUNG';
+    $('tvsTitle').textContent = 'Your ' + label(brand) + ' TVs';
+    document.title = label(brand) + ' Remote';
+    renderTvs();
+    setStatus('', tv() ? 'Not connected. Press Connect.' : 'Add a ' + label(brand) + ' TV below.');
+    if (tv() && (brand === 'roku' || tv().token)) connect();
+  }
+  $('bSamsung').onclick = function () { setBrand('samsung'); };
+  $('bRoku').onclick = function () { setBrand('roku'); };
 
   function renderTvs() {
-    var box = $('tvs');
-    if (!tvs.length) { box.className = 'small'; box.textContent = 'No TVs yet. Add one below.'; return; }
-    box.className = ''; box.innerHTML = '';
+    var box = $('tvs'), any = false;
+    box.innerHTML = '';
     tvs.forEach(function (t, i) {
+      if (t.brand !== brand) return;
+      any = true;
       var d = document.createElement('div');
       d.className = 'tv' + (i === current ? ' on' : '');
       var n = document.createElement('span'); n.className = 'n'; n.textContent = t.name;
@@ -184,23 +252,28 @@
       var x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'Remove';
       x.onclick = function (ev) {
         ev.stopPropagation();
-        tvs.splice(i, 1); if (current >= tvs.length) current = Math.max(0, tvs.length - 1);
-        disconnect(); save(); renderTvs();
+        var removingCurrent = i === current;
+        tvs.splice(i, 1);
+        if (removingCurrent) { disconnect(); current = firstOf(brand); } else if (current > i) current--;
+        save(); renderTvs();
       };
       d.onclick = function () { if (current !== i) { current = i; save(); renderTvs(); connect(); } };
       d.appendChild(n); d.appendChild(ip); d.appendChild(x); box.appendChild(d);
     });
+    box.className = any ? '' : 'small';
+    if (!any) box.textContent = 'No ' + label(brand) + ' TVs yet. Add one below.';
   }
 
   function validIp(s) { return /^(\d{1,3}\.){3}\d{1,3}$/.test(s) && s.split('.').every(function (p) { return +p <= 255; }); }
 
   $('addTv').onclick = function () {
-    var ip = $('tvIp').value.trim(), name = $('tvName').value.trim() || 'Samsung TV';
+    var ip = $('tvIp').value.trim(), name = $('tvName').value.trim() || label(brand) + ' TV';
     if (!validIp(ip)) { setStatus('bad', 'Type the TV\'s IP address, like 192.168.1.20'); return; }
-    tvs.push({ name: name, ip: ip, token: '' }); current = tvs.length - 1;
+    tvs.push({ name: name, ip: ip, token: '', brand: brand }); current = tvs.length - 1;
     $('tvIp').value = ''; $('tvName').value = '';
     save(); renderTvs();
-    setStatus('wait', 'Added. Now press "Step 1: Trust TV", then Connect.');
+    if (brand === 'roku') connect();
+    else setStatus('wait', 'Added. Now press "Step 1: Trust TV", then Connect.');
   };
 
   $('trust').onclick = function () {
@@ -219,6 +292,7 @@
   function connect() {
     var t = tv(); if (!t) { setStatus('bad', 'Add a TV first.'); return; }
     disconnect();
+    if (t.brand === 'roku') return connectRoku(t);
     var name = btoa('Nebula Remote');
     var url = 'wss://' + t.ip + ':8002/api/v2/channels/samsung.remote.control?name=' + name + (t.token ? '&token=' + encodeURIComponent(t.token) : '');
     setStatus('wait', t.token ? 'Connecting to ' + t.name + '…' : 'Connecting… if the TV shows a popup, choose Allow.');
@@ -252,22 +326,62 @@
     };
   }
 
-  function send(obj) {
+  // Roku: plain HTTP requests to port 8060 (Roku External Control Protocol).
+  // The Roku sends no CORS headers, so requests are fire-and-forget (no-cors).
+  // targetAddressSpace lets Chrome send them from this https page once local network access is allowed.
+  function roku(t, path, method) {
+    return fetch('http://' + t.ip + ':8060/' + path, { method: method || 'POST', mode: 'no-cors', cache: 'no-store', targetAddressSpace: 'local' });
+  }
+  var ROKU_FAIL = 'Could not reach the Roku. Check the IP and Wi-Fi, allow local network access if the browser asks, and set Control by mobile apps to Permissive.';
+  function connectRoku(t) {
+    setStatus('wait', 'Connecting to ' + t.name + '…');
+    roku(t, 'query/device-info', 'GET').then(function () {
+      if (tv() !== t) return;
+      ready = true; setStatus('ok', 'Connected to ' + t.name);
+    }, function () {
+      if (tv() !== t) return;
+      ready = false; setStatus('bad', ROKU_FAIL);
+    });
+  }
+
+  function sendSamsung(obj) {
     if (!ws || !ready) { setStatus('bad', tv() ? 'Not connected. Press Connect.' : 'Add a TV first.'); return false; }
     ws.send(JSON.stringify(obj)); return true;
   }
-  function key(code, cmd) {
-    return send({ method: 'ms.remote.control', params: { Cmd: cmd || 'Click', DataOfCmd: code, Option: 'false', TypeOfRemote: 'SendRemoteKey' } });
-  }
-  function launch(appId, native) {
-    return send({ method: 'ms.channel.emit', params: { event: 'ed.apps.launch', to: 'host', data: { appId: appId, action_type: native ? 'NATIVE_LAUNCH' : 'DEEP_LINK' } } });
-  }
-  function typeText(s) {
-    var b64 = btoa(unescape(encodeURIComponent(s)));
-    return send({ method: 'ms.remote.control', params: { Cmd: b64, DataOfCmd: 'base64', TypeOfRemote: 'SendInputString' } });
+  function rokuSend(path) {
+    var t = tv(); if (!t) { setStatus('bad', 'Add a TV first.'); return false; }
+    roku(t, path).then(function () {
+      if (!ready && tv() === t) { ready = true; setStatus('ok', 'Connected to ' + t.name); }
+    }, function () { if (tv() === t) { ready = false; setStatus('bad', ROKU_FAIL); } });
+    return true;
   }
 
-  // Buttons: tap = Click; volume/channel repeat while held.
+  function key(name) {
+    var t = tv(); if (!t) { setStatus('bad', 'Add a ' + label(brand) + ' TV first.'); return false; }
+    var code = KEYMAP[t.brand][name]; if (!code) return false;
+    if (t.brand === 'roku') return rokuSend('keypress/' + code);
+    return sendSamsung({ method: 'ms.remote.control', params: { Cmd: 'Click', DataOfCmd: code, Option: 'false', TypeOfRemote: 'SendRemoteKey' } });
+  }
+  function launch(app) {
+    var t = tv(); if (!t) { setStatus('bad', 'Add a ' + label(brand) + ' TV first.'); return false; }
+    var id = APPS[t.brand][app];
+    if (t.brand === 'roku') return rokuSend('launch/' + id);
+    return sendSamsung({ method: 'ms.channel.emit', params: { event: 'ed.apps.launch', to: 'host', data: { appId: id, action_type: app === 'netflix' ? 'NATIVE_LAUNCH' : 'DEEP_LINK' } } });
+  }
+  function typeText(s) {
+    var t = tv(); if (!t) { setStatus('bad', 'Add a TV first.'); return false; }
+    if (t.brand === 'roku') {
+      // One letter at a time, in order.
+      var chain = Promise.resolve();
+      Array.from(s).forEach(function (ch) { chain = chain.then(function () { return roku(t, 'keypress/Lit_' + encodeURIComponent(ch)); }); });
+      chain.catch(function () { setStatus('bad', ROKU_FAIL); });
+      return true;
+    }
+    var b64 = btoa(unescape(encodeURIComponent(s)));
+    return sendSamsung({ method: 'ms.remote.control', params: { Cmd: b64, DataOfCmd: 'base64', TypeOfRemote: 'SendInputString' } });
+  }
+
+  // Buttons: tap sends once; volume/channel repeat while held.
   document.querySelectorAll('[data-key]').forEach(function (b) {
     var rep = null, delay = null;
     function stop() { clearTimeout(delay); clearInterval(rep); delay = rep = null; }
@@ -279,25 +393,23 @@
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { b.addEventListener(n, stop); });
   });
   document.querySelectorAll('[data-app]').forEach(function (b) {
-    b.addEventListener('click', function () { launch(b.dataset.app, !!b.dataset.native); });
+    b.addEventListener('click', function () { launch(b.dataset.app); });
   });
   $('sendText').onclick = function () { var s = $('text').value; if (s && typeText(s)) $('text').value = ''; };
   $('text').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('sendText').click(); e.stopPropagation(); });
 
-  var KEYS = { ArrowUp: 'KEY_UP', ArrowDown: 'KEY_DOWN', ArrowLeft: 'KEY_LEFT', ArrowRight: 'KEY_RIGHT', Enter: 'KEY_ENTER',
-    Backspace: 'KEY_RETURN', Escape: 'KEY_RETURN', h: 'KEY_HOME', H: 'KEY_HOME', '+': 'KEY_VOLUP', '=': 'KEY_VOLUP', '-': 'KEY_VOLDOWN',
-    m: 'KEY_MUTE', M: 'KEY_MUTE', ' ': 'KEY_PLAY_BACK' };
-  for (var d = 0; d <= 9; d++) KEYS[String(d)] = 'KEY_' + d;
+  var KEYS = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', Enter: 'OK', Backspace: 'BACK', Escape: 'BACK',
+    h: 'HOME', H: 'HOME', '+': 'VOLUP', '=': 'VOLUP', '-': 'VOLDOWN', m: 'MUTE', M: 'MUTE', ' ': 'PLAYPAUSE' };
+  for (var n = 0; n <= 9; n++) KEYS[String(n)] = String(n);
   document.addEventListener('keydown', function (e) {
     if (e.target.tagName === 'INPUT') return;
-    var code = KEYS[e.key]; if (!code) return;
-    e.preventDefault(); key(code);
-    var btn = document.querySelector('.remote [data-key="' + code + '"]');
+    var name = KEYS[e.key]; if (!name) return;
+    e.preventDefault(); key(name);
+    var btn = document.querySelector('.remote [data-key="' + name + '"]');
     if (btn) { btn.classList.add('hit'); setTimeout(function () { btn.classList.remove('hit'); }, 120); }
   });
 
-  renderTvs();
-  if (tv() && tv().token) connect();
+  setBrand(brand);
 })();
 </script>
 </body>

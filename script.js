@@ -244,9 +244,9 @@ var STORE_CATALOG = {
         description: 'Jump and fly your way through danger in this rhythm-based action platformer.'
     },
     'samsungremote': {
-        title: 'Samsung Remote', subtitle: 'Control your Samsung TV', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '16 KB', age: '4+',
+        title: 'TV Remote', subtitle: 'Samsung and Roku TVs', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '16 KB', age: '4+',
         path: 'script/Apps/Remote/index.html', icon: 'script/Apps/Remote/icon.svg', allow: 'local-network-access; local-network; loopback-network',
-        description: 'A universal remote for Samsung smart TVs (2016 and newer). Control any Samsung TV on your Wi-Fi: power, volume, channels, arrows, numbers, apps like YouTube and Netflix, and typing.'
+        description: 'A universal remote for Samsung smart TVs (2016 and newer) and Roku TVs and players. Switch between them and control any TV on your Wi-Fi: power, volume, channels, arrows, numbers, apps like YouTube and Netflix, and typing.'
     },
     // Scramjet web proxy. start.svg installs its service worker on jsDelivr, which then serves the proxy page.
     'proxy': {
