@@ -512,11 +512,14 @@
       if (!live.length) return done('Couldn\'t find your network. Allow local network access if the browser asked, or type your network (like 192.168.1) and search again.');
       var hosts = [];
       live.forEach(function (n) { for (var i = 1; i < 255; i++) hosts.push(n + '.' + i); });
+      // Two passes: Wi-Fi TVs sometimes miss the first knock.
+      hosts = hosts.concat(hosts.slice().reverse());
+      function has(ip, b) { return found.some(function (f) { return f.ip === ip && f.brand === b; }); }
       var checked = 0;
       return pool(hosts, 48, function (ip) {
         return Promise.all([
-          probe('http://' + ip + ':8060/query/device-info', 3000).then(function (r) { if (r === 'open') hit(ip, 'roku', 'Roku TV'); }),
-          probe('http://' + ip + ':8001/api/v2/', 3000).then(function (r) {
+          has(ip, 'roku') ? null : probe('http://' + ip + ':8060/query/device-info', 3000).then(function (r) { if (r === 'open') hit(ip, 'roku', 'Roku TV'); }),
+          has(ip, 'samsung') ? null : probe('http://' + ip + ':8001/api/v2/', 3000).then(function (r) {
             if (r !== 'open') return;
             hit(ip, 'samsung', 'Samsung TV');
           })
