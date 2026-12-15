@@ -745,11 +745,12 @@ function showLockScreen() {
     updateClock();
 }
 
-function showNotification(title, msg) {
+function showNotification(title, msg, opt) {
+    opt = opt || {};
     let c = document.getElementById('toast-container');
     let t = document.createElement('div');
-    t.className = 'toast-notification';
-    t.innerHTML = '<div class="toast-header"><div class="toast-app-info"><div class="toast-icon"><i class="fas fa-bell"></i></div><span>System</span></div><i class="fas fa-times toast-close"></i></div><div class="toast-title">' + title + '</div><div class="toast-body">' + msg + '</div>';
+    t.className = 'toast-notification' + (opt.cls ? ' ' + opt.cls : '');
+    t.innerHTML = '<div class="toast-header"><div class="toast-app-info"><div class="toast-icon"><i class="fas ' + (opt.icon || 'fa-bell') + '"></i></div><span>' + (opt.app || 'System') + '</span></div><i class="fas fa-times toast-close"></i></div><div class="toast-title">' + title + '</div><div class="toast-body">' + msg + '</div>';
     c.appendChild(t);
     
     setTimeout(function(){ t.classList.add('show'); }, 100);
@@ -757,7 +758,7 @@ function showNotification(title, msg) {
         t.classList.remove('show');
         setTimeout(function(){ t.remove(); }, 400);
     };
-    setTimeout(t.onclick, 6000);
+    setTimeout(t.onclick, opt.time || 6000);
 }
 
 var welcomeShown = false;
@@ -1088,7 +1089,7 @@ function minimizeWindow(id) {
 }
 
 function startImmersiveMode(win) {
-    document.getElementById('dock-container').classList.add('dock-hidden');
+    // The taskbar stays on screen; apps fill the space above it.
     win.classList.remove('header-visible');
 }
 
@@ -1116,7 +1117,7 @@ dEl.addEventListener('mouseleave', function() {
     if(aw.length > 0) {
         dockTimer = setTimeout(function() {
             // Only hide if an app is still open full screen (it may have been closed meanwhile).
-            if(document.querySelectorAll('.window.active:not(.minimized)').length > 0) dEl.classList.add('dock-hidden');
+            // The taskbar no longer hides.
         }, 1000);
     }
 });
@@ -1703,7 +1704,7 @@ setInterval(function() {
     let md = document.querySelectorAll('audio, video');
     for(let i=0; i<md.length; i++) {
         let m = md[i];
-        if(!m.paused && !m.muted && m.volume > 0 && !['bg-video', 'lock-video'].includes(m.id)) fnd = m;
+        if(m.tagName === 'AUDIO' && !m.paused && !m.muted && m.volume > 0) fnd = m;
     }
     
     let ifr = document.querySelectorAll('iframe');
@@ -1713,7 +1714,8 @@ setInterval(function() {
             if(idc) {
                 let imd = idc.querySelectorAll('audio, video');
                 for(let k=0; k<imd.length; k++) {
-                    if(!imd[k].paused && !imd[k].muted && imd[k].volume > 0) fnd = imd[k];
+                    // Only music shows the player popup; videos (Movies, YouTube) don't.
+                    if(imd[k].tagName === 'AUDIO' && !imd[k].paused && !imd[k].muted && imd[k].volume > 0) fnd = imd[k];
                 }
             }
         } catch(e) {}

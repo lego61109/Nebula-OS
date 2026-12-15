@@ -218,11 +218,49 @@
         i.title = batText();
         if (flyType === 'quick') { var t = document.getElementById('tbf-bat'); if (t) t.innerHTML = '<i class="fas ' + batIcon() + '"></i> ' + batText(); }
     }
+    // Battery alerts: one pop-up each time the battery reaches a step.
+    var BAT_STEPS = [
+        [1, 'PLS CHARGE ME', 'fa-battery-empty', true],
+        [5, 'PLUG IN NOWWW!!!!', 'fa-battery-empty', true],
+        [10, 'PLUG IN SOON', 'fa-battery-quarter', true],
+        [15, 'I SUGGEST YOU PLUG IN', 'fa-battery-quarter', true],
+        [25, 'YOU HAVE 25% LEFT', 'fa-battery-quarter', false],
+        [50, 'YOU\'RE HALFWAY', 'fa-battery-half', false],
+        [75, 'STILL PRETTY FULL', 'fa-battery-three-quarters', false]
+    ];
+    var lastStep = null, batFirst = true; // the step already announced, so each one shows once
+    function batAlert(ev) {
+        if (!battery || !window.showNotification) return;
+        var pct = Math.round(battery.level * 100);
+        var hit = null;
+        if (pct >= 100) hit = [100, 'YOU ARE READY', 'fa-battery-full', false];
+        else if (!battery.charging) for (var i = 0; i < BAT_STEPS.length; i++) {
+            var st = BAT_STEPS[i];
+            // Low steps always count; 25/50/75 only right around that number.
+            if (pct <= st[0] && (st[3] || pct > st[0] - 5)) { hit = st; break; }
+            if (pct <= st[0]) break;
+        }
+        var first = batFirst; batFirst = false;
+        if (!hit) { if (battery.charging) lastStep = null; return; }
+        if (lastStep === hit[0]) return;
+        // While draining, only announce going down (not 75 again after 50).
+        if (hit[0] !== 100 && lastStep !== null && lastStep !== 100 && hit[0] > lastStep) return;
+        lastStep = hit[0];
+        // On start-up only speak up if the battery is low.
+        if (first && !hit[3]) return;
+        window.showNotification(hit[1], 'Battery is at ' + pct + '%' + (battery.charging ? ' and charging.' : '.'),
+            {app: 'Battery', icon: hit[2], cls: 'bat-toast' + (hit[3] ? ' bat-low' : ''), time: hit[3] ? 10000 : 6000});
+    }
+    window.testBatteryAlert = function (pct, charging) { battery = {level: pct / 100, charging: !!charging, dischargingTime: Infinity}; batFirst = false; updateBatIcon(); batAlert(); };
+
     if (navigator.getBattery) {
         navigator.getBattery().then(function (b) {
             battery = b;
             ['levelchange', 'chargingchange', 'dischargingtimechange'].forEach(function (ev) { b.addEventListener(ev, updateBatIcon); });
+            b.addEventListener('levelchange', batAlert);
+            b.addEventListener('chargingchange', batAlert);
             updateBatIcon();
+            batAlert();
         }).catch(function () { updateBatIcon(); });
     }
 
