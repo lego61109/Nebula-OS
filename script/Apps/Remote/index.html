@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Samsung Remote</title>
+<style>
+  :root { --bg:#0b0d14; --panel:#151926; --btn:#222839; --btn2:#2c3448; --text:#e8ebf5; --dim:#8b93a8; --blue:#3b82f6; --red:#ef4444; --font: system-ui, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+  body { overflow-y: auto; display: flex; justify-content: center; gap: 28px; padding: 24px; flex-wrap: wrap; align-items: flex-start; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  input { font: inherit; color: var(--text); background: var(--btn); border: 1px solid #333b52; border-radius: 10px; padding: 9px 12px; width: 100%; outline: none; }
+  input:focus { border-color: var(--blue); }
+  h2 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+  .side { width: 330px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--panel); border-radius: 16px; padding: 16px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .small { font-size: 12.5px; color: var(--dim); line-height: 1.5; }
+  .small b { color: var(--text); font-weight: 600; }
+  .pill { background: var(--btn); padding: 8px 12px; border-radius: 10px; font-size: 13px; white-space: nowrap; }
+  .pill:hover { background: var(--btn2); }
+  .pill.blue { background: var(--blue); }
+  .tv { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--btn); margin-top: 6px; cursor: pointer; }
+  .tv.on { outline: 2px solid var(--blue); }
+  .tv .n { flex: 1; font-size: 14px; }
+  .tv .ip { font-size: 12px; color: var(--dim); }
+  .tv .x { background: none; color: var(--dim); font-size: 16px; padding: 0 4px; }
+  #status { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  #dot { width: 10px; height: 10px; border-radius: 50%; background: #555; flex: none; }
+  #dot.ok { background: #22c55e; } #dot.wait { background: #f59e0b; } #dot.bad { background: var(--red); }
+  ol { padding-left: 18px; } li { margin: 3px 0; }
+
+  .remote { width: 250px; background: linear-gradient(#1b2030, #10131c); border-radius: 46px; padding: 26px 22px 30px; box-shadow: 0 20px 50px #0008, inset 0 1px 0 #ffffff14; display: flex; flex-direction: column; align-items: center; gap: 16px; user-select: none; }
+  .k { background: var(--btn); border-radius: 50%; width: 46px; height: 46px; font-size: 13px; display: grid; place-items: center; box-shadow: 0 2px 0 #0006; transition: transform .05s, background .1s; }
+  .k:hover { background: var(--btn2); }
+  .k:active, .k.hit { transform: scale(.92); background: var(--blue); }
+  .k svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .k.power { background: var(--red); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 52px); gap: 10px; justify-content: center; }
+  .grid3 .k { width: 52px; height: 40px; border-radius: 12px; }
+  .dpad { position: relative; width: 170px; height: 170px; border-radius: 50%; background: var(--btn); box-shadow: 0 2px 0 #0006; }
+  .dpad .k { position: absolute; background: transparent; box-shadow: none; width: 54px; height: 54px; }
+  .dpad .k:hover { background: #ffffff10; }
+  .dpad .up { top: 4px; left: 58px; } .dpad .down { bottom: 4px; left: 58px; }
+  .dpad .left { left: 4px; top: 58px; } .dpad .right { right: 4px; top: 58px; }
+  .dpad .ok { top: 50px; left: 50px; width: 70px; height: 70px; background: var(--btn2); font-weight: 700; }
+  .rocker { display: flex; flex-direction: column; align-items: center; background: var(--btn); border-radius: 24px; width: 50px; padding: 4px 0; }
+  .rocker .k { background: transparent; box-shadow: none; }
+  .rocker span { font-size: 10px; color: var(--dim); }
+  .apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+  .apps .k { width: auto; height: 32px; border-radius: 10px; font-size: 11.5px; font-weight: 600; }
+  .ytb { background: #c4302b !important; } .nfx { background: #b20710 !important; } .prm { background: #0f79af !important; }
+  .dis { background: #113ccf !important; } .spo { background: #1a9b4b !important; } .hulu { background: #16a34a !important; }
+  .brand { font-size: 13px; letter-spacing: 4px; color: #9aa6c7; font-weight: 700; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div class="side">
+  <div class="card">
+    <h2>Your TVs</h2>
+    <div id="tvs" class="small">No TVs yet. Add one below.</div>
+    <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+      <input id="tvName" placeholder="Name, e.g. Living room">
+      <input id="tvIp" placeholder="TV IP, e.g. 192.168.1.20">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="pill blue" id="addTv">Add TV</button>
+      <button class="pill" id="trust">Step 1: Trust TV</button>
+      <button class="pill" id="connect">Connect</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="status"><span id="dot"></span><span id="statusText">Not connected</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Type on the TV</h2>
+    <div class="row">
+      <input id="text" placeholder="Search text…">
+      <button class="pill blue" id="sendText">Send</button>
+    </div>
+    <div class="small" style="margin-top:6px">Open a search box on the TV first.</div>
+  </div>
+
+  <div class="card small">
+    <h2 style="color:var(--text)">How to set it up</h2>
+    <ol>
+      <li>Your computer and the Samsung TV must be on the <b>same Wi-Fi</b>. Works with Samsung smart TVs from 2016 and newer (Tizen).</li>
+      <li>On the TV, find its IP: <b>Settings → General → Network → Network Status → IP Settings</b>.</li>
+      <li>Add the TV above and press <b>Step 1: Trust TV</b>. A tab opens with a security warning: click <b>Advanced → Proceed</b>, then close that tab. (The TV uses its own certificate, so the browser asks once.)</li>
+      <li>Press <b>Connect</b>. If the browser asks to access devices on your local network, allow it. The TV shows an <b>Allow</b> popup: pick Allow with the TV remote. After that it remembers this computer.</li>
+    </ol>
+    <p style="margin-top:8px">Keyboard: arrows, Enter = OK, Backspace = Back, H = Home, +/- = volume, M = mute.</p>
+    <p style="margin-top:6px">Power only turns the TV <b>off</b>. A browser can't wake a TV that's fully off.</p>
+  </div>
+</div>
+
+<div class="remote" id="remote">
+  <div class="row" style="width:100%;justify-content:space-between">
+    <button class="k power" data-key="KEY_POWER" title="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/></svg></button>
+    <button class="k" data-key="KEY_SOURCE" title="Source">SRC</button>
+  </div>
+
+  <div class="grid3">
+    <button class="k" data-key="KEY_1">1</button><button class="k" data-key="KEY_2">2</button><button class="k" data-key="KEY_3">3</button>
+    <button class="k" data-key="KEY_4">4</button><button class="k" data-key="KEY_5">5</button><button class="k" data-key="KEY_6">6</button>
+    <button class="k" data-key="KEY_7">7</button><button class="k" data-key="KEY_8">8</button><button class="k" data-key="KEY_9">9</button>
+    <button class="k" data-key="KEY_INFO" style="font-size:11px">INFO</button><button class="k" data-key="KEY_0">0</button><button class="k" data-key="KEY_GUIDE" style="font-size:11px">GUIDE</button>
+  </div>
+
+  <div class="dpad">
+    <button class="k up" data-key="KEY_UP" title="Up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button class="k left" data-key="KEY_LEFT" title="Left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="k ok" data-key="KEY_ENTER" title="OK">OK</button>
+    <button class="k right" data-key="KEY_RIGHT" title="Right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="k down" data-key="KEY_DOWN" title="Down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+
+  <div class="row" style="gap:18px">
+    <button class="k" data-key="KEY_RETURN" title="Back"><svg viewBox="0 0 24 24"><path d="M9 14l-5-5 5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button class="k" data-key="KEY_HOME" title="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg></button>
+    <button class="k" data-key="KEY_MENU" title="Menu / Settings"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+
+  <div class="row" style="gap:16px;align-items:center">
+    <div class="rocker">
+      <button class="k" data-key="KEY_VOLUP" data-hold="1" title="Volume up">+</button><span>VOL</span>
+      <button class="k" data-key="KEY_VOLDOWN" data-hold="1" title="Volume down">−</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button class="k" data-key="KEY_MUTE" title="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/></svg></button>
+      <button class="k" data-key="KEY_PLAY_BACK" title="Play / Pause" style="font-size:11px">▶❚❚</button>
+    </div>
+    <div class="rocker">
+      <button class="k" data-key="KEY_CHUP" data-hold="1" title="Channel up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><span>CH</span>
+      <button class="k" data-key="KEY_CHDOWN" data-hold="1" title="Channel down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+  </div>
+
+  <div class="row" style="gap:10px">
+    <button class="k" data-key="KEY_REWIND" title="Rewind" style="font-size:12px">◀◀</button>
+    <button class="k" data-key="KEY_PLAY" title="Play">▶</button>
+    <button class="k" data-key="KEY_PAUSE" title="Pause">❚❚</button>
+    <button class="k" data-key="KEY_FF" title="Fast forward" style="font-size:12px">▶▶</button>
+  </div>
+
+  <div class="apps">
+    <button class="k ytb" data-app="111299001912">YouTube</button>
+    <button class="k nfx" data-app="11101200001" data-native="1">Netflix</button>
+    <button class="k prm" data-app="3201512006785">Prime</button>
+    <button class="k dis" data-app="3201901017640">Disney+</button>
+    <button class="k spo" data-app="3201606009684">Spotify</button>
+    <button class="k hulu" data-app="3201601007625">Hulu</button>
+  </div>
+
+  <div class="brand">SAMSUNG</div>
+</div>
+
+<script>
+(function () {
+  var STORE = 'nebula_samsung_tvs';
+  var tvs = [];
+  try { tvs = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { tvs = []; }
+  var current = Number(localStorage.getItem(STORE + '_cur') || 0);
+  var ws = null, ready = false;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function save() { localStorage.setItem(STORE, JSON.stringify(tvs)); localStorage.setItem(STORE + '_cur', String(current)); }
+  function tv() { return tvs[current] || null; }
+  function setStatus(kind, text) { $('dot').className = kind; $('statusText').textContent = text; }
+
+  function renderTvs() {
+    var box = $('tvs');
+    if (!tvs.length) { box.className = 'small'; box.textContent = 'No TVs yet. Add one below.'; return; }
+    box.className = ''; box.innerHTML = '';
+    tvs.forEach(function (t, i) {
+      var d = document.createElement('div');
+      d.className = 'tv' + (i === current ? ' on' : '');
+      var n = document.createElement('span'); n.className = 'n'; n.textContent = t.name;
+      var ip = document.createElement('span'); ip.className = 'ip'; ip.textContent = t.ip + (t.token ? ' · paired' : '');
+      var x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'Remove';
+      x.onclick = function (ev) {
+        ev.stopPropagation();
+        tvs.splice(i, 1); if (current >= tvs.length) current = Math.max(0, tvs.length - 1);
+        disconnect(); save(); renderTvs();
+      };
+      d.onclick = function () { if (current !== i) { current = i; save(); renderTvs(); connect(); } };
+      d.appendChild(n); d.appendChild(ip); d.appendChild(x); box.appendChild(d);
+    });
+  }
+
+  function validIp(s) { return /^(\d{1,3}\.){3}\d{1,3}$/.test(s) && s.split('.').every(function (p) { return +p <= 255; }); }
+
+  $('addTv').onclick = function () {
+    var ip = $('tvIp').value.trim(), name = $('tvName').value.trim() || 'Samsung TV';
+    if (!validIp(ip)) { setStatus('bad', 'Type the TV\'s IP address, like 192.168.1.20'); return; }
+    tvs.push({ name: name, ip: ip, token: '' }); current = tvs.length - 1;
+    $('tvIp').value = ''; $('tvName').value = '';
+    save(); renderTvs();
+    setStatus('wait', 'Added. Now press "Step 1: Trust TV", then Connect.');
+  };
+
+  $('trust').onclick = function () {
+    var t = tv(); if (!t) { setStatus('bad', 'Add a TV first.'); return; }
+    window.open('https://' + t.ip + ':8002/api/v2/', '_blank');
+    setStatus('wait', 'In the new tab click Advanced → Proceed, close it, then press Connect.');
+  };
+
+  $('connect').onclick = function () { connect(); };
+
+  function disconnect() {
+    ready = false;
+    if (ws) { try { ws.onclose = null; ws.close(); } catch (e) {} ws = null; }
+  }
+
+  function connect() {
+    var t = tv(); if (!t) { setStatus('bad', 'Add a TV first.'); return; }
+    disconnect();
+    var name = btoa('Nebula Remote');
+    var url = 'wss://' + t.ip + ':8002/api/v2/channels/samsung.remote.control?name=' + name + (t.token ? '&token=' + encodeURIComponent(t.token) : '');
+    setStatus('wait', t.token ? 'Connecting to ' + t.name + '…' : 'Connecting… if the TV shows a popup, choose Allow.');
+    var opened = false, sock;
+    try { sock = new WebSocket(url); } catch (e) { setStatus('bad', 'Could not connect: ' + e.message); return; }
+    ws = sock;
+    var timer = setTimeout(function () {
+      if (!ready && ws === sock) setStatus('bad', 'No answer from the TV. Check the IP, that the TV is on, and that you did Step 1: Trust TV.');
+    }, 30000);
+    sock.onopen = function () { opened = true; };
+    sock.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.event === 'ms.channel.connect') {
+        clearTimeout(timer); ready = true;
+        if (m.data && m.data.token) { t.token = String(m.data.token); save(); renderTvs(); }
+        setStatus('ok', 'Connected to ' + t.name);
+      } else if (m.event === 'ms.channel.unauthorized') {
+        clearTimeout(timer); t.token = ''; save(); renderTvs();
+        setStatus('bad', 'The TV said no. Press Connect again and choose Allow on the TV. (TV: Settings → General → External Device Manager → Device Connection Manager)');
+      } else if (m.event === 'ms.channel.timeOut') {
+        clearTimeout(timer); setStatus('bad', 'Nobody pressed Allow on the TV in time. Press Connect to try again.');
+      }
+    };
+    sock.onerror = function () {};
+    sock.onclose = function () {
+      clearTimeout(timer);
+      if (ws !== sock) return;
+      ready = false; ws = null;
+      setStatus('bad', opened ? 'Disconnected from ' + t.name + '. Press Connect.'
+        : 'Could not reach the TV. Do Step 1: Trust TV first, make sure you\'re on the same Wi-Fi, and allow local network access if the browser asks.');
+    };
+  }
+
+  function send(obj) {
+    if (!ws || !ready) { setStatus('bad', tv() ? 'Not connected. Press Connect.' : 'Add a TV first.'); return false; }
+    ws.send(JSON.stringify(obj)); return true;
+  }
+  function key(code, cmd) {
+    return send({ method: 'ms.remote.control', params: { Cmd: cmd || 'Click', DataOfCmd: code, Option: 'false', TypeOfRemote: 'SendRemoteKey' } });
+  }
+  function launch(appId, native) {
+    return send({ method: 'ms.channel.emit', params: { event: 'ed.apps.launch', to: 'host', data: { appId: appId, action_type: native ? 'NATIVE_LAUNCH' : 'DEEP_LINK' } } });
+  }
+  function typeText(s) {
+    var b64 = btoa(unescape(encodeURIComponent(s)));
+    return send({ method: 'ms.remote.control', params: { Cmd: b64, DataOfCmd: 'base64', TypeOfRemote: 'SendInputString' } });
+  }
+
+  // Buttons: tap = Click; volume/channel repeat while held.
+  document.querySelectorAll('[data-key]').forEach(function (b) {
+    var rep = null, delay = null;
+    function stop() { clearTimeout(delay); clearInterval(rep); delay = rep = null; }
+    b.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      key(b.dataset.key);
+      if (b.dataset.hold) { stop(); delay = setTimeout(function () { rep = setInterval(function () { key(b.dataset.key); }, 180); }, 450); }
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { b.addEventListener(n, stop); });
+  });
+  document.querySelectorAll('[data-app]').forEach(function (b) {
+    b.addEventListener('click', function () { launch(b.dataset.app, !!b.dataset.native); });
+  });
+  $('sendText').onclick = function () { var s = $('text').value; if (s && typeText(s)) $('text').value = ''; };
+  $('text').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('sendText').click(); e.stopPropagation(); });
+
+  var KEYS = { ArrowUp: 'KEY_UP', ArrowDown: 'KEY_DOWN', ArrowLeft: 'KEY_LEFT', ArrowRight: 'KEY_RIGHT', Enter: 'KEY_ENTER',
+    Backspace: 'KEY_RETURN', Escape: 'KEY_RETURN', h: 'KEY_HOME', H: 'KEY_HOME', '+': 'KEY_VOLUP', '=': 'KEY_VOLUP', '-': 'KEY_VOLDOWN',
+    m: 'KEY_MUTE', M: 'KEY_MUTE', ' ': 'KEY_PLAY_BACK' };
+  for (var d = 0; d <= 9; d++) KEYS[String(d)] = 'KEY_' + d;
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'INPUT') return;
+    var code = KEYS[e.key]; if (!code) return;
+    e.preventDefault(); key(code);
+    var btn = document.querySelector('.remote [data-key="' + code + '"]');
+    if (btn) { btn.classList.add('hit'); setTimeout(function () { btn.classList.remove('hit'); }, 120); }
+  });
+
+  renderTvs();
+  if (tv() && tv().token) connect();
+})();
+</script>
+</body>
+</html>
