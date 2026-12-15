@@ -29,6 +29,10 @@
   .tv.on { outline: 2px solid var(--accent); }
   .tv .n { flex: 1; font-size: 14px; }
   .tv .ip { font-size: 12px; color: var(--dim); }
+  .found { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--btn); margin-top: 6px; font-size: 13.5px; }
+  .found .n { flex: 1; } .found .ip { font-size: 12px; color: var(--dim); }
+  .found .b { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: #1428a0; }
+  .found .b.roku { background: #6c3c97; }
   .tv .x { background: none; color: var(--dim); font-size: 16px; padding: 0 4px; }
   #status { display: flex; align-items: center; gap: 8px; font-size: 13px; }
   #dot { width: 10px; height: 10px; border-radius: 50%; background: #555; flex: none; }
@@ -67,6 +71,16 @@
 <div class="side">
   <div class="card">
     <div class="seg"><button id="bSamsung" data-brand="samsung">Samsung</button><button id="bRoku" data-brand="roku">Roku</button></div>
+  </div>
+
+  <div class="card">
+    <h2>Find TVs on your Wi-Fi</h2>
+    <div class="row">
+      <button class="pill blue" id="scan" style="flex:none">🔍 Search for TVs</button>
+      <input id="subnet" placeholder="Network (auto)" title="Optional: the first 3 parts of your TV's IP, like 192.168.1">
+    </div>
+    <div id="scanMsg" class="small" style="margin-top:8px">Finds Samsung and Roku TVs on the same Wi-Fi as this computer.</div>
+    <div id="found"></div>
   </div>
 
   <div class="card">
@@ -334,7 +348,7 @@
   }
   var ROKU_FAIL = 'Could not reach the Roku. Check the IP and Wi-Fi, allow local network access if the browser asks, and set Control by mobile apps to Permissive.';
   function connectRoku(t) {
-    setStatus('wait', 'Connecting to ' + t.name + '…');
+    setStatus('wait', 'Connecting to ' + t.name + '…' + (Date.now() - lastScan < 40000 ? ' (takes a few seconds right after a search)' : ''));
     roku(t, 'query/device-info', 'GET').then(function () {
       if (tv() !== t) return;
       ready = true; setStatus('ok', 'Connected to ' + t.name);
@@ -408,6 +422,121 @@
     var btn = document.querySelector('.remote [data-key="' + name + '"]');
     if (btn) { btn.classList.add('hit'); setTimeout(function () { btn.classList.remove('hit'); }, 120); }
   });
+
+  // ---- Search the local network for TVs ----
+  // Browsers can't use the discovery protocols TV apps use, so this tries every address on the
+  // home network: Roku answers on port 8060, Samsung smart TVs on port 8001.
+  var COMMON_NETS = ['192.168.1', '192.168.0', '10.0.0', '192.168.86', '192.168.68', '10.0.1', '192.168.2', '192.168.50', '192.168.4', '172.16.0'];
+  var scanning = false, lastScan = 0;
+
+  // Resolves 'open' (answered), 'closed' (host there, port shut) or 'none' (no answer in time).
+  function probe(url, ms) {
+    var c = new AbortController(), t0 = Date.now(), timedOut = false;
+    var timer = setTimeout(function () { timedOut = true; c.abort(); }, ms);
+    return fetch(url, { mode: 'no-cors', cache: 'no-store', signal: c.signal, targetAddressSpace: 'local' })
+      .then(function () { return 'open'; }, function () { return timedOut || Date.now() - t0 >= ms - 50 ? 'none' : 'closed'; })
+      .then(function (r) { clearTimeout(timer); return r; });
+  }
+  function samsungName(ip) {
+    var c = new AbortController(); setTimeout(function () { c.abort(); }, 25000);
+    return fetch('http://' + ip + ':8001/api/v2/', { signal: c.signal, targetAddressSpace: 'local' })
+      .then(function (r) { return r.json(); }).then(function (j) { return (j && j.device && (j.device.name || j.name)) || j.name || null; })
+      .catch(function () { return null; });
+  }
+  function pool(items, n, fn) {
+    var i = 0;
+    function next() { if (i >= items.length || !scanning) return Promise.resolve(); var it = items[i++]; return fn(it).then(next); }
+    var w = []; for (var k = 0; k < n; k++) w.push(next());
+    return Promise.all(w);
+  }
+  function known(ip, b) { return tvs.some(function (t) { return t.ip === ip && t.brand === b; }); }
+  function showFound(list) {
+    var box = $('found'); box.innerHTML = '';
+    list.forEach(function (f) {
+      var d = document.createElement('div'); d.className = 'found';
+      var bd = document.createElement('span'); bd.className = 'b' + (f.brand === 'roku' ? ' roku' : ''); bd.textContent = label(f.brand);
+      var n = document.createElement('span'); n.className = 'n'; n.textContent = f.name;
+      var ip = document.createElement('span'); ip.className = 'ip'; ip.textContent = f.ip;
+      var add = document.createElement('button'); add.className = 'pill blue';
+      function refresh() { var k = known(f.ip, f.brand); add.textContent = k ? 'Use' : 'Add'; }
+      refresh();
+      add.onclick = function () {
+        if (!known(f.ip, f.brand)) { tvs.push({ name: f.name, ip: f.ip, token: '', brand: f.brand }); }
+        if (brand !== f.brand) setBrand(f.brand);
+        for (var i = 0; i < tvs.length; i++) if (tvs[i].ip === f.ip && tvs[i].brand === f.brand) current = i;
+        save(); renderTvs(); refresh();
+        if (f.brand === 'samsung' && !tvs[current].token) setStatus('wait', 'Added. Press "Step 1: Trust TV", then Connect.');
+        else connect();
+      };
+      d.appendChild(bd); d.appendChild(n); d.appendChild(ip); d.appendChild(add); box.appendChild(d);
+    });
+  }
+
+  $('scan').onclick = function () {
+    if (scanning) { scanning = false; lastScan = Date.now(); return; }
+    var typed = $('subnet').value.trim().replace(/\.$/, '');
+    if (typed && !/^(\d{1,3}\.){2}\d{1,3}$/.test(typed)) { $('scanMsg').textContent = 'Network should look like 192.168.1 (the first 3 parts of an IP).'; return; }
+    var nets = [];
+    function addNet(n) { if (n && nets.indexOf(n) < 0) nets.push(n); }
+    if (typed) addNet(typed);
+    else { tvs.forEach(function (t) { addNet(t.ip.split('.').slice(0, 3).join('.')); }); COMMON_NETS.forEach(addNet); }
+
+    scanning = true; $('scan').textContent = '■ Stop';
+    var found = []; showFound(found);
+    function done(msg) {
+      scanning = false; $('scan').textContent = '🔍 Search for TVs';
+      $('scanMsg').textContent = msg;
+    }
+    function hit(ip, b, name) {
+      if (found.some(function (f) { return f.ip === ip && f.brand === b; })) return;
+      found.push({ ip: ip, brand: b, name: name });
+      found.sort(function (a, z) { return a.ip.localeCompare(z.ip, undefined, { numeric: true }); });
+      showFound(found);
+    }
+
+    // Step 1: find which networks exist by knocking on their router (.1 / .254).
+    // The first request may make the browser ask to access local network devices.
+    $('scanMsg').textContent = 'Looking for your network… if the browser asks to access devices on your local network, choose Allow.';
+    var live = [];
+    probe('http://' + nets[0] + '.1/', 30000).then(function (r) {
+      if (r !== 'none') live.push(nets[0]);
+      return pool(typed ? [] : nets.slice(1), 10, function (n) {
+        return probe('http://' + n + '.1/', 1500).then(function (r) {
+          if (r !== 'none') return live.push(n);
+          return probe('http://' + n + '.254/', 1500).then(function (r2) { if (r2 !== 'none') live.push(n); });
+        });
+      });
+    }).then(function () {
+      if (typed && live.indexOf(typed) < 0) live.push(typed);
+      if (!scanning) return done('Search stopped.');
+      if (!live.length) return done('Couldn\'t find your network. Allow local network access if the browser asked, or type your network (like 192.168.1) and search again.');
+      var hosts = [];
+      live.forEach(function (n) { for (var i = 1; i < 255; i++) hosts.push(n + '.' + i); });
+      var checked = 0;
+      return pool(hosts, 48, function (ip) {
+        return Promise.all([
+          probe('http://' + ip + ':8060/query/device-info', 1800).then(function (r) { if (r === 'open') hit(ip, 'roku', 'Roku TV'); }),
+          probe('http://' + ip + ':8001/api/v2/', 1800).then(function (r) {
+            if (r !== 'open') return;
+            hit(ip, 'samsung', 'Samsung TV');
+          })
+        ]).then(function () {
+          checked++;
+          if (checked % 8 === 0 || checked === hosts.length) $('scanMsg').textContent = 'Searching ' + live.join(', ') + '.x … ' + Math.round(checked * 100 / hosts.length) + '% · found ' + found.length;
+        });
+      }).then(function () {
+        lastScan = Date.now();
+        // Ask each Samsung TV for its name (after the search, so it isn't stuck behind it).
+        found.forEach(function (f) {
+          if (f.brand !== 'samsung') return;
+          samsungName(f.ip).then(function (nm) { if (nm) { f.name = nm; showFound(found); } });
+        });
+        if (!scanning) return done('Search stopped. Found ' + found.length + '.');
+        done(found.length ? 'Found ' + found.length + ' TV' + (found.length > 1 ? 's' : '') + '. Press Add to save one.'
+          : 'No TVs found on ' + live.join(', ') + '.x. Make sure the TV is on and on the same Wi-Fi. For Roku, set Control by mobile apps to Permissive.');
+      });
+    }).catch(function (e) { done('Search failed: ' + e.message); });
+  };
 
   setBrand(brand);
 })();
