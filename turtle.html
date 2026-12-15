@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Turtle Loader</title>
+<style>
+  body { font-family: system-ui, sans-serif; display: grid; place-items: center; height: 100vh; margin: 0; background: #f0f7f0; }
+  button { padding: 14px 28px; font-size: 18px; border: 0; border-radius: 8px; background: #2e7d32; color: white; cursor: pointer; }
+  button:hover { background: #1b5e20; }
+</style>
+</head>
+<body>
+<button id="load">Load turtle in about:blank</button>
+<script>
+  const turtleUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Florida_Box_Turtle_Digon3a.jpg/800px-Florida_Box_Turtle_Digon3a.jpg";
+
+  document.getElementById("load").addEventListener("click", () => {
+    const win = window.open("about:blank", "_blank");
+    if (!win) {
+      alert("Popup blocked. Allow popups for this page and try again.");
+      return;
+    }
+    win.document.open();
+    win.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head><title>Turtle</title>
+        <style>
+          body { margin: 0; display: grid; place-items: center; min-height: 100vh; background: #111; }
+          img { max-width: 100%; max-height: 100vh; }
+        </style>
+      </head>
+      <body><img src="${turtleUrl}" alt="A turtle"></body>
+      </html>
+    `);
+    win.document.close();
+  });
+</script>
+</body>
+</html>
