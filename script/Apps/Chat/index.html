@@ -29,6 +29,29 @@
     .tm { font-size: 11px; color: var(--muted); }
     .tx { font-size: 15px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; }
     .msg.me .nm::after { content: " (you)"; color: var(--muted); font-weight: 400; }
+    .msg { position: relative; }
+    .tools { position: absolute; top: -4px; right: 0; display: none; gap: 4px; }
+    .msg.mine:hover .tools { display: flex; }
+    .tools button { background: #24242c; color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12px; padding: 3px 8px; cursor: pointer; }
+    .tools button:hover { border-color: var(--accent); }
+    .tools button.del:hover { border-color: #ff5a5a; color: #ff8080; }
+    .ed { font-size: 11px; color: var(--muted); margin-left: 4px; }
+    .editbox { display: flex; gap: 6px; margin-top: 2px; }
+    .editbox input { flex: 1; min-width: 0; background: #1c1c24; color: var(--text); border: 1px solid var(--accent); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 15px; outline: none; }
+    .editbox button { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .editbox button.cancel { background: #2a2a33; }
+    .pic { position: relative; display: inline-block; margin-top: 6px; max-width: min(360px, 100%); border-radius: 10px; overflow: hidden; background: #1c1c24; cursor: pointer; }
+    .pic img { display: block; max-width: 100%; max-height: 320px; }
+    .pic.hide img { filter: blur(24px) brightness(.6); }
+    .pic .cover { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 10px; font-size: 13px; font-weight: 700; color: #fff; }
+    .pic.hide .cover { display: flex; }
+    .pic.gone { cursor: default; padding: 10px 14px; font-size: 13px; color: var(--muted); }
+    #pick { background: #24242c; color: var(--text); border: 1px solid var(--line); border-radius: 10px; width: 44px; flex: none; font-size: 20px; cursor: pointer; padding: 0; }
+    #pick:hover { border-color: var(--accent); }
+    #preview { flex: none; display: none; align-items: center; gap: 10px; padding: 8px 18px 0; background: var(--panel); border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+    #preview.on { display: flex; }
+    #preview img { height: 56px; border-radius: 8px; }
+    #preview button { background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; }
     .sys { text-align: center; font-size: 12px; color: var(--muted); }
     form { flex: none; display: flex; gap: 10px; padding: 12px 18px 16px; border-top: 1px solid var(--line); background: var(--panel); }
     #text { flex: 1; min-width: 0; background: #1c1c24; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; font: inherit; font-size: 15px; outline: none; }
@@ -53,10 +76,13 @@
     <span class="sp"></span>
     <button id="rename" title="Change your name">Change name</button>
 </header>
-<div class="notice">Everyone using Nebula-OS sees this chat. Be nice, and never share your real name, school, address or passwords. Messages disappear after 12 hours. Click a name to hide that person.</div>
+<div class="notice">Everyone using Nebula-OS sees this chat. Be nice, and never share your real name, school, address, photos of yourself or passwords. Messages disappear after 12 hours and pictures after 3 hours. Pictures stay blurred until you click them. Click a name to hide that person. Hover over your own message to edit or delete it.</div>
 <main id="log" aria-live="polite"></main>
+<div id="preview"><img id="previewimg" alt=""><span id="previewtxt">Picture ready to send. Add a caption or press Send.</span><button type="button" id="unpick" title="Remove picture">&times;</button></div>
 <form id="send">
-    <input id="text" type="text" maxlength="300" placeholder="Message everyone..." autocomplete="off" aria-label="Message">
+    <button type="button" id="pick" title="Send a picture" aria-label="Send a picture">&#128247;</button>
+    <input type="file" id="file" accept="image/*" hidden>
+    <input id="text" type="text" maxlength="300" placeholder="Message everyone... (you can paste a picture)" autocomplete="off" aria-label="Message">
     <button type="submit" id="sendbtn">Send</button>
 </form>
 <div id="namebox">
@@ -71,21 +97,83 @@
 <script>
 (function() {
     // Messages go through ntfy.sh, a free public message service (no account or key needed).
-    // ntfy keeps messages for about 12 hours. Change TOPIC to start a fresh chat room.
+    // ntfy keeps messages for about 12 hours and pictures for about 3 hours.
+    // Change TOPIC to start a fresh chat room.
     var SERVER = 'https://ntfy.sh/';
     var TOPIC = 'nebula-os-global-chat-7q4k2x';
-    var MAX_LEN = 300, COOLDOWN = 2500;
+    var MAX_LEN = 300, COOLDOWN = 2500, IMG_SIDE = 1280, IMG_MAX_BYTES = 2 * 1024 * 1024;
 
     var log = document.getElementById('log');
     var text = document.getElementById('text');
     var sendBtn = document.getElementById('sendbtn');
     var seen = {};
+    var msgs = {};          // message id -> {el, uid, k (lock), t, img}
     var lastId = null;
     var lastSent = 0;
     var me = localStorage.getItem('nebula_chat_name') || '';
     var myId = localStorage.getItem('nebula_chat_id');
     if(!myId) { myId = Math.random().toString(36).slice(2, 10); localStorage.setItem('nebula_chat_id', myId); }
     var hidden = JSON.parse(localStorage.getItem('nebula_chat_hidden') || '[]');
+
+    // ---------- Edit / delete ----------
+    // ntfy can't change a sent message, so an edit or delete is a new message that every
+    // browser applies to the original. Each message carries a lock k = SHA-256(secret); only the
+    // browser that sent it knows the secret. An edit or delete must show the secret (r) and
+    // brings a new lock for the next edit, so nobody else can change someone's message.
+    var keys = {};
+    try { keys = JSON.parse(localStorage.getItem('nebula_chat_keys') || '{}') || {}; } catch(e) {}
+    (function prune() {
+        var old = Date.now() - 13 * 3600 * 1000;
+        for(var id in keys) if(!keys[id] || keys[id].t < old) delete keys[id];
+        saveKeys();
+    })();
+    function saveKeys() { localStorage.setItem('nebula_chat_keys', JSON.stringify(keys)); }
+    function secret() {
+        var a = new Uint8Array(16);
+        crypto.getRandomValues(a);
+        return Array.from(a, function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+    }
+    function sha(t) {
+        if(window.crypto && crypto.subtle) {
+            return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function(b) {
+                return Array.from(new Uint8Array(b), function(x) { return x.toString(16).padStart(2, '0'); }).join('');
+            });
+        }
+        return Promise.resolve(sha256js(t));   // pages that are not https have no crypto.subtle
+    }
+    // Plain SHA-256 for when the browser's own one is not available.
+    function sha256js(str) {
+        var K = [], H = [], p = 2, n = 0;
+        function fr(x) { return (x - Math.floor(x)) * 4294967296 | 0; }
+        outer: while(n < 64) {
+            for(var f = 2; f * f <= p; f++) if(p % f === 0) { p++; continue outer; }
+            if(n < 8) H[n] = fr(Math.pow(p, 1 / 2));
+            K[n++] = fr(Math.pow(p, 1 / 3));
+            p++;
+        }
+        var bytes = Array.from(new TextEncoder().encode(str)), len = bytes.length * 8;
+        bytes.push(0x80);
+        while(bytes.length % 64 !== 56) bytes.push(0);
+        for(var i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (len >>> (i * 8)) & 255);
+        var w = [];
+        for(var c = 0; c < bytes.length; c += 64) {
+            for(i = 0; i < 64; i++) {
+                if(i < 16) w[i] = bytes[c + i * 4] << 24 | bytes[c + i * 4 + 1] << 16 | bytes[c + i * 4 + 2] << 8 | bytes[c + i * 4 + 3];
+                else {
+                    var x = w[i - 15], y = w[i - 2];
+                    w[i] = ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ x >>> 3) + w[i - 16] + ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ y >>> 10) + w[i - 7] | 0;
+                }
+            }
+            var a = H[0], b = H[1], cc = H[2], d = H[3], e = H[4], g = H[5], h = H[6], k = H[7];
+            for(i = 0; i < 64; i++) {
+                var t1 = k + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + (e & g ^ ~e & h) + K[i] + w[i] | 0;
+                var t2 = ((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + (a & b ^ a & cc ^ b & cc) | 0;
+                k = h; h = g; g = e; e = d + t1 | 0; d = cc; cc = b; b = a; a = t1 + t2 | 0;
+            }
+            H = [H[0] + a | 0, H[1] + b | 0, H[2] + cc | 0, H[3] + d | 0, H[4] + e | 0, H[5] + g | 0, H[6] + h | 0, H[7] + k | 0];
+        }
+        return H.map(function(v) { return (v >>> 0).toString(16).padStart(8, '0'); }).join('');
+    }
 
     // Bad words are replaced with *** before anything is shown or sent.
     var BAD = ['fuck','shit','bitch','cunt','dick','pussy','nigger','nigga','faggot','fag','retard','slut','whore','porn','penis','vagina','sex','nude','nudes','kys','rape','cock','asshole','bastard','damn','hoe','tits','boobs'];
@@ -98,23 +186,61 @@
     function atBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 80; }
     function sys(msg) { var d = document.createElement('div'); d.className = 'sys'; d.textContent = msg; log.appendChild(d); log.scrollTop = log.scrollHeight; }
 
-    function show(ev) {
+    // Events are handled one at a time, in order, because checking a lock takes a moment.
+    var queue = Promise.resolve();
+    function handle(ev) { queue = queue.then(function() { return apply(ev); }).catch(function() {}); return queue; }
+
+    function apply(ev) {
         if(!ev || ev.event !== 'message' || seen[ev.id]) return;
         seen[ev.id] = true;
         lastId = ev.id;
         var m;
         try { m = JSON.parse(ev.message); } catch(e) { return; }
-        if(!m || typeof m.t !== 'string' || typeof m.n !== 'string') return;
+        if(!m || typeof m !== 'object') return;
+        if(m.x === 'edit' || m.x === 'del') return change(m);
+        if(typeof m.n !== 'string' || (typeof m.t !== 'string' && !ev.attachment)) return;
+        add(ev, m);
+    }
+
+    function change(m) {
+        var o = msgs[m.id];
+        if(!o || !o.k || typeof m.r !== 'string') return;
+        return sha(m.r).then(function(h) {
+            if(h !== o.k) return;                    // wrong secret: not the sender
+            if(m.x === 'del') {
+                o.el.remove();
+                delete msgs[m.id];
+                if(keys[m.id]) { delete keys[m.id]; saveKeys(); }
+                return;
+            }
+            o.k = typeof m.k === 'string' ? m.k : null;
+            o.t = clean(String(m.t || '').slice(0, MAX_LEN));
+            renderText(o);
+            o.el.querySelector('.ed').textContent = '(edited)';
+        });
+    }
+
+    function renderText(o) {
+        var tx = o.el.querySelector('.tx');
+        tx.textContent = o.t;
+        tx.style.display = o.t ? '' : 'none';
+    }
+
+    function add(ev, m) {
         var uid = String(m.u || m.n);
         if(hidden.indexOf(uid) !== -1) return;
         var name = clean(m.n.slice(0, 20)) || 'Guest';
-        var body = clean(m.t.slice(0, MAX_LEN));
         var stick = atBottom();
+        var mine = uid === myId && !!keys[ev.id];
         var d = document.createElement('div');
-        d.className = 'msg' + (uid === myId ? ' me' : '');
+        d.className = 'msg' + (uid === myId ? ' me' : '') + (mine ? ' mine' : '');
         d.innerHTML = '<div class="av" style="background:' + color(uid) + '">' + esc(name.charAt(0).toUpperCase()) + '</div>' +
-            '<div class="bd"><div class="hd"><span class="nm" style="color:' + color(uid) + '">' + esc(name) + '</span><span class="tm">' + time(ev.time) + '</span></div>' +
-            '<div class="tx">' + esc(body) + '</div></div>';
+            '<div class="bd"><div class="hd"><span class="nm" style="color:' + color(uid) + '">' + esc(name) + '</span><span class="tm">' + time(ev.time) + '</span><span class="ed"></span></div>' +
+            '<div class="tx"></div></div>' +
+            '<div class="tools"><button class="edit">Edit</button><button class="del">Delete</button></div>';
+        var o = {el: d, uid: uid, k: typeof m.k === 'string' ? m.k : null, t: clean(String(m.t || '').slice(0, MAX_LEN)), id: ev.id};
+        renderText(o);
+        if(ev.attachment && /^image\//.test(ev.attachment.type || '') && /^https:\/\//.test(ev.attachment.url || '')) addPicture(d, ev.attachment, uid === myId);
         d.querySelector('.nm').addEventListener('click', function() {
             if(uid === myId) return;
             if(!confirm('Hide all messages from ' + name + '?')) return;
@@ -122,8 +248,32 @@
             localStorage.setItem('nebula_chat_hidden', JSON.stringify(hidden));
             location.reload();
         });
+        d.querySelector('.edit').addEventListener('click', function() { startEdit(o); });
+        d.querySelector('.del').addEventListener('click', function() { removeMsg(o); });
+        msgs[ev.id] = o;
         log.appendChild(d);
+        var empty = log.querySelector('.sys.empty');
+        if(empty) empty.remove();
         if(stick || uid === myId) log.scrollTop = log.scrollHeight;
+    }
+
+    // Pictures are blurred until clicked, so nobody sees something they didn't choose to.
+    function addPicture(d, att, own) {
+        var box = document.createElement('div');
+        box.className = 'pic' + (own ? '' : ' hide');
+        var expired = att.expires && att.expires * 1000 < Date.now();
+        if(expired) { box.className = 'pic gone'; box.textContent = 'Picture expired'; d.querySelector('.bd').appendChild(box); return; }
+        box.innerHTML = '<img alt="Picture" referrerpolicy="no-referrer"><div class="cover">Click to show picture</div>';
+        var img = box.querySelector('img');
+        img.onerror = function() { box.className = 'pic gone'; box.textContent = 'Picture expired'; };
+        img.onload = function() { if(atBottom()) log.scrollTop = log.scrollHeight; };
+        img.src = att.url;
+        box.addEventListener('click', function() {
+            if(box.classList.contains('gone')) return;
+            if(box.classList.contains('hide')) box.classList.remove('hide');
+            else window.open(att.url, '_blank', 'noopener');
+        });
+        d.querySelector('.bd').appendChild(box);
     }
 
     function setStatus(on, msg) {
@@ -137,8 +287,10 @@
             if(!r.ok) throw new Error('HTTP ' + r.status);
             return r.text();
         }).then(function(t) {
-            t.split('\n').forEach(function(line) { if(line.trim()) { try { show(JSON.parse(line)); } catch(e) {} } });
-            if(!log.children.length) sys('No messages yet. Say hi!');
+            t.split('\n').forEach(function(line) { if(line.trim()) { try { handle(JSON.parse(line)); } catch(e) {} } });
+            return queue;
+        }).then(function() {
+            if(!log.querySelector('.msg')) { sys('No messages yet. Say hi!'); log.lastChild.classList.add('empty'); }
         });
     }
 
@@ -147,7 +299,7 @@
         if(es) es.close();
         es = new EventSource(SERVER + TOPIC + '/sse' + (lastId ? '?since=' + encodeURIComponent(lastId) : ''));
         es.onopen = function() { setStatus(true, 'Live'); };
-        es.onmessage = function(e) { try { show(JSON.parse(e.data)); } catch(err) {} };
+        es.onmessage = function(e) { try { handle(JSON.parse(e.data)); } catch(err) {} };
         es.onerror = function() {
             setStatus(false, 'Reconnecting...');
             // EventSource retries by itself; if it gave up, start again from the last message.
@@ -155,28 +307,154 @@
         };
     }
 
+    // ---------- Sending ----------
+    function post(payload, blob) {
+        var url = SERVER + TOPIC, opts = {method: 'POST'};
+        if(blob) {
+            // A picture is sent as the body; the message text rides along in the address.
+            url += '?filename=picture.jpg&message=' + encodeURIComponent(JSON.stringify(payload));
+            opts.body = new Blob([blob]);   // no content type, so the browser sends it without a pre-check
+        } else {
+            opts.body = JSON.stringify(payload);
+        }
+        return fetch(url, opts).then(function(r) {
+            if(r.status === 429) throw new Error('Too many messages from this network. Wait a minute and try again.');
+            if(r.status === 413) throw new Error('That picture is too big.');
+            if(!r.ok) throw new Error('Could not send (HTTP ' + r.status + ').');
+            return r.json();
+        });
+    }
+
+    function cooldown() {
+        var wait = lastSent + COOLDOWN - Date.now();
+        if(wait > 0) { sys('Slow down a little (' + Math.ceil(wait / 1000) + 's).'); return false; }
+        lastSent = Date.now();
+        return true;
+    }
+
+    var picked = null;
     function send(e) {
         e.preventDefault();
         var t = text.value.trim();
-        if(!t) return;
+        if(!t && !picked) return;
         if(!me) { askName(); return; }
-        var wait = lastSent + COOLDOWN - Date.now();
-        if(wait > 0) { sys('Slow down a little (' + Math.ceil(wait / 1000) + 's).'); return; }
-        lastSent = Date.now();
+        if(!cooldown()) return;
         sendBtn.disabled = true;
-        var body = JSON.stringify({v: 1, n: me, u: myId, t: clean(t.slice(0, MAX_LEN))});
-        fetch(SERVER + TOPIC, {method: 'POST', body: body}).then(function(r) {
-            if(r.status === 429) throw new Error('Too many messages from this network. Wait a minute and try again.');
-            if(!r.ok) throw new Error('Could not send (HTTP ' + r.status + ').');
-            return r.json();
+        var s = secret(), blob = picked;
+        Promise.resolve().then(function() { return sha(s); }).then(function(k) {
+            return post({v: 1, n: me, u: myId, k: k, t: clean(t.slice(0, MAX_LEN))}, blob);
         }).then(function(ev) {
+            keys[ev.id] = {s: s, t: Date.now()};
+            saveKeys();
             text.value = '';
-            show(ev);
+            if(blob) unpick();
+            return handle(ev);
         }).catch(function(err) {
             sys(err.message || 'Could not send. Check your connection.');
         }).then(function() { sendBtn.disabled = false; text.focus(); });
     }
 
+    function startEdit(o) {
+        if(o.el.querySelector('.editbox')) return;
+        var tx = o.el.querySelector('.tx');
+        var box = document.createElement('form');
+        box.className = 'editbox';
+        box.innerHTML = '<input type="text" maxlength="' + MAX_LEN + '"><button type="submit">Save</button><button type="button" class="cancel">Cancel</button>';
+        var input = box.querySelector('input');
+        input.value = o.t;
+        tx.style.display = 'none';
+        tx.after(box);
+        input.focus();
+        function close() { box.remove(); renderText(o); }
+        box.querySelector('.cancel').addEventListener('click', close);
+        input.addEventListener('keydown', function(e) { if(e.key === 'Escape') close(); });
+        box.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var nt = clean(input.value.trim().slice(0, MAX_LEN));
+            if(nt === o.t) { close(); return; }
+            if(!nt && !o.el.querySelector('.pic')) { close(); removeMsg(o); return; }
+            var mine = keys[o.id];
+            if(!mine) { sys('You can only edit messages sent from this browser.'); close(); return; }
+            if(!cooldown()) return;
+            var s2 = secret();
+            sha(s2).then(function(k2) {
+                return post({v: 1, u: myId, x: 'edit', id: o.id, r: mine.s, k: k2, t: nt});
+            }).then(function(ev) {
+                keys[o.id] = {s: s2, t: mine.t};
+                saveKeys();
+                box.remove();
+                return handle(ev);
+            }).catch(function(err) { sys(err.message || 'Could not edit.'); });
+        });
+    }
+
+    function removeMsg(o) {
+        var mine = keys[o.id];
+        if(!mine) { sys('You can only delete messages sent from this browser.'); return; }
+        if(!confirm('Delete this message for everyone?')) return;
+        if(!cooldown()) return;
+        post({v: 1, u: myId, x: 'del', id: o.id, r: mine.s}).then(handle).catch(function(err) { sys(err.message || 'Could not delete.'); });
+    }
+
+    // ---------- Pictures ----------
+    // Shrink the picture (longest side 1280px, JPEG) so it uploads fast.
+    function shrink(file) {
+        return new Promise(function(resolve, reject) {
+            var url = URL.createObjectURL(file);
+            var img = new Image();
+            img.onload = function() {
+                var sc = Math.min(1, IMG_SIDE / Math.max(img.width, img.height));
+                var c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(img.width * sc));
+                c.height = Math.max(1, Math.round(img.height * sc));
+                var g = c.getContext('2d');
+                g.fillStyle = '#fff';
+                g.fillRect(0, 0, c.width, c.height);
+                g.drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url);
+                (function tryQ(q) {
+                    c.toBlob(function(b) {
+                        if(!b) { reject(new Error('Could not read that picture.')); return; }
+                        if(b.size > IMG_MAX_BYTES && q > 0.4) tryQ(q - 0.15); else resolve(b);
+                    }, 'image/jpeg', q);
+                })(0.82);
+            };
+            img.onerror = function() { URL.revokeObjectURL(url); reject(new Error('That file is not a picture.')); };
+            img.src = url;
+        });
+    }
+    function pick(file) {
+        if(!file || !/^image\//.test(file.type)) { sys('Only pictures can be sent.'); return; }
+        shrink(file).then(function(b) {
+            if(b.size > IMG_MAX_BYTES) { sys('That picture is too big.'); return; }
+            picked = b;
+            var pv = document.getElementById('previewimg');
+            if(pv.src) URL.revokeObjectURL(pv.src);
+            pv.src = URL.createObjectURL(b);
+            document.getElementById('preview').classList.add('on');
+            text.focus();
+        }).catch(function(err) { sys(err.message); });
+    }
+    function unpick() {
+        picked = null;
+        document.getElementById('preview').classList.remove('on');
+        document.getElementById('file').value = '';
+    }
+    document.getElementById('pick').addEventListener('click', function() { document.getElementById('file').click(); });
+    document.getElementById('file').addEventListener('change', function(e) { pick(e.target.files[0]); });
+    document.getElementById('unpick').addEventListener('click', unpick);
+    text.addEventListener('paste', function(e) {
+        var items = (e.clipboardData && e.clipboardData.files) || [];
+        for(var i = 0; i < items.length; i++) if(/^image\//.test(items[i].type)) { e.preventDefault(); pick(items[i]); return; }
+    });
+    document.addEventListener('dragover', function(e) { e.preventDefault(); });
+    document.addEventListener('drop', function(e) {
+        e.preventDefault();
+        var f = e.dataTransfer && e.dataTransfer.files[0];
+        if(f) pick(f);
+    });
+
+    // ---------- Name ----------
     var box = document.getElementById('namebox');
     var nameInput = document.getElementById('nameinput');
     function askName() {
