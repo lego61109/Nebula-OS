@@ -515,8 +515,8 @@
       var checked = 0;
       return pool(hosts, 48, function (ip) {
         return Promise.all([
-          probe('http://' + ip + ':8060/query/device-info', 1800).then(function (r) { if (r === 'open') hit(ip, 'roku', 'Roku TV'); }),
-          probe('http://' + ip + ':8001/api/v2/', 1800).then(function (r) {
+          probe('http://' + ip + ':8060/query/device-info', 3000).then(function (r) { if (r === 'open') hit(ip, 'roku', 'Roku TV'); }),
+          probe('http://' + ip + ':8001/api/v2/', 3000).then(function (r) {
             if (r !== 'open') return;
             hit(ip, 'samsung', 'Samsung TV');
           })
