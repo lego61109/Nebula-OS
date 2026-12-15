@@ -6,75 +6,95 @@
 <title>Nebula Cord</title>
 <style>
     :root {
-        --rail: #1e1f22; --side: #2b2d31; --main: #313338; --hover: #2e3035; --line: #1f2023;
+        --rail: #1e1f22; --side: #2b2d31; --main: #313338; --hover: #2e3035; --sel: #404249; --line: #1f2023; --input: #383a40; --deep: #1e1f22; --panel: #232428;
         --text: #dbdee1; --bright: #f2f3f5; --muted: #949ba4; --faint: #6d6f78;
         --accent: #7c5cff; --accent2: #6a4ce6; --danger: #f23f43; --green: #23a55a; --mention: rgba(250,168,26,.1);
-        --font: "gg sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        --nitro: linear-gradient(90deg, #ff73fa, #7c5cff, #3ad1ff);
+        --font: "gg sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; --fs: 15px;
     }
+    body.t-midnight { --rail: #000; --side: #0b0b0d; --main: #000; --hover: #121214; --sel: #1d1d21; --line: #17171a; --input: #141417; --deep: #000; --panel: #0b0b0d; }
+    body.t-light { --rail: #e3e5e8; --side: #f2f3f5; --main: #fff; --hover: #f0f1f3; --sel: #e0e1e5; --line: #e1e2e4; --input: #ebedef; --deep: #e3e5e8; --panel: #ebedef;
+        --text: #313338; --bright: #060607; --muted: #5c5e66; --faint: #80848e; }
+    body.fs-small { --fs: 13px; } body.fs-large { --fs: 17px; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; background: var(--main); color: var(--text); font-family: var(--font); font-size: 15px; }
+    html, body { height: 100%; background: var(--main); color: var(--text); font-family: var(--font); font-size: var(--fs); }
     body { display: flex; overflow: hidden; }
     button { font: inherit; color: inherit; }
     ::-webkit-scrollbar { width: 8px; }
-    ::-webkit-scrollbar-thumb { background: #1a1b1e; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: rgba(0,0,0,.35); border-radius: 8px; }
 
     /* Server rail */
     #rail { flex: none; width: 72px; background: var(--rail); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; overflow-y: auto; }
     .srv { position: relative; width: 48px; height: 48px; border-radius: 50%; background: var(--main); display: grid; place-items: center; font-weight: 700; font-size: 16px; color: var(--bright); cursor: pointer; transition: border-radius .15s, background .15s; flex: none; }
-    .srv:hover, .srv.on { border-radius: 16px; background: var(--accent); }
+    .srv:hover, .srv.on { border-radius: 16px; background: var(--accent); color: #fff; }
     .srv::before { content: ""; position: absolute; left: -16px; width: 8px; height: 0; border-radius: 0 4px 4px 0; background: var(--bright); transition: height .15s; }
     .srv.on::before { height: 40px; }
     .srv.unread::before { height: 8px; }
+    .srv .badge { position: absolute; right: -4px; bottom: -4px; background: var(--danger); color: #fff; font-size: 12px; font-weight: 700; border-radius: 10px; padding: 0 5px; min-width: 20px; height: 20px; line-height: 20px; text-align: center; border: 3px solid var(--rail); }
     .srv.add { color: var(--green); font-size: 26px; font-weight: 400; }
     .srv.add:hover { background: var(--green); color: #fff; }
-    .rail-sep { width: 32px; height: 2px; background: #35363c; border-radius: 1px; flex: none; }
+    .rail-sep { width: 32px; height: 2px; background: var(--sel); border-radius: 1px; flex: none; }
 
-    /* Channel sidebar */
+    /* Channel / DM sidebar */
     #side { flex: none; width: 240px; background: var(--side); display: flex; flex-direction: column; }
     #srvhead { height: 48px; flex: none; display: flex; align-items: center; padding: 0 16px; font-weight: 700; color: var(--bright); border-bottom: 1px solid var(--line); cursor: pointer; gap: 8px; }
-    #srvhead:hover { background: #35373c; }
+    #srvhead:hover { background: var(--hover); }
+    #srvhead.static { cursor: default; } #srvhead.static:hover { background: none; }
     #srvhead span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #chans { flex: 1; overflow-y: auto; padding: 16px 8px; }
     .cat { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; padding: 0 8px 6px; }
-    .ch { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 2px; border-radius: 4px; color: var(--faint); cursor: pointer; font-weight: 500; }
+    .ch { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-bottom: 2px; border-radius: 4px; color: var(--faint); cursor: pointer; font-weight: 500; }
     .ch:hover { background: var(--hover); color: var(--text); }
-    .ch.on { background: #404249; color: var(--bright); }
+    .ch.on { background: var(--sel); color: var(--bright); }
     .ch.unread { color: var(--bright); font-weight: 700; }
     .ch .hash { font-size: 20px; line-height: 1; width: 20px; text-align: center; font-weight: 400; }
+    .ch .nm2 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ch .badge { margin-left: auto; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; border-radius: 8px; padding: 0 5px; min-width: 16px; text-align: center; }
-    #me { flex: none; height: 52px; background: #232428; display: flex; align-items: center; gap: 8px; padding: 0 8px; }
-    #me .who { flex: 1; min-width: 0; }
+    .ch .x { display: none; margin-left: auto; color: var(--muted); font-size: 16px; padding: 0 2px; }
+    .ch:hover .x { display: block; } .ch:hover .badge { display: none; }
+    .empty-side { color: var(--muted); font-size: 13px; padding: 8px; line-height: 1.4; }
+    #me { flex: none; height: 52px; background: var(--panel); display: flex; align-items: center; gap: 8px; padding: 0 8px; }
+    #me .who { flex: 1; min-width: 0; cursor: pointer; border-radius: 4px; padding: 2px 4px; }
+    #me .who:hover { background: var(--hover); }
     #me .who b { display: block; font-size: 14px; color: var(--bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #me .who small { font-size: 12px; color: var(--muted); }
-    .iconbtn { background: none; border: none; color: var(--muted); width: 32px; height: 32px; border-radius: 4px; cursor: pointer; font-size: 16px; }
-    .iconbtn:hover { background: #3a3c42; color: var(--text); }
+    #me .who small { font-size: 12px; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .iconbtn { background: none; border: none; color: var(--muted); width: 32px; height: 32px; border-radius: 4px; cursor: pointer; font-size: 17px; }
+    .iconbtn:hover { background: var(--hover); color: var(--text); }
 
-    /* Avatars */
-    .av { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 16px; position: relative; }
+    /* Avatars, names, Nitro */
+    .av { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 16px; position: relative; cursor: pointer; }
     .av.sm { width: 32px; height: 32px; font-size: 14px; }
-    .av .dot { position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%; background: var(--green); border: 3px solid #232428; }
+    .av.lg { width: 80px; height: 80px; font-size: 32px; }
+    .av.nitro { box-shadow: 0 0 0 2px var(--main), 0 0 0 4px #ff73fa, 0 0 12px 3px rgba(124,92,255,.6); }
+    .av .dot { position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%; background: var(--green); border: 3px solid var(--panel); }
+    .nb { display: inline-block; vertical-align: middle; width: 16px; height: 16px; margin-left: 4px; border-radius: 4px; background: var(--nitro); color: #fff; font-size: 10px; line-height: 16px; text-align: center; font-weight: 900; }
+    .grad { background: var(--g); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
 
     /* Main column */
     #mainc { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-    #top { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); box-shadow: 0 1px 0 rgba(0,0,0,.1); }
+    #top { height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); }
     #top .hash { font-size: 24px; color: var(--faint); }
     #top b { color: var(--bright); }
-    #top .topic { color: var(--muted); font-size: 14px; border-left: 1px solid #3f4147; padding-left: 10px; margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+    #top .topic { color: var(--muted); font-size: 14px; border-left: 1px solid var(--sel); padding-left: 10px; margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
     #status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
     #status i { width: 8px; height: 8px; border-radius: 50%; background: #80848e; }
     #status.on i { background: var(--green); }
     #log { flex: 1; overflow-y: auto; padding: 16px 0 8px; }
     .welcome { padding: 16px; margin-bottom: 8px; }
-    .welcome .big { width: 68px; height: 68px; border-radius: 50%; background: #41434a; display: grid; place-items: center; font-size: 40px; color: var(--bright); margin-bottom: 8px; }
+    .welcome .big { width: 68px; height: 68px; border-radius: 50%; background: var(--sel); display: grid; place-items: center; font-size: 40px; color: var(--bright); margin-bottom: 8px; }
     .welcome h2 { font-size: 30px; color: var(--bright); margin-bottom: 4px; }
     .welcome p { color: var(--muted); }
+    .welcome .lock { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--green); }
     .sys { color: var(--muted); font-size: 13px; padding: 4px 16px; }
+    .placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); text-align: center; padding: 30px; }
+    .placeholder .big { font-size: 64px; }
 
     .m { position: relative; display: flex; gap: 16px; padding: 2px 48px 2px 16px; margin-top: 16px; }
+    body.compact .m { margin-top: 4px; }
     .m.cont { margin-top: 0; }
     .m.cont .av, .m.cont .h { display: none; }
     .m.cont .b { padding-left: 56px; }
-    .m:hover { background: #2e3035; }
+    .m:hover { background: var(--hover); }
     .m.mention { background: var(--mention); box-shadow: inset 2px 0 0 #f0b232; }
     .m .b { flex: 1; min-width: 0; }
     .m .h { display: flex; align-items: baseline; gap: 8px; }
@@ -84,7 +104,8 @@
     .m .ctm { position: absolute; left: 16px; width: 40px; text-align: center; font-size: 11px; color: var(--faint); top: 6px; display: none; }
     .m.cont:hover .ctm { display: block; }
     .m .tx { color: var(--text); line-height: 1.375; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .m .tx .at { background: rgba(124,92,255,.3); color: #e0d8ff; border-radius: 3px; padding: 0 2px; font-weight: 500; }
+    .m .tx .at { background: rgba(124,92,255,.3); color: #c9bcff; border-radius: 3px; padding: 0 2px; font-weight: 500; }
+    body.t-light .m .tx .at { color: #4a2fd0; }
     .m .ed { font-size: 11px; color: var(--faint); }
     .reply { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-bottom: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; }
     .reply::before { content: ""; flex: none; width: 28px; height: 10px; margin-left: -36px; margin-right: 4px; border-left: 2px solid #4e5058; border-top: 2px solid #4e5058; border-top-left-radius: 6px; margin-top: 8px; }
@@ -93,7 +114,7 @@
     .m.flash { animation: flash 1.2s; }
     @keyframes flash { 0%, 50% { background: rgba(124,92,255,.25); } 100% { background: transparent; } }
 
-    .pic { position: relative; display: inline-block; margin-top: 4px; max-width: min(400px, 100%); border-radius: 8px; overflow: hidden; background: #2b2d31; cursor: pointer; }
+    .pic { position: relative; display: inline-block; margin-top: 4px; max-width: min(400px, 100%); border-radius: 8px; overflow: hidden; background: var(--side); cursor: pointer; min-width: 60px; min-height: 40px; }
     .pic img { display: block; max-width: 100%; max-height: 300px; }
     .pic.hide img { filter: blur(24px) brightness(.6); }
     .pic .cover { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; text-align: center; padding: 8px; }
@@ -102,51 +123,72 @@
 
     .rx { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
     .rx:empty { display: none; }
-    .rx button { background: #2b2d31; border: 1px solid transparent; border-radius: 8px; padding: 1px 6px; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+    .rx button { background: var(--side); border: 1px solid transparent; border-radius: 8px; padding: 1px 6px; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 4px; }
     .rx button span { font-size: 13px; color: var(--muted); font-weight: 600; }
     .rx button:hover { border-color: #4e5058; }
     .rx button.mine { background: rgba(124,92,255,.18); border-color: var(--accent); }
-    .rx button.mine span { color: #d6ccff; }
 
-    .tools { position: absolute; right: 16px; top: -14px; display: none; background: var(--main); border: 1px solid #26272b; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+    .tools { position: absolute; right: 16px; top: -14px; display: none; background: var(--main); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
     .m:hover .tools { display: flex; }
     .tools button { background: none; border: none; height: 30px; min-width: 30px; padding: 0 6px; cursor: pointer; color: var(--muted); font-size: 14px; }
     .tools button:hover { background: var(--hover); color: var(--text); }
     .tools .own { display: none; }
     .m.mine .tools .own { display: inline-block; }
     .tools .del:hover { color: var(--danger); }
-    .emojis { position: absolute; right: 16px; top: 18px; z-index: 4; display: flex; gap: 2px; background: #2b2d31; border: 1px solid #1e1f22; border-radius: 8px; padding: 4px; box-shadow: 0 8px 16px rgba(0,0,0,.4); }
+    .emojis { position: absolute; right: 16px; top: 18px; z-index: 4; display: flex; flex-wrap: wrap; max-width: 320px; gap: 2px; background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 8px 16px rgba(0,0,0,.4); }
     .emojis button { background: none; border: none; font-size: 20px; width: 34px; height: 34px; border-radius: 4px; cursor: pointer; }
-    .emojis button:hover { background: #3a3c42; }
+    .emojis button:hover { background: var(--hover); }
+    .emojis .more { width: 100%; font-size: 11px; color: var(--muted); padding: 4px 4px 0; border-top: 1px solid var(--line); margin-top: 2px; }
+    .emojis button.locked { opacity: .35; }
 
     .editbox { margin-top: 4px; }
-    .editbox input { width: 100%; background: #383a40; border: none; border-radius: 8px; padding: 10px 12px; color: var(--text); font: inherit; outline: none; }
+    .editbox input { width: 100%; background: var(--input); border: none; border-radius: 8px; padding: 10px 12px; color: var(--text); font: inherit; outline: none; }
     .editbox small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
     .editbox a { color: #8ab4ff; cursor: pointer; }
 
     /* Composer */
     #composer { flex: none; padding: 0 16px 20px; }
-    #replybar, #picbar { display: none; align-items: center; gap: 8px; background: #2b2d31; border-radius: 8px 8px 0 0; padding: 8px 12px; font-size: 13px; color: var(--muted); }
+    #replybar, #picbar { display: none; align-items: center; gap: 8px; background: var(--side); border-radius: 8px 8px 0 0; padding: 8px 12px; font-size: 13px; color: var(--muted); }
     #replybar.on, #picbar.on { display: flex; }
     #replybar b { color: var(--bright); }
     #replybar span, #picbar span { flex: 1; }
     #picbar img { height: 60px; border-radius: 6px; }
     #replybar button, #picbar button { background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; }
-    #box { display: flex; align-items: center; background: #383a40; border-radius: 8px; padding: 0 4px 0 6px; }
-    #replybar.on + #picbar:not(.on) + #box, #picbar.on + #box { border-top-left-radius: 0; border-top-right-radius: 0; }
+    #box { display: flex; align-items: center; background: var(--input); border-radius: 8px; padding: 0 4px 0 6px; }
     #pick { background: none; border: none; width: 36px; height: 44px; color: var(--muted); font-size: 20px; cursor: pointer; }
     #pick:hover { color: var(--text); }
     #text { flex: 1; min-width: 0; background: none; border: none; color: var(--text); font: inherit; padding: 12px 6px; outline: none; }
     #text::placeholder { color: var(--faint); }
+    #count { font-size: 12px; color: var(--faint); padding: 0 6px; }
     #notice { font-size: 11px; color: var(--faint); margin-top: 6px; }
 
-    /* Members */
+    /* Right panel: members, or the other person in a DM */
     #members { flex: none; width: 240px; background: var(--side); overflow-y: auto; padding: 16px 8px; }
-    .mem { display: flex; align-items: center; gap: 12px; padding: 5px 8px; border-radius: 4px; color: var(--muted); cursor: default; }
+    .mem { display: flex; align-items: center; gap: 12px; padding: 5px 8px; border-radius: 4px; color: var(--muted); cursor: pointer; }
     .mem:hover { background: var(--hover); color: var(--text); }
     .mem b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mem.me b { color: var(--bright); }
+    .peer { padding: 8px; }
+    .peer .banner { height: 60px; border-radius: 8px 8px 0 0; margin: -8px -8px 0; }
+    .peer .av { margin-top: -40px; border: 6px solid var(--side); box-sizing: content-box; }
+    .peer h3 { color: var(--bright); margin-top: 8px; font-size: 20px; }
+    .peer .about { margin-top: 12px; font-size: 13px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .peer .lbl { margin-top: 14px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
     @media (max-width: 900px) { #members { display: none; } }
+
+    /* Profile popup */
+    #pop { position: fixed; z-index: 15; width: 300px; background: var(--panel); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); overflow: hidden; display: none; }
+    #pop.open { display: block; }
+    #pop .banner { height: 60px; }
+    #pop .in { padding: 0 16px 16px; }
+    #pop .av { margin-top: -40px; border: 6px solid var(--panel); box-sizing: content-box; }
+    #pop h3 { color: var(--bright); margin-top: 6px; font-size: 20px; }
+    #pop .about { font-size: 13px; margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+    #pop .acts { display: flex; gap: 8px; margin-top: 14px; }
+    #pop .acts button { flex: 1; border: none; border-radius: 4px; padding: 8px; cursor: pointer; font-weight: 600; background: var(--accent); color: #fff; }
+    #pop .acts button.alt { background: #4e5058; }
+    #pop .acts button:disabled { opacity: .5; cursor: default; }
+    #pop small { display: block; color: var(--muted); font-size: 12px; margin-top: 8px; }
 
     /* Dialogs */
     .modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 20; }
@@ -154,37 +196,94 @@
     .card { width: min(440px, 92vw); background: var(--main); border-radius: 8px; padding: 24px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
     .card h2 { color: var(--bright); font-size: 22px; text-align: center; margin-bottom: 6px; }
     .card p { color: var(--muted); text-align: center; font-size: 14px; margin-bottom: 16px; }
-    .card label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin: 10px 0 6px; }
-    .card input { width: 100%; background: #1e1f22; border: none; border-radius: 4px; padding: 10px; color: var(--text); font: inherit; outline: none; }
-    .card .row { display: flex; gap: 8px; margin-top: 18px; }
-    .card .row button { flex: 1; border: none; border-radius: 4px; padding: 10px; font-weight: 600; cursor: pointer; background: var(--accent); color: #fff; }
-    .card .row button:hover { background: var(--accent2); }
-    .card .row button.alt { background: #4e5058; }
-    .card .row button.red { background: var(--danger); }
-    .card .err { color: #ff8a8d; font-size: 13px; min-height: 18px; margin-top: 6px; }
-    .card .code { display: flex; gap: 8px; }
-    .card .code input { font-family: Consolas, monospace; }
-    .card .code button { border: none; border-radius: 4px; padding: 0 14px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
-    #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #111214; color: var(--bright); padding: 8px 14px; border-radius: 6px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
+    label.l { display: block; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin: 14px 0 6px; }
+    .card input, .set input[type=text], .set textarea { width: 100%; background: var(--deep); border: none; border-radius: 4px; padding: 10px; color: var(--text); font: inherit; outline: none; }
+    .set textarea { resize: vertical; min-height: 70px; }
+    .row { display: flex; gap: 8px; margin-top: 18px; }
+    .btn { border: none; border-radius: 4px; padding: 10px 16px; font-weight: 600; cursor: pointer; background: var(--accent); color: #fff; }
+    .btn:hover { background: var(--accent2); }
+    .btn.alt { background: #4e5058; } .btn.red { background: var(--danger); } .btn.green { background: var(--green); }
+    .row .btn { flex: 1; }
+    .err { color: #ff8a8d; font-size: 13px; min-height: 18px; margin-top: 6px; }
+    .code { display: flex; gap: 8px; }
+    .code input { font-family: Consolas, monospace; }
+    #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #111214; color: #f2f3f5; padding: 8px 14px; border-radius: 6px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 40; }
     #toast.on { opacity: 1; }
+
+    /* Settings (full screen, like Discord) */
+    #settings { position: fixed; inset: 0; z-index: 25; display: none; background: var(--main); }
+    #settings.open { display: flex; }
+    #setnav { flex: 1 0 218px; max-width: 280px; background: var(--side); display: flex; justify-content: flex-end; padding: 60px 6px 20px 20px; overflow-y: auto; }
+    #setnav .in { width: 190px; }
+    #setnav .cat { padding: 6px 10px; }
+    #setnav .it { padding: 7px 10px; border-radius: 4px; color: var(--muted); cursor: pointer; margin-bottom: 2px; font-weight: 500; }
+    #setnav .it:hover { background: var(--hover); color: var(--text); }
+    #setnav .it.on { background: var(--sel); color: var(--bright); }
+    #setnav .it.nitro { color: transparent; background-image: var(--nitro); -webkit-background-clip: text; background-clip: text; font-weight: 800; }
+    #setnav .it.nitro.on, #setnav .it.nitro:hover { background: var(--sel) var(--nitro); -webkit-background-clip: border-box; background-clip: border-box; color: #fff; }
+    #setnav hr { border: none; border-top: 1px solid var(--line); margin: 8px 10px; }
+    #setbody { flex: 1 1 800px; overflow-y: auto; padding: 60px 40px 60px; }
+    #setbody .in { max-width: 660px; position: relative; }
+    #setclose { position: fixed; top: 60px; right: 40px; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--muted); background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+    #setclose:hover { color: var(--bright); border-color: var(--bright); }
+    .set h1 { font-size: 20px; color: var(--bright); margin-bottom: 20px; }
+    .set h4 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; }
+    .set .note { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+    .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .sw { width: 36px; height: 36px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; }
+    .sw.on { border-color: var(--bright); }
+    .sw.locked { opacity: .35; cursor: not-allowed; }
+    .opts { display: flex; flex-direction: column; gap: 8px; }
+    .opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--side); border-radius: 6px; cursor: pointer; border: 2px solid transparent; }
+    .opt.on { border-color: var(--accent); }
+    .opt input { accent-color: var(--accent); }
+    .toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .toggle b { color: var(--bright); font-weight: 500; display: block; }
+    .toggle small { color: var(--muted); font-size: 13px; }
+    .sx { position: relative; flex: none; width: 40px; height: 24px; }
+    .sx input { opacity: 0; width: 0; height: 0; }
+    .sx span { position: absolute; inset: 0; background: #80848e; border-radius: 14px; cursor: pointer; transition: .2s; }
+    .sx span::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+    .sx input:checked + span { background: var(--green); }
+    .sx input:checked + span::before { transform: translateX(16px); }
+    .preview { display: flex; gap: 16px; align-items: center; background: var(--side); border-radius: 8px; padding: 16px; }
+    .preview .nmp { font-size: 20px; font-weight: 700; color: var(--bright); }
+    .blk { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .blk b { flex: 1; color: var(--bright); font-weight: 500; }
+
+    /* Nitro page */
+    .nitro-hero { border-radius: 10px; padding: 28px; background: linear-gradient(135deg, #2b1a6b, #5b2bb5 45%, #b2389b); color: #fff; }
+    .nitro-hero h2 { font-size: 32px; font-weight: 900; letter-spacing: -.5px; }
+    .nitro-hero p { opacity: .9; margin-top: 6px; }
+    .nitro-hero .price { font-size: 22px; font-weight: 800; margin-top: 14px; }
+    .perks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 16px; }
+    .perk { background: var(--side); border-radius: 8px; padding: 14px; font-size: 13px; color: var(--muted); }
+    .perk b { display: block; color: var(--bright); font-size: 14px; margin-bottom: 4px; }
+    .perk i { font-style: normal; font-size: 22px; display: block; margin-bottom: 6px; }
+    .buy { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-top: 18px; background: var(--side); border-radius: 10px; padding: 18px; }
+    .buy .qr { background: #fff; border-radius: 10px; padding: 6px; flex: none; display: block; }
+    .buy .qr img { width: 150px; height: 150px; display: block; }
+    .buy ol { flex: 1; min-width: 200px; padding-left: 20px; line-height: 1.6; font-size: 14px; }
+    .buy a { color: #00d632; }
+    .have { border-radius: 10px; padding: 18px; background: var(--side); margin-top: 16px; color: var(--text); }
 </style>
 </head>
 <body>
 <nav id="rail" aria-label="Servers"></nav>
 
 <aside id="side">
-    <div id="srvhead" title="Invite people or leave"><span id="srvname">Nebula</span>&#9662;</div>
+    <div id="srvhead" title="Invite people or leave"><span id="srvname">Nebula</span><em id="srvarrow" style="font-style:normal">&#9662;</em></div>
     <div id="chans"></div>
     <div id="me">
         <div class="av sm" id="meav">?<span class="dot"></span></div>
-        <div class="who"><b id="mename">Guest</b><small>Online</small></div>
-        <button class="iconbtn" id="rename" title="Change name">&#9881;</button>
+        <div class="who" id="mewho" title="Your profile"><b id="mename">Guest</b><small id="mestatus">Online</small></div>
+        <button class="iconbtn" id="opensettings" title="User Settings">&#9881;</button>
     </div>
 </aside>
 
 <main id="mainc">
     <header id="top">
-        <span class="hash">#</span><b id="chname">general</b>
+        <span class="hash" id="tophash">#</span><b id="chname">general</b>
         <span class="topic" id="chtopic"></span>
         <span id="status"><i></i><span id="stxt">Connecting...</span></span>
     </header>
@@ -196,21 +295,24 @@
             <button type="button" id="pick" title="Send a picture" aria-label="Send a picture">&#8853;</button>
             <input type="file" id="file" accept="image/*" hidden>
             <input id="text" type="text" maxlength="400" autocomplete="off" aria-label="Message">
+            <span id="count"></span>
         </form>
-        <div id="notice">Messages are public to anyone in this server and disappear after 12 hours (pictures after 3). Never share your real name, school, address, photos of yourself or passwords.</div>
+        <div id="notice"></div>
     </div>
 </main>
 
 <aside id="members" aria-label="Members"></aside>
 
+<div id="pop"></div>
+
 <div class="modal" id="namebox">
     <div class="card">
         <h2>Welcome to Nebula Cord</h2>
         <p>Pick a nickname. Don't use your real name.</p>
-        <label for="nameinput">Nickname</label>
+        <label class="l" for="nameinput">Nickname</label>
         <input id="nameinput" type="text" maxlength="20" autocomplete="off">
         <div class="err" id="nameerr"></div>
-        <div class="row"><button id="namesave">Continue</button></div>
+        <div class="row"><button class="btn" id="namesave">Continue</button></div>
     </div>
 </div>
 
@@ -218,13 +320,13 @@
     <div class="card">
         <h2>Add a server</h2>
         <p>Make your own server and invite friends, or join one with an invite code.</p>
-        <label for="newname">Server name</label>
+        <label class="l" for="newname">Server name</label>
         <input id="newname" type="text" maxlength="30" autocomplete="off" placeholder="My Server">
-        <div class="row"><button id="create">Create server</button></div>
-        <label for="joincode">Invite code</label>
+        <div class="row"><button class="btn" id="create">Create server</button></div>
+        <label class="l" for="joincode">Invite code</label>
         <input id="joincode" type="text" autocomplete="off" placeholder="Paste an invite code">
         <div class="err" id="adderr"></div>
-        <div class="row"><button class="alt" id="addcancel">Cancel</button><button id="join">Join server</button></div>
+        <div class="row"><button class="btn alt" id="addcancel">Cancel</button><button class="btn" id="join">Join server</button></div>
     </div>
 </div>
 
@@ -232,18 +334,37 @@
     <div class="card">
         <h2 id="srvboxname">Server</h2>
         <p>Send this invite code to friends so they can join.</p>
-        <div class="code"><input id="invite" type="text" readonly><button id="copy">Copy</button></div>
-        <div class="row"><button class="alt" id="srvclose">Close</button><button class="red" id="leave">Leave server</button></div>
+        <div class="code"><input id="invite" type="text" readonly><button class="btn" id="copy">Copy</button></div>
+        <div class="row"><button class="btn alt" id="srvclose">Close</button><button class="btn red" id="leave">Leave server</button></div>
     </div>
+</div>
+
+<div id="settings" role="dialog" aria-label="User Settings">
+    <nav id="setnav"><div class="in">
+        <div class="cat">User settings</div>
+        <div class="it" data-p="account">My Account</div>
+        <div class="it" data-p="profile">Profile</div>
+        <div class="it" data-p="privacy">Privacy &amp; Safety</div>
+        <hr>
+        <div class="it nitro" data-p="nitro">Nebula Nitro</div>
+        <hr>
+        <div class="cat">App settings</div>
+        <div class="it" data-p="appearance">Appearance</div>
+        <div class="it" data-p="notifications">Notifications</div>
+        <hr>
+        <div class="it" data-p="reset" style="color:var(--danger)">Reset Nebula Cord</div>
+    </div></nav>
+    <div id="setbody"><div class="in set" id="setpage"></div></div>
+    <button id="setclose" title="Close (Esc)">&times;</button>
 </div>
 
 <div id="toast"></div>
 
 <script>
 (function() {
-    // Nebula Cord: chat servers with channels. Messages go through ntfy.sh, a free public
-    // message service (no account or key). Each channel is one ntfy topic; ntfy keeps
-    // messages about 12 hours and pictures about 3 hours.
+    // Nebula Cord: chat servers with channels, direct messages and Nebula Nitro.
+    // Messages go through ntfy.sh, a free public message service (no account or key).
+    // Each channel is one ntfy topic; ntfy keeps messages ~12 hours and pictures ~3 hours.
     var SERVER = 'https://ntfy.sh/';
     var PREFIX = 'nebula-cord-';
     var MAIN = {id: 'main7q4k2x', name: 'Nebula', main: true};
@@ -256,7 +377,31 @@
         {id: 'pictures', topic: 'Pictures stay blurred until clicked'}
     ];
     var EMOJIS = ['\u{1F44D}', '\u{1F602}', '❤️', '\u{1F525}', '\u{1F62E}', '\u{1F622}', '\u{1F480}', '\u{1F389}'];
-    var MAX_LEN = 400, COOLDOWN = 2000, IMG_SIDE = 1280, IMG_MAX_BYTES = 2 * 1024 * 1024;
+    var NITRO_EMOJIS = ['\u{1F60E}', '\u{1F92F}', '\u{1F60D}', '\u{1F914}', '\u{1F64F}', '\u{1F4AF}', '\u{1F440}', '\u{1F680}', '\u{1F451}', '\u{1F308}', '\u{1F47E}', '✨'];
+    var COLORS = ['#5865f2', '#7c5cff', '#eb459e', '#ed4245', '#f0b232', '#23a55a', '#00a8fc', '#e67e22', '#1abc9c', '#99aab5'];
+    var NAME_GRADIENTS = {
+        none: null,
+        aurora: 'linear-gradient(90deg,#3ad1ff,#7c5cff,#ff73fa)',
+        sunset: 'linear-gradient(90deg,#ff8a00,#e52e71)',
+        mint: 'linear-gradient(90deg,#00f5a0,#00d9f5)',
+        gold: 'linear-gradient(90deg,#f7d046,#f0a020,#fff1a8)',
+        fire: 'linear-gradient(90deg,#ff512f,#f09819)',
+        ice: 'linear-gradient(90deg,#e0f7ff,#7fd3ff)'
+    };
+
+    // ---------- Nebula Nitro ($5 one-time, paid with Cash App) ----------
+    // Same idea as Nebula Premium: the buyer pays $Jdvl23, sends the screenshot on Discord, and
+    // gets an unlock code. Only SHA-256 hashes of the codes are stored here. To make a new code:
+    //   node -e "console.log(require('crypto').createHash('sha256').update('NITRO-ABCD-1234').digest('hex'))"
+    // and add the printed hash below. Everything runs in the browser, so it can be got around.
+    var NITRO_CODE_HASHES = [
+        '5403fda4a4e3d84e443ee5758514fed7e209a74734c9529721fbbfd87372425b'
+    ];
+    var NITRO_PRICE = '$5';
+    var NITRO_CASHTAG = '$Jdvl23';
+    var NITRO_PAY_URL = 'https://cash.app/$Jdvl23/5';
+    var NITRO_QR = '../../cashapp-qr.svg';
+    var NITRO_DISCORD = 'https://discord.gg/bQCRJgtC74';
 
     var $ = function(id) { return document.getElementById(id); };
     var log = $('log'), text = $('text');
@@ -270,17 +415,25 @@
     var servers = load('cord_servers', []).filter(function(s) { return s && /^[a-z0-9]{6,16}$/.test(s.id); });
     var keys = load('cord_keys', {});
     (function prune() { var old = Date.now() - 13 * 3600e3; for(var id in keys) if(!keys[id] || keys[id].t < old) delete keys[id]; save('cord_keys', keys); })();
-    var cur = {srv: MAIN, ch: 'general'};
-    var lastSeen = load('cord_seen', {});   // topic -> time of the last message seen
+    var lastSeen = load('cord_seen', {});      // topic -> time of the last message read
+    var profile = Object.assign({color: '', about: '', status: '', grad: 'none'}, load('cord_profile', {}));
+    var settings = Object.assign({theme: 'dark', size: 'normal', compact: false, blur: true, dms: 'everyone', sound: true}, load('cord_settings', {}));
+    var blocked = load('cord_blocked', []);    // [{uid, name}]
+    var dms = load('cord_dms', []);            // [{uid, name, pk}]
+    var nitro = false;
 
-    // ---------- Locks for edit / delete (same idea as Global Chat) ----------
-    // Each message carries k = SHA-256(secret). Only the sender's browser knows the secret, and an
-    // edit or delete must show it (r) and brings a new lock, so nobody else can change a message.
-    function secret() { var a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, function(b) { return b.toString(16).padStart(2, '0'); }).join(''); }
+    function isNitro() { var v = load('cord_nitro', null); return !!(v && NITRO_CODE_HASHES.indexOf(v.h) !== -1); }
+    function maxLen() { return nitro ? 1000 : 400; }
+    function imgSide() { return nitro ? 2048 : 1280; }
+    function imgBytes() { return (nitro ? 6 : 2) * 1024 * 1024; }
+    var RECV_LEN = 1000, COOLDOWN = 2000;
+
+    // ---------- Hashing ----------
     function sha(t) {
-        if(window.crypto && crypto.subtle) return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function(b) { return Array.from(new Uint8Array(b), function(x) { return x.toString(16).padStart(2, '0'); }).join(''); });
+        if(window.crypto && crypto.subtle) return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(hex);
         return Promise.resolve(sha256js(t));
     }
+    function hex(b) { return Array.from(new Uint8Array(b), function(x) { return x.toString(16).padStart(2, '0'); }).join(''); }
     function sha256js(str) {
         var K = [], H = [], p = 2, n = 0;
         function fr(x) { return (x - Math.floor(x)) * 4294967296 | 0; }
@@ -304,62 +457,136 @@
         }
         return H.map(function(v) { return (v >>> 0).toString(16).padStart(8, '0'); }).join('');
     }
+    // Message locks for edit / delete: each message carries k = SHA-256(secret); only the sender's
+    // browser knows the secret, and an edit or delete must show it and brings a new lock.
+    function secret() { var a = new Uint8Array(16); crypto.getRandomValues(a); return hex(a); }
+
+    // ---------- Private DMs (end-to-end encrypted) ----------
+    // Every browser makes its own key pair. The public key travels with each message (pk), so
+    // anyone can start a DM. Both sides work out the same secret from their own private key and
+    // the other's public key (ECDH): it names the DM's topic and encrypts every DM (AES-GCM), so
+    // nobody else, not even ntfy.sh, can read them.
+    var ident = null;
+    function b64u(buf) { var s = ''; new Uint8Array(buf).forEach(function(b) { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+    function unb64u(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while(s.length % 4) s += '='; var b = atob(s), a = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+    function initIdentity() {
+        if(!(window.crypto && crypto.subtle)) return Promise.resolve(null);
+        var EC = {name: 'ECDH', namedCurve: 'P-256'};
+        var saved = load('cord_ident', null);
+        var p = saved && saved.priv && saved.pub
+            ? crypto.subtle.importKey('jwk', saved.priv, EC, false, ['deriveBits']).then(function(k) { return {priv: k, pub: saved.pub}; })
+            : crypto.subtle.generateKey(EC, true, ['deriveBits']).then(function(kp) {
+                return Promise.all([crypto.subtle.exportKey('jwk', kp.privateKey), crypto.subtle.exportKey('raw', kp.publicKey)]).then(function(r) {
+                    var pub = b64u(r[1]);
+                    save('cord_ident', {priv: r[0], pub: pub});
+                    return {priv: kp.privateKey, pub: pub};
+                });
+            });
+        return p.then(function(r) { ident = r; return r; }).catch(function() { return null; });
+    }
+    var dmCache = {};
+    function dmCrypto(pk) {
+        if(dmCache[pk]) return dmCache[pk];
+        return dmCache[pk] = crypto.subtle.importKey('raw', unb64u(pk), {name: 'ECDH', namedCurve: 'P-256'}, false, [])
+            .then(function(pub) { return crypto.subtle.deriveBits({name: 'ECDH', public: pub}, ident.priv, 256); })
+            .then(function(bits) { return Promise.all([crypto.subtle.importKey('raw', bits, 'AES-GCM', false, ['encrypt', 'decrypt']), sha('nebula-cord-dm:' + b64u(bits))]); })
+            .then(function(r) { return {key: r[0], topic: PREFIX + 'dm-' + r[1].slice(0, 32)}; });
+    }
+    function encrypt(key, bytes) {
+        var iv = crypto.getRandomValues(new Uint8Array(12));
+        return crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, key, bytes).then(function(ct) {
+            var out = new Uint8Array(12 + ct.byteLength); out.set(iv); out.set(new Uint8Array(ct), 12); return out;
+        });
+    }
+    function decrypt(key, bytes) { bytes = new Uint8Array(bytes); return crypto.subtle.decrypt({name: 'AES-GCM', iv: bytes.slice(0, 12)}, key, bytes.slice(12)); }
+    function inboxOf(pk) { return sha('inbox:' + pk).then(function(h) { return PREFIX + 'inbox-' + h.slice(0, 32); }); }
 
     // ---------- Helpers ----------
     var BAD = ['fuck','shit','bitch','cunt','dick','pussy','nigger','nigga','faggot','fag','retard','slut','whore','porn','penis','vagina','sex','nude','nudes','kys','rape','cock','asshole','bastard','damn','hoe','tits','boobs'];
     var badRe = new RegExp('\\b(' + BAD.join('|') + ')(s|es|ed|ing|er|ers)?\\b', 'gi');
     function clean(s) { return String(s).replace(badRe, function(m) { return m[0] + '***'; }); }
     function esc(s) { return String(s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-    function color(s) { var h = 0; for(var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return 'hsl(' + (h % 360) + ',55%,48%)'; }
+    function hashColor(s) { var h = 0; for(var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return 'hsl(' + (h % 360) + ',55%,48%)'; }
+    function avColor(p) { return p && /^#[0-9a-f]{6}$/i.test(p.c || '') ? p.c : hashColor(p ? p.uid : ''); }
     function clock(t) { return new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); }
-    function stamp(t) {
-        var d = new Date(t * 1000), now = new Date();
-        var day = d.toDateString() === now.toDateString() ? 'Today' : 'Yesterday';
-        return day + ' at ' + clock(t);
-    }
-    function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function() { t.classList.remove('on'); }, 2200); }
-    function topicOf(srv, ch) { return PREFIX + srv.id + '-' + ch; }
-    function chOfTopic(t) { var p = PREFIX + cur.srv.id + '-'; return t && t.indexOf(p) === 0 ? t.slice(p.length) : null; }
+    function stamp(t) { var d = new Date(t * 1000), now = new Date(); return (d.toDateString() === now.toDateString() ? 'Today' : 'Yesterday') + ' at ' + clock(t); }
+    function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function() { t.classList.remove('on'); }, 2400); }
     function atBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 120; }
-    function fmt(t) {
-        // Highlight @mentions (the text is already escaped).
-        return esc(t).replace(/(^|\s)@([^\s@]{1,20})/g, function(m, sp, n) { return sp + '<span class="at">@' + n + '</span>'; });
+    function fmt(t) { return esc(t).replace(/(^|\s)@([^\s@]{1,20})/g, function(m, sp, n) { return sp + '<span class="at">@' + n + '</span>'; }); }
+    function isBlocked(uid) { return blocked.some(function(b) { return b.uid === uid; }); }
+    function nameHtml(p) {
+        // Nitro members can show their name in a gradient; everyone sees the Nitro badge.
+        var g = p.nt && NAME_GRADIENTS[p.g] ? NAME_GRADIENTS[p.g] : null;
+        return '<span class="nm' + (g ? ' grad' : '') + '"' + (g ? ' style="--g:' + g + '"' : ' style="color:' + avColor(p) + '"') + '>' + esc(p.name) + '</span>' + (p.nt ? '<span class="nb" title="Nebula Nitro">N</span>' : '');
+    }
+    function avHtml(p, cls) { return '<div class="av ' + (cls || '') + (p.nt ? ' nitro' : '') + '" style="background:' + avColor(p) + '">' + esc((p.name || '?').charAt(0).toUpperCase()) + '</div>'; }
+    function myProfile() { return {uid: myId, name: me || 'Guest', c: profile.color, nt: nitro, g: profile.grad, ab: profile.about, st: profile.status, pk: ident ? ident.pub : null}; }
+
+    var ding = null;
+    function sound() {
+        if(!settings.sound) return;
+        try {
+            ding = ding || new (window.AudioContext || window.webkitAudioContext)();
+            var o = ding.createOscillator(), g = ding.createGain();
+            o.frequency.value = 880; o.type = 'sine';
+            g.gain.setValueAtTime(0.0001, ding.currentTime); g.gain.exponentialRampToValueAtTime(0.15, ding.currentTime + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, ding.currentTime + 0.25);
+            o.connect(g); g.connect(ding.destination); o.start(); o.stop(ding.currentTime + 0.3);
+        } catch(e) {}
     }
 
-    // ---------- Server data ----------
-    // msgs: id -> {id, ch, uid, name, t, time, k, rp, att, rx: {emoji: [uids]}, edited}
-    var data = null;
-    function resetData() { data = {msgs: {}, order: {}, seen: {}, unread: {}, members: {}, lastId: null}; CHANNELS.forEach(function(c) { data.order[c.id] = []; data.unread[c.id] = 0; }); }
+    // ---------- Views ----------
+    // A view is a server (its channels) or a DM (one encrypted channel). Its data lives in `data`.
+    var cur = {kind: 'srv', srv: MAIN, dm: null, ch: 'general', chans: CHANNELS.map(function(c) { return c.id; })};
+    var data = null, view = null;     // view: {topics: {ch: topic}, key: AES key for DMs}
+    function resetData() { data = {msgs: {}, order: {}, seen: {}, unread: {}, members: {}, lastId: null}; cur.chans.forEach(function(c) { data.order[c] = []; data.unread[c] = 0; }); }
+    function chOfTopic(t) { for(var c in view.topics) if(view.topics[c] === t) return c; return null; }
 
     var queue = Promise.resolve();
-    function handle(ev, gen) { queue = queue.then(function() { if(gen === loadGen) return apply(ev); }).catch(function(e) { console.warn(e); }); return queue; }
+    function handle(ev, gen) { queue = queue.then(function() { if(gen === loadGen) return unwrap(ev).then(function(m) { if(gen === loadGen && m) return apply(ev, m); }); }).catch(function(e) { console.warn(e); }); return queue; }
 
-    function apply(ev) {
-        if(!ev || ev.event !== 'message' || data.seen[ev.id]) return;
+    // Read a message: plain JSON in servers, encrypted JSON in DMs.
+    function unwrap(ev) {
+        if(!ev || ev.event !== 'message' || data.seen[ev.id]) return Promise.resolve(null);
+        var m;
+        try { m = JSON.parse(ev.message); } catch(e) { return Promise.resolve(null); }
+        if(!m || typeof m !== 'object') return Promise.resolve(null);
+        if(!view.key) return Promise.resolve(m);
+        if(typeof m.e !== 'string') return Promise.resolve(null);
+        return decrypt(view.key, unb64u(m.e)).then(function(b) { return JSON.parse(new TextDecoder().decode(b)); }).catch(function() { return null; });
+    }
+
+    function apply(ev, m) {
+        if(data.seen[ev.id]) return;
         data.seen[ev.id] = true;
         data.lastId = ev.id;
         var ch = chOfTopic(ev.topic);
         if(!ch || !data.order[ch]) return;
-        var m;
-        try { m = JSON.parse(ev.message); } catch(e) { return; }
-        if(!m || typeof m !== 'object') return;
         if(m.x === 'edit' || m.x === 'del') return change(m);
         if(m.x === 'react') return react(m);
+        if(m.x) return;
         if(typeof m.n !== 'string' || (typeof m.t !== 'string' && !ev.attachment)) return;
         var uid = String(m.u || m.n).slice(0, 16);
         var o = {
-            id: ev.id, ch: ch, uid: uid, name: clean(m.n.slice(0, 20)) || 'Guest', t: clean(String(m.t || '').slice(0, MAX_LEN)),
+            id: ev.id, ch: ch, uid: uid, name: clean(m.n.slice(0, 20)) || 'Guest', t: clean(String(m.t || '').slice(0, RECV_LEN)),
             time: ev.time, k: typeof m.k === 'string' ? m.k : null, rp: typeof m.rp === 'string' ? m.rp : null, rx: {}, edited: false,
-            att: ev.attachment && /^image\//.test(ev.attachment.type || '') && /^https:\/\//.test(ev.attachment.url || '') ? ev.attachment : null
+            c: typeof m.c === 'string' ? m.c : '', nt: !!m.nt, g: typeof m.g === 'string' ? m.g : '',
+            att: ev.attachment && /^https:\/\//.test(ev.attachment.url || '') && (view.key || /^image\//.test(ev.attachment.type || '')) ? ev.attachment : null
         };
+        var prof = data.members[uid] || {};
+        data.members[uid] = {uid: uid, name: o.name, time: Math.max(o.time, prof.time || 0), c: o.c, nt: o.nt, g: o.g,
+            ab: typeof m.ab === 'string' ? clean(m.ab.slice(0, 190)) : prof.ab || '', st: typeof m.st === 'string' ? clean(m.st.slice(0, 60)) : prof.st || '',
+            pk: typeof m.pk === 'string' && m.pk.length < 120 ? m.pk : prof.pk || null};
+        if(cur.kind === 'dm' && uid === cur.dm.uid) updateDm(cur.dm.uid, {name: o.name});
+        if(isBlocked(uid)) { scheduleMembers(); return; }
         data.msgs[o.id] = o;
         data.order[ch].push(o.id);
-        data.members[uid] = {name: o.name, time: o.time};
-        var key = topicOf(cur.srv, ch);
-        if(ch === cur.ch) { appendMsg(o); lastSeen[key] = o.time; save('cord_seen', lastSeen); }
-        else if(o.time > (lastSeen[key] || 0) && uid !== myId) { data.unread[ch]++; renderChannels(); }
+        var topic = view.topics[ch];
+        if(ch === cur.ch) { appendMsg(o); if(o.time > (lastSeen[topic] || 0)) { lastSeen[topic] = o.time; save('cord_seen', lastSeen); } }
+        else if(o.time > (lastSeen[topic] || 0) && uid !== myId) { data.unread[ch]++; renderChannels(); }
+        if(uid !== myId && me && mentions(o.t) && o.time > Date.now() / 1000 - 30) sound();
         scheduleMembers();
     }
+    function mentions(t) { return me && new RegExp('(^|\\s)@' + me.replace(/\s+/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s|$)', 'i').test(t); }
 
     function change(m) {
         var o = data.msgs[m.id];
@@ -374,7 +601,7 @@
                 return;
             }
             o.k = typeof m.k === 'string' ? m.k : null;
-            o.t = clean(String(m.t || '').slice(0, MAX_LEN));
+            o.t = clean(String(m.t || '').slice(0, RECV_LEN));
             o.edited = true;
             if(o.ch === cur.ch) refreshMsg(o);
         });
@@ -382,7 +609,7 @@
 
     function react(m) {
         var o = data.msgs[m.id];
-        if(!o || EMOJIS.indexOf(m.e) === -1) return;
+        if(!o || (EMOJIS.indexOf(m.e) === -1 && NITRO_EMOJIS.indexOf(m.e) === -1)) return;
         var uid = String(m.u || '').slice(0, 16);
         if(!uid) return;
         var list = o.rx[m.e] || (o.rx[m.e] = []);
@@ -394,38 +621,77 @@
     }
 
     // ---------- Rendering ----------
+    function dmUnreadTotal() { return dms.reduce(function(s, d) { return s + (d.unread || 0); }, 0); }
     function renderRail() {
         var rail = $('rail');
         var all = [MAIN].concat(servers);
-        rail.innerHTML = all.map(function(s, i) {
-            var label = s.main ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M12 2l2.4 6.2L21 9l-5 4.4L17.5 21 12 17.3 6.5 21 8 13.4 3 9l6.6-.8z"/></svg>' : esc(s.name.split(/\s+/).map(function(w) { return w.charAt(0); }).join('').slice(0, 3).toUpperCase());
-            return '<div class="srv' + (s.id === cur.srv.id ? ' on' : '') + '" data-i="' + i + '" title="' + esc(s.name) + '">' + label + '</div>' + (i === 0 ? '<div class="rail-sep"></div>' : '');
-        }).join('') + '<div class="srv add" id="addsrv" title="Add a server">+</div>';
+        var u = dmUnreadTotal();
+        rail.innerHTML = '<div class="srv' + (cur.kind !== 'srv' ? ' on' : '') + (u ? ' unread' : '') + '" id="homebtn" title="Direct Messages"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>' + (u ? '<span class="badge">' + (u > 99 ? '99+' : u) + '</span>' : '') + '</div><div class="rail-sep"></div>' +
+            all.map(function(s, i) {
+                var label = s.main ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 6.2L21 9l-5 4.4L17.5 21 12 17.3 6.5 21 8 13.4 3 9l6.6-.8z"/></svg>' : esc(s.name.split(/\s+/).map(function(w) { return w.charAt(0); }).join('').slice(0, 3).toUpperCase());
+                return '<div class="srv' + (cur.kind === 'srv' && s.id === cur.srv.id ? ' on' : '') + '" data-i="' + i + '" title="' + esc(s.name) + '">' + label + '</div>';
+            }).join('') + '<div class="srv add" id="addsrv" title="Add a server">+</div>';
         rail.querySelectorAll('.srv[data-i]').forEach(function(el) { el.onclick = function() { openServer(all[+el.dataset.i]); }; });
+        $('homebtn').onclick = function() { openHome(); };
         $('addsrv').onclick = openAdd;
     }
 
     function renderChannels() {
-        $('srvname').textContent = cur.srv.name;
-        $('chans').innerHTML = '<div class="cat">Text channels</div>' + CHANNELS.map(function(c) {
-            var u = data ? data.unread[c.id] : 0;
-            return '<div class="ch' + (c.id === cur.ch ? ' on' : '') + (u ? ' unread' : '') + '" data-ch="' + c.id + '"><span class="hash">#</span>' + c.id + (u ? '<span class="badge">' + (u > 99 ? '99+' : u) + '</span>' : '') + '</div>';
-        }).join('');
-        $('chans').querySelectorAll('.ch').forEach(function(el) { el.onclick = function() { openChannel(el.dataset.ch); }; });
+        var head = $('srvhead');
+        if(cur.kind === 'srv') {
+            head.classList.remove('static'); $('srvarrow').style.display = '';
+            $('srvname').textContent = cur.srv.name;
+            $('chans').innerHTML = '<div class="cat">Text channels</div>' + CHANNELS.map(function(c) {
+                var u = data ? data.unread[c.id] : 0;
+                return '<div class="ch' + (c.id === cur.ch ? ' on' : '') + (u ? ' unread' : '') + '" data-ch="' + c.id + '"><span class="hash">#</span><span class="nm2">' + c.id + '</span>' + (u ? '<span class="badge">' + (u > 99 ? '99+' : u) + '</span>' : '') + '</div>';
+            }).join('');
+            $('chans').querySelectorAll('.ch').forEach(function(el) { el.onclick = function() { openChannel(el.dataset.ch); }; });
+            return;
+        }
+        head.classList.add('static'); $('srvarrow').style.display = 'none';
+        $('srvname').textContent = 'Direct Messages';
+        if(!ident) { $('chans').innerHTML = '<div class="empty-side">DMs need a secure (https) page, so they are off here.</div>'; return; }
+        $('chans').innerHTML = '<div class="cat">Direct messages</div>' + (dms.length ? dms.map(function(d, i) {
+            var p = {uid: d.uid, name: d.name, c: d.c, nt: d.nt};
+            return '<div class="ch' + (cur.kind === 'dm' && cur.dm.uid === d.uid ? ' on' : '') + (d.unread ? ' unread' : '') + '" data-i="' + i + '">' + avHtml(p, 'sm') + '<span class="nm2">' + esc(d.name) + '</span>' + (d.unread ? '<span class="badge">' + d.unread + '</span>' : '') + '<span class="x" title="Close DM">&times;</span></div>';
+        }).join('') : '<div class="empty-side">No DMs yet. Click someone\'s name in a server and press <b>Message</b>.</div>');
+        $('chans').querySelectorAll('.ch').forEach(function(el) {
+            var d = dms[+el.dataset.i];
+            el.onclick = function(e) {
+                if(e.target.classList.contains('x')) { closeDm(d.uid); return; }
+                openDm(d);
+            };
+        });
     }
 
     var memTimer = null;
     function scheduleMembers() { clearTimeout(memTimer); memTimer = setTimeout(renderMembers, 150); }
     function renderMembers() {
-        var list = Object.keys(data.members).map(function(uid) { return {uid: uid, name: data.members[uid].name, time: data.members[uid].time}; });
-        if(me && !data.members[myId]) list.push({uid: myId, name: me, time: Date.now() / 1000});
+        var box = $('members');
+        if(cur.kind === 'home') { box.innerHTML = ''; return; }
+        if(cur.kind === 'dm') {
+            var p = Object.assign({uid: cur.dm.uid, name: cur.dm.name, c: cur.dm.c, nt: cur.dm.nt}, data && data.members[cur.dm.uid] || {});
+            box.innerHTML = '<div class="peer"><div class="banner" style="background:' + avColor(p) + '"></div>' + avHtml(p, 'lg') + '<h3>' + nameHtml(p) + '</h3>' +
+                (p.st ? '<div class="about">' + esc(p.st) + '</div>' : '') +
+                '<div class="lbl">About me</div><div class="about">' + esc(p.ab || 'Nothing here yet.') + '</div>' +
+                '<div class="lbl">Privacy</div><div class="about">&#128274; Only you and ' + esc(p.name) + ' can read this DM.</div></div>';
+            return;
+        }
+        var list = Object.keys(data.members).map(function(uid) { return data.members[uid]; }).filter(function(p) { return !isBlocked(p.uid); });
+        if(me && !data.members[myId]) list.push(Object.assign(myProfile(), {time: Date.now() / 1000}));
         list.sort(function(a, b) { return b.time - a.time; });
-        $('members').innerHTML = '<div class="cat">Active in the last 12 hours &mdash; ' + list.length + '</div>' + list.map(function(p) {
-            return '<div class="mem' + (p.uid === myId ? ' me' : '') + '"><div class="av sm" style="background:' + color(p.uid) + '">' + esc(p.name.charAt(0).toUpperCase()) + '</div><b>' + esc(p.uid === myId ? me : p.name) + '</b></div>';
+        box.innerHTML = '<div class="cat">Active in the last 12 hours &mdash; ' + list.length + '</div>' + list.map(function(p) {
+            var q = p.uid === myId ? myProfile() : p;
+            return '<div class="mem' + (p.uid === myId ? ' me' : '') + '" data-uid="' + esc(p.uid) + '">' + avHtml(q, 'sm') + '<b>' + nameHtml(q) + '</b></div>';
         }).join('');
+        box.querySelectorAll('.mem').forEach(function(el) { el.onclick = function(e) { showProfile(el.dataset.uid, el); }; });
     }
 
     function welcome() {
+        if(cur.kind === 'dm') {
+            var p = {uid: cur.dm.uid, name: cur.dm.name, c: cur.dm.c, nt: cur.dm.nt};
+            return '<div class="welcome">' + avHtml(p, 'lg') + '<h2 style="margin-top:8px">' + esc(cur.dm.name) + '</h2><p>This is the beginning of your direct message history with <b>' + esc(cur.dm.name) + '</b>.</p><span class="lock">&#128274; End-to-end encrypted: only the two of you can read it.</span></div>';
+        }
         var c = CHANNELS.filter(function(x) { return x.id === cur.ch; })[0];
         return '<div class="welcome"><div class="big">#</div><h2>Welcome to #' + esc(cur.ch) + '!</h2><p>This is the start of the #' + esc(cur.ch) + ' channel in ' + esc(cur.srv.name) + '. ' + esc(c ? c.topic : '') + '.</p></div>';
     }
@@ -437,7 +703,6 @@
         data.order[cur.ch].forEach(function(id) { var o = data.msgs[id]; if(o) { log.appendChild(msgEl(o, prev)); prev = o; } });
         if(keepScroll && !bottom) log.scrollTop = top; else log.scrollTop = log.scrollHeight;
     }
-
     function appendMsg(o) {
         var ids = data.order[cur.ch], prev = null;
         for(var i = ids.length - 2; i >= 0; i--) if(data.msgs[ids[i]]) { prev = data.msgs[ids[i]]; break; }
@@ -445,40 +710,35 @@
         log.appendChild(msgEl(o, prev));
         if(stick || o.uid === myId) log.scrollTop = log.scrollHeight;
     }
-
     function refreshMsg(o) {
         var old = log.querySelector('.m[data-id="' + o.id + '"]');
         if(!old) return;
         var prevEl = old.previousElementSibling, prev = prevEl && prevEl.dataset.id ? data.msgs[prevEl.dataset.id] : null;
-        var el = msgEl(o, prev);
-        old.replaceWith(el);
+        old.replaceWith(msgEl(o, prev));
     }
 
     function msgEl(o, prev) {
-        // Messages from the same person within 5 minutes are grouped under one name, like Discord.
+        // Messages from the same person within 5 minutes are grouped under one name.
         var cont = prev && prev.uid === o.uid && !o.rp && o.time - prev.time < 300;
         var mine = o.uid === myId && !!keys[o.id];
-        var mention = me && o.uid !== myId && new RegExp('(^|\\s)@' + me.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s|$)', 'i').test(o.t);
         var d = document.createElement('div');
-        d.className = 'm' + (cont ? ' cont' : '') + (mine ? ' mine' : '') + (mention ? ' mention' : '');
+        d.className = 'm' + (cont ? ' cont' : '') + (mine ? ' mine' : '') + (o.uid !== myId && mentions(o.t) ? ' mention' : '');
         d.dataset.id = o.id;
         var reply = '';
         if(o.rp) {
             var r = data.msgs[o.rp];
-            reply = '<div class="reply" data-rp="' + esc(o.rp) + '">' + (r ? '<b>@' + esc(r.name) + '</b><span>' + esc(r.t || 'Picture') + '</span>' : '<span>Original message was deleted</span>') + '</div>';
+            reply = '<div class="reply">' + (r ? '<b>@' + esc(r.name) + '</b><span>' + esc(r.t || 'Picture') + '</span>' : '<span>Original message was deleted</span>') + '</div>';
         }
-        var rx = Object.keys(o.rx).map(function(e) {
-            return '<button data-e="' + e + '" class="' + (o.rx[e].indexOf(myId) !== -1 ? 'mine' : '') + '">' + e + '<span>' + o.rx[e].length + '</span></button>';
-        }).join('');
-        d.innerHTML = '<span class="ctm">' + clock(o.time) + '</span>' +
-            '<div class="av" style="background:' + color(o.uid) + '">' + esc(o.name.charAt(0).toUpperCase()) + '</div>' +
-            '<div class="b">' + reply + '<div class="h"><span class="nm" style="color:' + color(o.uid) + '">' + esc(o.name) + '</span><span class="tm">' + stamp(o.time) + '</span></div>' +
+        var rx = Object.keys(o.rx).map(function(e) { return '<button data-e="' + e + '" class="' + (o.rx[e].indexOf(myId) !== -1 ? 'mine' : '') + '">' + e + '<span>' + o.rx[e].length + '</span></button>'; }).join('');
+        d.innerHTML = '<span class="ctm">' + clock(o.time) + '</span>' + avHtml(o) +
+            '<div class="b">' + reply + '<div class="h">' + nameHtml(o) + '<span class="tm">' + stamp(o.time) + '</span></div>' +
             (o.t ? '<div class="tx">' + fmt(o.t) + (o.edited ? ' <span class="ed">(edited)</span>' : '') + '</div>' : '') +
             '<div class="rx">' + rx + '</div></div>' +
             '<div class="tools"><button class="re" title="Add reaction">&#9786;</button><button class="rp" title="Reply">&#8617;</button><button class="own ed2" title="Edit">&#9998;</button><button class="own del" title="Delete">&#128465;</button></div>';
         if(o.att) addPicture(d, o.att, o.uid === myId);
         if(o.rp) d.querySelector('.reply').onclick = function() { jumpTo(o.rp); };
-        d.querySelector('.nm').onclick = function() { mention2(o.name); };
+        d.querySelector('.nm').onclick = function(e) { showProfile(o.uid, e.target); };
+        d.querySelector('.av').onclick = function(e) { showProfile(o.uid, e.currentTarget); };
         d.querySelector('.re').onclick = function(e) { e.stopPropagation(); emojiMenu(d, o); };
         d.querySelector('.rp').onclick = function() { startReply(o); };
         d.querySelector('.ed2').onclick = function() { startEdit(d, o); };
@@ -490,16 +750,24 @@
     function addPicture(d, att, own) {
         var box = document.createElement('div');
         var body = d.querySelector('.b'), rx = d.querySelector('.rx');
-        if(att.expires && att.expires * 1000 < Date.now()) { box.className = 'pic gone'; box.textContent = 'Picture expired'; body.insertBefore(box, rx); return; }
-        box.className = 'pic' + (own ? '' : ' hide');
+        function gone() { box.className = 'pic gone'; box.textContent = 'Picture expired'; }
+        if(att.expires && att.expires * 1000 < Date.now()) { gone(); body.insertBefore(box, rx); return; }
+        box.className = 'pic' + (own || !settings.blur ? '' : ' hide');
         box.innerHTML = '<img alt="Picture" referrerpolicy="no-referrer"><div class="cover">Click to show picture</div>';
-        var img = box.querySelector('img');
-        img.onerror = function() { box.className = 'pic gone'; box.textContent = 'Picture expired'; };
+        var img = box.querySelector('img'), url = att.url;
+        img.onerror = gone;
         img.onload = function() { if(atBottom()) log.scrollTop = log.scrollHeight; };
-        img.src = att.url;
+        if(view.key) {
+            // DM pictures are encrypted too: download, decrypt, then show.
+            var key = view.key;
+            fetch(att.url).then(function(r) { if(!r.ok) throw 0; return r.arrayBuffer(); })
+                .then(function(b) { return decrypt(key, b); })
+                .then(function(b) { url = URL.createObjectURL(new Blob([b], {type: 'image/jpeg'})); img.src = url; })
+                .catch(gone);
+        } else img.src = url;
         box.onclick = function() {
             if(box.classList.contains('gone')) return;
-            if(box.classList.contains('hide')) box.classList.remove('hide'); else window.open(att.url, '_blank', 'noopener');
+            if(box.classList.contains('hide')) box.classList.remove('hide'); else window.open(url, '_blank', 'noopener');
         };
         body.insertBefore(box, rx);
     }
@@ -510,37 +778,78 @@
         el.scrollIntoView({block: 'center', behavior: 'smooth'});
         el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
     }
-    function mention2(name) { if(name === me) return; text.value = (text.value ? text.value.replace(/\s*$/, ' ') : '') + '@' + name.replace(/\s+/g, '') + ' '; text.focus(); }
 
     function emojiMenu(d, o) {
         closeMenus();
         var m = document.createElement('div');
         m.className = 'emojis';
-        m.innerHTML = EMOJIS.map(function(e) { return '<button data-e="' + e + '">' + e + '</button>'; }).join('');
-        m.querySelectorAll('button').forEach(function(b) { b.onclick = function(ev) { ev.stopPropagation(); closeMenus(); sendReact(o, b.dataset.e); }; });
+        m.innerHTML = EMOJIS.map(function(e) { return '<button data-e="' + e + '">' + e + '</button>'; }).join('') +
+            '<div class="more">Nitro reactions</div>' + NITRO_EMOJIS.map(function(e) { return '<button data-e="' + e + '"' + (nitro ? '' : ' class="locked" title="Get Nebula Nitro to use this"') + '>' + e + '</button>'; }).join('');
+        m.querySelectorAll('button').forEach(function(b) {
+            b.onclick = function(ev) {
+                ev.stopPropagation(); closeMenus();
+                if(b.classList.contains('locked')) { openSettings('nitro'); return; }
+                sendReact(o, b.dataset.e);
+            };
+        });
         d.appendChild(m);
     }
     function closeMenus() { document.querySelectorAll('.emojis').forEach(function(x) { x.remove(); }); }
-    document.addEventListener('click', closeMenus);
+    document.addEventListener('click', function(e) { closeMenus(); if(!e.target.closest('#pop') && !e.target.closest('.nm, .av, .mem')) closePop(); });
 
-    // ---------- Opening servers and channels ----------
+    // ---------- Profile popup ----------
+    function profileOf(uid) {
+        if(uid === myId) return myProfile();
+        var p = data && data.members[uid];
+        if(!p) { var d = dms.filter(function(x) { return x.uid === uid; })[0]; if(d) p = {uid: uid, name: d.name, pk: d.pk, c: d.c, nt: d.nt}; }
+        return p || null;
+    }
+    function showProfile(uid, anchor) {
+        var p = profileOf(uid);
+        if(!p) return;
+        var pop = $('pop'), self = uid === myId, blk = isBlocked(uid);
+        var canDm = !self && !blk && ident && p.pk;
+        pop.innerHTML = '<div class="banner" style="background:' + avColor(p) + '"></div><div class="in">' + avHtml(p, 'lg') +
+            '<h3>' + nameHtml(p) + '</h3>' + (p.st ? '<div class="about">' + esc(p.st) + '</div>' : '') +
+            (p.ab ? '<div class="about"><b>About me</b><br>' + esc(p.ab) + '</div>' : '') +
+            (self ? '<div class="acts"><button id="popedit">Edit profile</button></div>' :
+                '<div class="acts"><button id="popdm"' + (canDm ? '' : ' disabled') + '>Message</button><button class="alt" id="popblock">' + (blk ? 'Unblock' : 'Block') + '</button></div>' +
+                (!canDm && !blk ? '<small>' + (ident ? 'They need to send a message from a newer Nebula Cord before you can DM them.' : 'DMs need a secure (https) page.') + '</small>' : '')) +
+            '</div>';
+        var r = anchor.getBoundingClientRect();
+        pop.style.left = Math.min(window.innerWidth - 310, r.right + 10) + 'px';
+        pop.style.top = Math.max(10, Math.min(window.innerHeight - 330, r.top - 20)) + 'px';
+        pop.classList.add('open');
+        if(self) $('popedit').onclick = function() { closePop(); openSettings('profile'); };
+        else {
+            $('popdm').onclick = function() { closePop(); startDm(p); };
+            $('popblock').onclick = function() { closePop(); blk ? unblock(uid) : block(p); };
+        }
+    }
+    function closePop() { $('pop').classList.remove('open'); }
+
+    function block(p) {
+        if(!confirm('Block ' + p.name + '? You will not see their messages or DMs.')) return;
+        blocked.push({uid: p.uid, name: p.name}); save('cord_blocked', blocked);
+        if(cur.kind === 'dm' && cur.dm.uid === p.uid) { closeDm(p.uid); return; }
+        if(data) { Object.keys(data.order).forEach(function(c) { data.order[c] = data.order[c].filter(function(id) { var o = data.msgs[id]; return o && o.uid !== p.uid; }); }); renderLog(true); renderMembers(); }
+        toast(p.name + ' is blocked.');
+    }
+    function unblock(uid) { blocked = blocked.filter(function(b) { return b.uid !== uid; }); save('cord_blocked', blocked); toast('Unblocked. Reopen the channel to see their messages.'); }
+
+    // ---------- Opening servers, channels and DMs ----------
     var es = null, loadGen = 0;
-    function openServer(srv) {
-        cur.srv = srv;
-        cur.ch = 'general';
+    function startView(topics, enc) {
         loadGen++;
-        var gen = loadGen;
         if(es) { es.close(); es = null; }
+        view = {topics: topics, key: enc || null};
         resetData();
-        renderRail();
-        renderChannels();
-        renderMembers();
-        setHeader();
+        renderRail(); renderChannels(); renderMembers(); setHeader();
         log.innerHTML = welcome() + '<div class="sys">Loading messages...</div>';
         setStatus(false, 'Connecting...');
-        var topics = CHANNELS.map(function(c) { return topicOf(srv, c.id); }).join(',');
+        var gen = loadGen, list = Object.keys(topics).map(function(c) { return topics[c]; }).join(',');
         // One request for the last 12 hours of every channel, then one live connection for all of them.
-        fetch(SERVER + topics + '/json?poll=1&since=12h').then(function(r) {
+        return fetch(SERVER + list + '/json?poll=1&since=12h').then(function(r) {
             if(!r.ok) throw new Error('HTTP ' + r.status);
             return r.text();
         }).then(function(t) {
@@ -551,48 +860,150 @@
             if(gen === loadGen) toast('Could not load earlier messages. Your network might block ntfy.sh.');
         }).then(function() {
             if(gen !== loadGen) return;
-            renderLog();
-            markRead();
-            listen(topics, gen);
+            renderLog(); markRead(); renderMembers();
+            listen(list, gen);
         });
     }
-
-    function listen(topics, gen) {
+    // Live messages. If the connection drops, reconnect ourselves from the last message we have
+    // (the browser's own retry would reuse the old address and could miss messages in between).
+    function listen(list, gen, since) {
         if(gen !== loadGen) return;
         if(es) es.close();
-        es = new EventSource(SERVER + topics + '/sse' + (data.lastId ? '?since=' + encodeURIComponent(data.lastId) : ''));
+        since = data.lastId || since || String(Math.floor(Date.now() / 1000) - 10);
+        es = new EventSource(SERVER + list + '/sse?since=' + encodeURIComponent(since));
         var mine = es;
         es.onopen = function() { setStatus(true, 'Live'); };
         es.onmessage = function(e) { try { handle(JSON.parse(e.data), gen); } catch(err) {} };
         es.onerror = function() {
             if(mine !== es) return;
+            mine.close();
             setStatus(false, 'Reconnecting...');
-            if(es.readyState === 2) setTimeout(function() { listen(topics, gen); }, 5000);
+            setTimeout(function() { if(mine === es) listen(list, gen, since); }, 1500);
         };
+    }
+
+    function openServer(srv) {
+        cur = {kind: 'srv', srv: srv, dm: null, ch: 'general', chans: CHANNELS.map(function(c) { return c.id; })};
+        var topics = {};
+        CHANNELS.forEach(function(c) { topics[c.id] = PREFIX + srv.id + '-' + c.id; });
+        showComposer(true);
+        startView(topics);
+    }
+    function openHome() {
+        if(dms.length && ident) { openDm(dms[0]); return; }
+        loadGen++;
+        if(es) { es.close(); es = null; }
+        cur = {kind: 'home', srv: null, dm: null, ch: null, chans: []};
+        data = null; view = null;
+        renderRail(); renderChannels(); renderMembers(); setHeader();
+        showComposer(false);
+        log.innerHTML = '<div class="placeholder"><div class="big">&#128172;</div><b>No direct messages yet</b><div>Click someone\'s name or picture in a server, then press <b>Message</b>.<br>DMs are end-to-end encrypted: only the two of you can read them.</div></div>';
+        setStatus(true, '');
+    }
+    function openDm(d) {
+        if(!ident) { toast('DMs need a secure (https) page.'); return; }
+        dmCrypto(d.pk).then(function(c) {
+            cur = {kind: 'dm', srv: null, dm: d, ch: 'dm', chans: ['dm']};
+            d.unread = 0; saveDms();
+            showComposer(true);
+            startView({dm: c.topic}, c.key);
+        }).catch(function() { toast('Could not open that DM.'); });
     }
 
     function openChannel(ch) {
         cur.ch = ch;
-        cancelReply();
-        markRead();
-        renderChannels();
-        setHeader();
-        renderLog();
+        cancelReply(); markRead(); renderChannels(); setHeader(); renderLog();
         text.focus();
     }
     function markRead() {
+        if(!data || !cur.ch) return;
         data.unread[cur.ch] = 0;
         var ids = data.order[cur.ch], last = ids.length ? data.msgs[ids[ids.length - 1]] : null;
-        if(last) { lastSeen[topicOf(cur.srv, cur.ch)] = last.time; save('cord_seen', lastSeen); }
+        if(last) { lastSeen[view.topics[cur.ch]] = last.time; save('cord_seen', lastSeen); }
         renderChannels();
     }
     function setHeader() {
-        var c = CHANNELS.filter(function(x) { return x.id === cur.ch; })[0];
-        $('chname').textContent = cur.ch;
-        $('chtopic').textContent = c ? c.topic : '';
-        text.placeholder = 'Message #' + cur.ch;
+        if(cur.kind === 'srv') {
+            var c = CHANNELS.filter(function(x) { return x.id === cur.ch; })[0];
+            $('tophash').textContent = '#'; $('chname').textContent = cur.ch; $('chtopic').textContent = c ? c.topic : '';
+            text.placeholder = 'Message #' + cur.ch;
+            $('notice').textContent = 'Messages are public to anyone in this server and disappear after 12 hours (pictures after 3). Never share your real name, school, address, photos of yourself or passwords.';
+        } else if(cur.kind === 'dm') {
+            $('tophash').textContent = '@'; $('chname').textContent = cur.dm.name; $('chtopic').textContent = 'End-to-end encrypted';
+            text.placeholder = 'Message @' + cur.dm.name;
+            $('notice').textContent = 'Only you and ' + cur.dm.name + ' can read this. DMs disappear after 12 hours (pictures after 3). Never share your real name, school, address or passwords, even in DMs.';
+        } else {
+            $('tophash').textContent = '@'; $('chname').textContent = 'Direct Messages'; $('chtopic').textContent = '';
+        }
+        text.maxLength = maxLen();
+        updateCount();
     }
+    function showComposer(on) { $('composer').style.display = on ? '' : 'none'; }
     function setStatus(on, msg) { $('status').classList.toggle('on', on); $('stxt').textContent = msg; }
+
+    // ---------- DM list and the background listener ----------
+    // A second connection listens to your inbox (where DM requests arrive) and to all your DMs,
+    // so unread counts work while you are somewhere else.
+    function saveDms() { save('cord_dms', dms.map(function(d) { return {uid: d.uid, name: d.name, pk: d.pk, c: d.c, nt: d.nt, unread: d.unread || 0, inv: d.inv || 0}; })); }
+    function updateDm(uid, patch) { dms.forEach(function(d) { if(d.uid === uid) Object.assign(d, patch); }); saveDms(); }
+    function startDm(p) {
+        if(!p.pk) return;
+        var d = dms.filter(function(x) { return x.uid === p.uid; })[0];
+        if(!d) { d = {uid: p.uid, name: p.name, pk: p.pk, c: p.c, nt: p.nt, unread: 0}; dms.unshift(d); saveDms(); restartBg(); }
+        openDm(d);
+    }
+    function closeDm(uid) {
+        dms = dms.filter(function(d) { return d.uid !== uid; }); saveDms(); restartBg();
+        if(cur.kind === 'dm' && cur.dm.uid === uid) openHome(); else { renderChannels(); renderRail(); }
+    }
+    // The first message in a DM (and again every 6 hours) also drops a request in their inbox.
+    function sendDmRequest(d) {
+        if(d.inv && Date.now() - d.inv < 6 * 3600e3) return Promise.resolve();
+        return inboxOf(d.pk).then(function(inbox) {
+            return post(inbox, {v: 1, x: 'dm', u: myId, n: me, pk: ident.pub, c: profile.color, nt: nitro});
+        }).then(function() { d.inv = Date.now(); saveDms(); }).catch(function() {});
+    }
+
+    var bg = null, bgSeen = {}, bgTopics = {};
+    function restartBg() {
+        if(!ident) return;
+        if(bg) { bg.close(); bg = null; }
+        Promise.all([inboxOf(ident.pub)].concat(dms.map(function(d) { return dmCrypto(d.pk).then(function(c) { bgTopics[c.topic] = {d: d, key: c.key}; return c.topic; }); }))).then(function(list) {
+            bgTopics.__inbox = list[0];
+            var mine = bg = new EventSource(SERVER + list.join(',') + '/sse?since=12h');
+            bg.onmessage = function(e) { try { bgEvent(JSON.parse(e.data)); } catch(err) {} };
+            // Reconnect from the start of the 12 hours; messages already seen are skipped.
+            bg.onerror = function() { if(mine !== bg) return; mine.close(); setTimeout(function() { if(mine === bg) restartBg(); }, 3000); };
+        }).catch(function() {});
+    }
+    function bgEvent(ev) {
+        if(!ev || ev.event !== 'message' || bgSeen[ev.id]) return;
+        bgSeen[ev.id] = true;
+        var m;
+        try { m = JSON.parse(ev.message); } catch(e) { return; }
+        if(ev.topic === bgTopics.__inbox) {
+            // A DM request: add them to the DM list (unless blocked or DMs are turned off).
+            if(!m || m.x !== 'dm' || typeof m.pk !== 'string' || m.pk.length > 120 || !m.u || m.u === myId) return;
+            if(settings.dms === 'nobody' || isBlocked(String(m.u))) return;
+            var have = dms.filter(function(d) { return d.uid === String(m.u); })[0];
+            if(have) { if(have.pk !== m.pk) { have.pk = m.pk; saveDms(); restartBg(); } return; }
+            dms.unshift({uid: String(m.u).slice(0, 16), name: clean(String(m.n || 'Guest').slice(0, 20)), pk: m.pk, c: m.c, nt: !!m.nt, unread: 0});
+            saveDms(); restartBg(); renderRail(); if(cur.kind !== 'srv') renderChannels();
+            return;
+        }
+        var t = bgTopics[ev.topic];
+        if(!t || (cur.kind === 'dm' && view && view.topics.dm === ev.topic)) return;
+        if(!m || typeof m.e !== 'string' || ev.time <= (lastSeen[ev.topic] || 0)) return;
+        decrypt(t.key, unb64u(m.e)).then(function(b) {
+            var p = JSON.parse(new TextDecoder().decode(b));
+            if(!p || p.x || String(p.u) === myId || isBlocked(String(p.u))) return;
+            t.d.unread = (t.d.unread || 0) + 1;
+            lastSeen[ev.topic] = ev.time; save('cord_seen', lastSeen);
+            if(typeof p.n === 'string') t.d.name = clean(p.n.slice(0, 20));
+            saveDms(); renderRail(); if(cur.kind !== 'srv') renderChannels();
+            if(ev.time > Date.now() / 1000 - 30) sound();
+        }).catch(function() {});
+    }
 
     // ---------- Sending ----------
     var lastSent = 0;
@@ -604,17 +1015,38 @@
     }
     function post(topic, payload, blob) {
         var url = SERVER + topic, opts = {method: 'POST'};
+        var body = JSON.stringify(payload);
+        // ntfy turns anything over 4096 bytes into a file, so keep messages under that.
+        if(new TextEncoder().encode(body).length > 3900) return Promise.reject(new Error('That message is too long.'));
         if(blob) {
-            // The picture is the body; the message rides along in the address.
-            url += '?filename=picture.jpg&message=' + encodeURIComponent(JSON.stringify(payload));
+            url += '?filename=picture' + (view && view.key ? '.bin' : '.jpg') + '&message=' + encodeURIComponent(body);
             opts.body = new Blob([blob]);
-        } else opts.body = JSON.stringify(payload);
+        } else opts.body = body;
         return fetch(url, opts).then(function(r) {
             if(r.status === 429) throw new Error('Too many messages from this network. Wait a minute.');
             if(r.status === 413) throw new Error('That picture is too big.');
             if(!r.ok) throw new Error('Could not send (HTTP ' + r.status + ').');
             return r.json();
         });
+    }
+    // Post to the current view: DMs are encrypted first (text and picture).
+    function postView(ch, payload, blob) {
+        if(!view.key) return post(view.topics[ch], payload, blob);
+        var key = view.key;
+        return encrypt(key, new TextEncoder().encode(JSON.stringify(payload))).then(function(ct) {
+            var wrapped = {e: b64u(ct)};
+            if(!blob) return post(view.topics[ch], wrapped);
+            return blob.arrayBuffer().then(function(b) { return encrypt(key, b); }).then(function(eb) { return post(view.topics[ch], wrapped, eb); });
+        });
+    }
+    function basePayload() {
+        var p = {v: 1, n: me, u: myId};
+        if(ident) p.pk = ident.pub;
+        if(profile.color) p.c = profile.color;
+        if(profile.about) p.ab = profile.about;
+        if(profile.status) p.st = profile.status;
+        if(nitro) { p.nt = 1; if(profile.grad && profile.grad !== 'none') p.g = profile.grad; }
+        return p;
     }
 
     var replyTo = null, picked = null;
@@ -624,37 +1056,36 @@
         if(!t && !picked) return;
         if(!me) { askName(); return; }
         if(!cooldown()) return;
-        var s = secret(), blob = picked, rp = replyTo ? replyTo.id : null, topic = topicOf(cur.srv, cur.ch), gen = loadGen;
+        var s = secret(), blob = picked, rp = replyTo ? replyTo.id : null, ch = cur.ch, gen = loadGen, dm = cur.kind === 'dm' ? cur.dm : null;
         text.disabled = true;
         Promise.resolve().then(function() { return sha(s); }).then(function(k) {
-            var p = {v: 1, n: me, u: myId, k: k, t: clean(t.slice(0, MAX_LEN))};
+            var p = basePayload();
+            p.k = k; p.t = clean(t.slice(0, maxLen()));
             if(rp) p.rp = rp;
-            return post(topic, p, blob);
+            return postView(ch, p, blob);
         }).then(function(ev) {
             keys[ev.id] = {s: s, t: Date.now()};
             save('cord_keys', keys);
-            text.value = '';
+            text.value = ''; updateCount();
             cancelReply();
             if(blob) unpick();
+            if(dm) sendDmRequest(dm);
             return handle(ev, gen);
         }).catch(function(err) { toast(err.message || 'Could not send.'); })
           .then(function() { text.disabled = false; text.focus(); });
     });
+    function updateCount() { var l = text.value.length, mx = maxLen(); $('count').textContent = l > mx - 100 ? (mx - l) : ''; }
+    text.addEventListener('input', updateCount);
 
     function sendReact(o, e) {
         if(!me) { askName(); return; }
-        var on = !(o.rx[e] && o.rx[e].indexOf(myId) !== -1);
-        var gen = loadGen;
-        post(topicOf(cur.srv, o.ch), {v: 1, u: myId, x: 'react', id: o.id, e: e, on: on}).then(function(ev) { return handle(ev, gen); })
+        if(NITRO_EMOJIS.indexOf(e) !== -1 && !nitro && !(o.rx[e] && o.rx[e].indexOf(myId) !== -1)) { openSettings('nitro'); return; }
+        var on = !(o.rx[e] && o.rx[e].indexOf(myId) !== -1), gen = loadGen;
+        postView(o.ch, {v: 1, u: myId, x: 'react', id: o.id, e: e, on: on}).then(function(ev) { return handle(ev, gen); })
             .catch(function(err) { toast(err.message || 'Could not react.'); });
     }
 
-    function startReply(o) {
-        replyTo = o;
-        $('replyname').textContent = o.name;
-        $('replybar').classList.add('on');
-        text.focus();
-    }
+    function startReply(o) { replyTo = o; $('replyname').textContent = o.name; $('replybar').classList.add('on'); text.focus(); }
     function cancelReply() { replyTo = null; $('replybar').classList.remove('on'); }
     $('unreply').onclick = cancelReply;
 
@@ -665,7 +1096,7 @@
         var tx = d.querySelector('.tx');
         var box = document.createElement('form');
         box.className = 'editbox';
-        box.innerHTML = '<input type="text" maxlength="' + MAX_LEN + '"><small>escape to <a class="c">cancel</a> &bull; enter to <a class="s">save</a></small>';
+        box.innerHTML = '<input type="text" maxlength="' + maxLen() + '"><small>escape to <a class="c">cancel</a> &bull; enter to <a class="s">save</a></small>';
         var input = box.querySelector('input');
         input.value = o.t;
         if(tx) tx.style.display = 'none';
@@ -677,13 +1108,13 @@
         input.onkeydown = function(e) { if(e.key === 'Escape') close(); };
         box.onsubmit = function(e) {
             e.preventDefault();
-            var nt = clean(input.value.trim().slice(0, MAX_LEN));
+            var nt = clean(input.value.trim().slice(0, maxLen()));
             if(nt === o.t) { close(); return; }
             if(!nt && !o.att) { close(); removeMsg(o); return; }
             if(!cooldown()) return;
             var s2 = secret(), gen = loadGen;
             Promise.resolve().then(function() { return sha(s2); }).then(function(k2) {
-                return post(topicOf(cur.srv, o.ch), {v: 1, u: myId, x: 'edit', id: o.id, r: mine.s, k: k2, t: nt});
+                return postView(o.ch, {v: 1, u: myId, x: 'edit', id: o.id, r: mine.s, k: k2, t: nt});
             }).then(function(ev) {
                 keys[o.id] = {s: s2, t: mine.t};
                 save('cord_keys', keys);
@@ -691,20 +1122,18 @@
             }).catch(function(err) { toast(err.message || 'Could not edit.'); close(); });
         };
     }
-
     function removeMsg(o) {
         var mine = keys[o.id];
         if(!mine) { toast('You can only delete messages sent from this browser.'); return; }
         if(!confirm('Delete this message for everyone?')) return;
         var gen = loadGen;
-        post(topicOf(cur.srv, o.ch), {v: 1, u: myId, x: 'del', id: o.id, r: mine.s}).then(function(ev) { return handle(ev, gen); })
+        postView(o.ch, {v: 1, u: myId, x: 'del', id: o.id, r: mine.s}).then(function(ev) { return handle(ev, gen); })
             .catch(function(err) { toast(err.message || 'Could not delete.'); });
     }
-
-    // Up arrow in an empty box edits your last message, like Discord.
+    // Up arrow in an empty box edits your last message; Esc cancels a reply.
     text.addEventListener('keydown', function(e) {
         if(e.key === 'Escape' && replyTo) { cancelReply(); return; }
-        if(e.key !== 'ArrowUp' || text.value) return;
+        if(e.key !== 'ArrowUp' || text.value || !data) return;
         var ids = data.order[cur.ch];
         for(var i = ids.length - 1; i >= 0; i--) {
             var o = data.msgs[ids[i]];
@@ -717,21 +1146,22 @@
         return new Promise(function(resolve, reject) {
             var url = URL.createObjectURL(file), img = new Image();
             img.onload = function() {
-                var sc = Math.min(1, IMG_SIDE / Math.max(img.width, img.height));
+                var sc = Math.min(1, imgSide() / Math.max(img.width, img.height));
                 var c = document.createElement('canvas');
                 c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
                 var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
                 URL.revokeObjectURL(url);
-                (function tryQ(q) { c.toBlob(function(b) { if(!b) { reject(new Error('Could not read that picture.')); return; } if(b.size > IMG_MAX_BYTES && q > 0.4) tryQ(q - 0.15); else resolve(b); }, 'image/jpeg', q); })(0.82);
+                (function tryQ(q) { c.toBlob(function(b) { if(!b) { reject(new Error('Could not read that picture.')); return; } if(b.size > imgBytes() && q > 0.4) tryQ(q - 0.15); else resolve(b); }, 'image/jpeg', q); })(0.85);
             };
             img.onerror = function() { URL.revokeObjectURL(url); reject(new Error('That file is not a picture.')); };
             img.src = url;
         });
     }
     function pick(file) {
+        if(cur.kind === 'home') return;
         if(!file || !/^image\//.test(file.type)) { toast('Only pictures can be sent.'); return; }
         shrink(file).then(function(b) {
-            if(b.size > IMG_MAX_BYTES) { toast('That picture is too big.'); return; }
+            if(b.size > imgBytes()) { toast(nitro ? 'That picture is too big.' : 'That picture is too big. Nitro lets you send bigger ones.'); return; }
             picked = b;
             var pv = $('picimg'); if(pv.src) URL.revokeObjectURL(pv.src); pv.src = URL.createObjectURL(b);
             $('picbar').classList.add('on');
@@ -750,14 +1180,12 @@
     document.addEventListener('drop', function(e) { e.preventDefault(); var f = e.dataTransfer && e.dataTransfer.files[0]; if(f) pick(f); });
 
     // ---------- Servers: create, join, invite, leave ----------
-    // An invite code holds the server's id and name, so no server list has to be stored anywhere.
     function inviteOf(s) { return 'NC-' + btoa(unescape(encodeURIComponent(JSON.stringify({i: s.id, n: s.name})))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); }
     function parseInvite(code) {
         code = String(code || '').trim().replace(/^.*?(NC-)/, '$1');
         if(code.indexOf('NC-') !== 0) return null;
         try {
-            var b = code.slice(3).replace(/-/g, '+').replace(/_/g, '/');
-            var o = JSON.parse(decodeURIComponent(escape(atob(b))));
+            var o = JSON.parse(decodeURIComponent(escape(atob(code.slice(3).replace(/-/g, '+').replace(/_/g, '/')))));
             if(!/^[a-z0-9]{6,16}$/.test(o.i) || typeof o.n !== 'string') return null;
             return {id: o.i, name: clean(o.n.slice(0, 30)) || 'Server'};
         } catch(e) { return null; }
@@ -770,19 +1198,19 @@
         var s = {id: Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 8), name: n};
         servers.push(s); save('cord_servers', servers);
         $('addbox').classList.remove('open');
-        openServer(s);
-        showServer();
+        openServer(s); showServer();
     };
     $('join').onclick = function() {
         var s = parseInvite($('joincode').value);
         if(!s) { $('adderr').textContent = 'That invite code is not valid.'; return; }
-        if(s.id === MAIN.id) { $('addbox').classList.remove('open'); openServer(MAIN); return; }
+        $('addbox').classList.remove('open');
+        if(s.id === MAIN.id) { openServer(MAIN); return; }
         var have = servers.filter(function(x) { return x.id === s.id; })[0];
         if(!have) { servers.push(s); save('cord_servers', servers); have = s; }
-        $('addbox').classList.remove('open');
         openServer(have);
     };
     function showServer() {
+        if(cur.kind !== 'srv') return;
         $('srvboxname').textContent = cur.srv.name;
         $('invite').value = inviteOf(cur.srv);
         $('leave').style.display = cur.srv.main ? 'none' : '';
@@ -805,22 +1233,162 @@
 
     // ---------- Name ----------
     function askName() { $('nameinput').value = me; $('nameerr').textContent = ''; $('namebox').classList.add('open'); setTimeout(function() { $('nameinput').focus(); }, 30); }
+    function validName(n) { n = n.trim().replace(/\s+/g, ' '); if(n.length < 2) return 'Use at least 2 characters.'; if(clean(n) !== n) return 'Pick a different name.'; return ''; }
     function saveName() {
-        var n = $('nameinput').value.trim().replace(/\s+/g, ' ');
-        if(n.length < 2) { $('nameerr').textContent = 'Use at least 2 characters.'; return; }
-        if(clean(n) !== n) { $('nameerr').textContent = 'Pick a different name.'; return; }
+        var n = $('nameinput').value.trim().replace(/\s+/g, ' '), err = validName(n);
+        if(err) { $('nameerr').textContent = err; return; }
         me = n; localStorage.setItem('cord_name', me);
         $('namebox').classList.remove('open');
         showMe(); renderMembers(); text.focus();
     }
-    function showMe() { $('mename').textContent = me || 'Guest'; $('meav').firstChild.nodeValue = (me || '?').charAt(0).toUpperCase(); $('meav').style.background = color(myId); }
+    function showMe() {
+        var p = myProfile();
+        $('mename').innerHTML = nameHtml(p).replace('class="nm', 'class="nm-me');
+        $('mestatus').textContent = profile.status || (nitro ? 'Nebula Nitro' : 'Online');
+        var av = $('meav');
+        av.firstChild.nodeValue = (me || '?').charAt(0).toUpperCase();
+        av.style.background = avColor(p);
+        av.classList.toggle('nitro', nitro);
+    }
     $('namesave').onclick = saveName;
     $('nameinput').onkeydown = function(e) { if(e.key === 'Enter') saveName(); };
-    $('rename').onclick = askName;
+    $('mewho').onclick = function(e) { e.stopPropagation(); showProfile(myId, $('meav')); };
 
+    // ---------- Settings ----------
+    function applyLook() {
+        document.body.classList.toggle('t-midnight', settings.theme === 'midnight');
+        document.body.classList.toggle('t-light', settings.theme === 'light');
+        document.body.classList.toggle('fs-small', settings.size === 'small');
+        document.body.classList.toggle('fs-large', settings.size === 'large');
+        document.body.classList.toggle('compact', !!settings.compact);
+    }
+    function saveSettings() { save('cord_settings', settings); applyLook(); }
+    function saveProfile() { save('cord_profile', profile); showMe(); if(cur.kind === 'srv') renderMembers(); }
+
+    var page = 'account';
+    function openSettings(p) { closePop(); page = p || page; $('settings').classList.add('open'); renderSettings(); }
+    function closeSettings() { $('settings').classList.remove('open'); if(data) { renderLog(true); renderMembers(); } }
+    $('opensettings').onclick = function() { openSettings('account'); };
+    $('setclose').onclick = closeSettings;
+    document.addEventListener('keydown', function(e) { if(e.key === 'Escape' && $('settings').classList.contains('open')) closeSettings(); });
+    document.querySelectorAll('#setnav .it').forEach(function(el) { el.onclick = function() { page = el.dataset.p; renderSettings(); }; });
+
+    function toggleHtml(id, title, sub, on) { return '<div class="toggle"><div><b>' + title + '</b><small>' + sub + '</small></div><label class="sx"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><span></span></label></div>'; }
+    function optsHtml(name, list, val) { return '<div class="opts">' + list.map(function(o) { return '<label class="opt' + (o[0] === val ? ' on' : '') + '"><input type="radio" name="' + name + '" value="' + o[0] + '"' + (o[0] === val ? ' checked' : '') + '><div><b>' + o[1] + '</b>' + (o[2] ? '<div class="note" style="margin:0">' + o[2] + '</div>' : '') + '</div></label>'; }).join('') + '</div>'; }
+    function onRadio(name, fn) { document.querySelectorAll('input[name="' + name + '"]').forEach(function(r) { r.onchange = function() { fn(r.value); renderSettings(); }; }); }
+
+    function renderSettings() {
+        document.querySelectorAll('#setnav .it').forEach(function(el) { el.classList.toggle('on', el.dataset.p === page); });
+        var box = $('setpage'), p = myProfile(), h = '';
+        if(page === 'account') {
+            h = '<h1>My Account</h1><div class="preview">' + avHtml(p, 'lg') + '<div><div class="nmp">' + nameHtml(p) + '</div><div class="note">' + (nitro ? 'Nebula Nitro member' : 'Free account') + '</div></div></div>' +
+                '<h4>Nickname</h4><div class="code"><input type="text" id="s-name" maxlength="20" value="' + esc(me) + '"><button class="btn" id="s-namesave">Save</button></div><div class="err" id="s-nameerr"></div>' +
+                '<div class="note">Don\'t use your real name. Your account only lives in this browser: if you clear your browser data you start fresh.</div>';
+        } else if(page === 'profile') {
+            h = '<h1>Profile</h1><div class="preview">' + avHtml(p, 'lg') + '<div><div class="nmp">' + nameHtml(p) + '</div><div class="note">' + esc(profile.status || 'No status') + '</div></div></div>' +
+                '<h4>Avatar color</h4><div class="swatches">' + ['', ].concat(COLORS).map(function(c) { return '<div class="sw' + (profile.color === c ? ' on' : '') + '" data-c="' + c + '" title="' + (c || 'Automatic') + '" style="background:' + (c || 'conic-gradient(#ed4245,#f0b232,#23a55a,#00a8fc,#7c5cff,#ed4245)') + '"></div>'; }).join('') + '</div>' +
+                '<h4>Name style ' + (nitro ? '' : '<span class="nb">N</span> Nitro') + '</h4><div class="swatches">' + Object.keys(NAME_GRADIENTS).map(function(g) { return '<div class="sw' + (profile.grad === g ? ' on' : '') + (nitro || g === 'none' ? '' : ' locked') + '" data-g="' + g + '" title="' + g + '" style="background:' + (NAME_GRADIENTS[g] || '#80848e') + '"></div>'; }).join('') + '</div>' +
+                '<h4>Custom status</h4><input type="text" id="s-status" maxlength="60" placeholder="What are you up to?" value="' + esc(profile.status) + '">' +
+                '<h4>About me</h4><textarea id="s-about" maxlength="190" placeholder="Say something about yourself (no personal info)">' + esc(profile.about) + '</textarea>' +
+                '<div class="row" style="max-width:200px"><button class="btn" id="s-profsave">Save profile</button></div>' +
+                '<div class="note">Your profile is sent with each message you post, so people see it after your next message.</div>';
+        } else if(page === 'privacy') {
+            h = '<h1>Privacy &amp; Safety</h1><h4>Who can DM you</h4>' + optsHtml('s-dms', [['everyone', 'Everyone', 'Anyone who sees you in a server can message you.'], ['nobody', 'Nobody', 'New DM requests are ignored. DMs you already have keep working.']], settings.dms) +
+                toggleHtml('s-blur', 'Blur pictures', 'Pictures from other people stay blurred until you click them.', settings.blur) +
+                '<h4>Blocked users</h4>' + (blocked.length ? blocked.map(function(b) { return '<div class="blk"><b>' + esc(b.name) + '</b><button class="btn alt" data-uid="' + esc(b.uid) + '">Unblock</button></div>'; }).join('') : '<div class="note">You haven\'t blocked anyone. Click someone\'s name and press Block.</div>') +
+                '<div class="note" style="margin-top:16px">DMs are end-to-end encrypted: the key to read them only exists in your and their browser. Server channels are public to anyone with the server\'s invite code.</div>';
+        } else if(page === 'appearance') {
+            h = '<h1>Appearance</h1><h4>Theme</h4>' + optsHtml('s-theme', [['dark', 'Dark'], ['midnight', 'Midnight', 'Pure black'], ['light', 'Light']], settings.theme) +
+                '<h4>Text size</h4>' + optsHtml('s-size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']], settings.size) +
+                toggleHtml('s-compact', 'Compact mode', 'Less space between messages.', settings.compact);
+        } else if(page === 'notifications') {
+            h = '<h1>Notifications</h1>' + toggleHtml('s-sound', 'Sounds', 'Play a sound when someone @mentions you or sends you a DM.', settings.sound) +
+                '<div class="row" style="max-width:200px"><button class="btn alt" id="s-test">Test sound</button></div>';
+        } else if(page === 'reset') {
+            h = '<h1>Reset Nebula Cord</h1><div class="note">This deletes your nickname, profile, Nitro unlock, DM list, DM keys, servers and settings from this browser. Old DMs can\'t be read again after this.</div><div class="row" style="max-width:240px"><button class="btn red" id="s-reset">Reset everything</button></div>';
+        } else if(page === 'nitro') {
+            var perks = '<div class="perks">' + [
+                ['&#127752;', 'Gradient name', 'Pick a color gradient for your name.'],
+                ['&#128142;', 'Nitro badge', 'A badge next to your name and a glowing avatar ring.'],
+                ['&#128221;', 'Longer messages', 'Up to 1000 characters instead of 400.'],
+                ['&#128444;', 'Bigger pictures', 'Send 2048px pictures up to 6 MB (free: 1280px, 2 MB).'],
+                ['&#128526;', '12 more reactions', 'Extra emoji reactions only Nitro members can add.'],
+                ['&#128150;', 'Support Nebula', 'Helps keep Nebula-OS running.']
+            ].map(function(x) { return '<div class="perk"><i>' + x[0] + '</i><b>' + x[1] + '</b>' + x[2] + '</div>'; }).join('') + '</div>';
+            h = '<div class="nitro-hero"><h2>NEBULA NITRO</h2><p>Stand out in every server and DM.</p><div class="price">' + NITRO_PRICE + ' one-time</div></div>' + perks +
+                (nitro ? '<div class="have"><b>&#10024; You have Nebula Nitro.</b> Thanks for supporting Nebula! Pick a name style in <a href="#" id="s-goprof" style="color:#8ab4ff">Profile</a>.</div>' :
+                '<div class="buy"><a class="qr" href="' + NITRO_PAY_URL + '" target="_blank" rel="noopener"><img src="' + NITRO_QR + '" alt="QR code to pay ' + NITRO_PRICE + ' to ' + NITRO_CASHTAG + ' on Cash App"></a>' +
+                    '<ol><li>Scan the QR code with your phone, or <a href="' + NITRO_PAY_URL + '" target="_blank" rel="noopener">open Cash App</a>.</li><li>Send <b>' + NITRO_PRICE + '</b> to <b>' + NITRO_CASHTAG + '</b> with the note <b>Nitro</b>.</li>' +
+                    '<li>Send your payment screenshot on <a href="' + NITRO_DISCORD + '" target="_blank" rel="noopener">Discord</a> to get your Nitro code.</li><li>Type the code below.</li></ol></div>' +
+                '<h4>Nitro code</h4><div class="code"><input type="text" id="s-code" placeholder="NITRO-XXXX-XXXX" autocomplete="off" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="s-redeem">Redeem</button></div><div class="err" id="s-codeerr"></div>');
+        }
+        box.innerHTML = h;
+        // Wire up the page.
+        if(page === 'account') {
+            $('s-namesave').onclick = function() {
+                var n = $('s-name').value.trim().replace(/\s+/g, ' '), err = validName(n);
+                $('s-nameerr').textContent = err; if(err) return;
+                me = n; localStorage.setItem('cord_name', me); showMe(); renderSettings(); toast('Nickname saved');
+            };
+        }
+        if(page === 'profile') {
+            box.querySelectorAll('.sw[data-c]').forEach(function(s) { s.onclick = function() { profile.color = s.dataset.c; saveProfile(); renderSettings(); }; });
+            box.querySelectorAll('.sw[data-g]').forEach(function(s) { s.onclick = function() { if(s.classList.contains('locked')) { page = 'nitro'; renderSettings(); return; } profile.grad = s.dataset.g; saveProfile(); renderSettings(); }; });
+            $('s-profsave').onclick = function() {
+                profile.status = clean($('s-status').value.trim().slice(0, 60));
+                profile.about = clean($('s-about').value.trim().slice(0, 190));
+                saveProfile(); renderSettings(); toast('Profile saved');
+            };
+        }
+        if(page === 'privacy') {
+            onRadio('s-dms', function(v) { settings.dms = v; saveSettings(); });
+            $('s-blur').onchange = function() { settings.blur = this.checked; saveSettings(); };
+            box.querySelectorAll('.blk button').forEach(function(b) { b.onclick = function() { unblock(b.dataset.uid); renderSettings(); }; });
+        }
+        if(page === 'appearance') {
+            onRadio('s-theme', function(v) { settings.theme = v; saveSettings(); });
+            onRadio('s-size', function(v) { settings.size = v; saveSettings(); });
+            $('s-compact').onchange = function() { settings.compact = this.checked; saveSettings(); };
+        }
+        if(page === 'notifications') {
+            $('s-sound').onchange = function() { settings.sound = this.checked; saveSettings(); };
+            $('s-test').onclick = function() { var s = settings.sound; settings.sound = true; sound(); settings.sound = s; };
+        }
+        if(page === 'reset') {
+            $('s-reset').onclick = function() {
+                if(!confirm('Reset Nebula Cord in this browser? This cannot be undone.')) return;
+                Object.keys(localStorage).forEach(function(k) { if(/^cord_/.test(k)) localStorage.removeItem(k); });
+                location.reload();
+            };
+        }
+        if(page === 'nitro') {
+            if(nitro) $('s-goprof').onclick = function(e) { e.preventDefault(); page = 'profile'; renderSettings(); };
+            else {
+                var redeem = function() {
+                    var code = $('s-code').value.trim().toUpperCase();
+                    if(!code) return;
+                    sha(code).then(function(hh) {
+                        if(NITRO_CODE_HASHES.indexOf(hh) === -1) { $('s-codeerr').textContent = 'That code is not valid.'; return; }
+                        save('cord_nitro', {h: hh, t: Date.now()});
+                        nitro = true; showMe(); setHeader(); renderSettings(); toast('Welcome to Nebula Nitro!');
+                    });
+                };
+                $('s-redeem').onclick = redeem;
+                $('s-code').onkeydown = function(e) { if(e.key === 'Enter') redeem(); };
+            }
+        }
+    }
+
+    // ---------- Start ----------
+    nitro = isNitro();
+    applyLook();
     showMe();
     if(!me) askName();
-    openServer(MAIN);
+    initIdentity().then(function() {
+        showMe();
+        restartBg();
+        openServer(MAIN);
+    });
 })();
 </script>
 </body>
