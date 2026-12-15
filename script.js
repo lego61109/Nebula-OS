@@ -229,9 +229,9 @@ var STORE_CATALOG = {
         description: 'Nebula Music: search and play songs (30-second previews for free, full songs with Nebula Premium), with trending playlists for every genre.'
     },
     'chat': {
-        title: 'Global Chat', subtitle: 'Talk to everyone on Nebula', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '12 KB', age: '13+',
+        title: 'Nebula Cord', subtitle: 'Servers, DMs and chat', category: 'Apps', developer: 'Nebula-OS', version: '3.0', size: '120 KB', age: '13+',
         path: 'script/Apps/Chat/index.html', icon: 'script/Apps/Chat/icon.svg',
-        description: 'A free public chat room for everyone using Nebula-OS. Pick a nickname and start talking. Messages are public and disappear after 12 hours, so never share personal info. Click someone\'s name to hide their messages.'
+        description: 'Chat with everyone on Nebula-OS. Join the Nebula server or make your own with channels, roles, moderators and Nebula Bot (support tickets, anti-raid, blocked words, /ban /kick /timeout /warn). Encrypted DMs and Nebula Nitro too. Messages disappear after 12 hours, so never share personal info.'
     },
     'files': {
         title: 'Nebula Play', subtitle: 'Your own games', category: 'Games', developer: 'Nebula-OS', version: '4.0', size: '2 KB', age: '12+',
