@@ -12,7 +12,32 @@
 <body>
 <button id="load">Load turtle in about:blank</button>
 <script>
-  const turtleUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Florida_Box_Turtle_Digon3a.jpg/800px-Florida_Box_Turtle_Digon3a.jpg";
+  const turtleSvg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260">
+      <ellipse cx="200" cy="230" rx="170" ry="18" fill="#000" opacity="0.15"/>
+      <!-- legs -->
+      <ellipse cx="90"  cy="200" rx="28" ry="18" fill="#6fae57"/>
+      <ellipse cx="310" cy="200" rx="28" ry="18" fill="#6fae57"/>
+      <ellipse cx="130" cy="220" rx="26" ry="16" fill="#6fae57"/>
+      <ellipse cx="270" cy="220" rx="26" ry="16" fill="#6fae57"/>
+      <!-- tail -->
+      <path d="M345,180 q25,-5 35,10 q-20,5 -35,-10z" fill="#6fae57"/>
+      <!-- head -->
+      <ellipse cx="60" cy="150" rx="40" ry="32" fill="#8bc26a"/>
+      <circle cx="42" cy="140" r="4" fill="#0b2e13"/>
+      <path d="M22,155 q10,8 22,2" stroke="#0b2e13" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <!-- shell -->
+      <path d="M100,180 Q200,30 320,180 Z" fill="#3d7a2a"/>
+      <path d="M100,180 Q200,30 320,180" fill="none" stroke="#214d16" stroke-width="4"/>
+      <!-- shell plates -->
+      <path d="M210,70 L170,130 L210,170 L250,130 Z" fill="#4e9a37" stroke="#214d16" stroke-width="2"/>
+      <path d="M170,130 L130,170 L210,170 Z" fill="#5aae40" stroke="#214d16" stroke-width="2"/>
+      <path d="M250,130 L290,170 L210,170 Z" fill="#5aae40" stroke="#214d16" stroke-width="2"/>
+      <path d="M210,70 L170,130 L140,100 Z" fill="#5aae40" stroke="#214d16" stroke-width="2"/>
+      <path d="M210,70 L250,130 L280,100 Z" fill="#5aae40" stroke="#214d16" stroke-width="2"/>
+    </svg>
+  `;
+  const turtleUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(turtleSvg);
 
   document.getElementById("load").addEventListener("click", () => {
     const win = window.open("about:blank", "_blank");
@@ -27,7 +52,7 @@
       <head><title>Turtle</title>
         <style>
           body { margin: 0; display: grid; place-items: center; min-height: 100vh; background: #111; }
-          img { max-width: 100%; max-height: 100vh; }
+          img { max-width: 90vw; max-height: 90vh; }
         </style>
       </head>
       <body><img src="${turtleUrl}" alt="A turtle"></body>
