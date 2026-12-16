@@ -131,6 +131,7 @@
     .m .ctm { position: absolute; left: 16px; width: 40px; text-align: center; font-size: 11px; color: var(--faint); top: 6px; display: none; }
     .m.cont:hover .ctm { display: block; }
     .m .tx { color: var(--text); line-height: 1.375; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .m .tx a { color: #00a8fc; text-decoration: none; } .m .tx a:hover { text-decoration: underline; }
     .m .tx .at { background: rgba(124,92,255,.3); color: #c9bcff; border-radius: 3px; padding: 0 2px; font-weight: 500; }
     body.t-light .m .tx .at { color: #4a2fd0; }
     .m .ed { font-size: 11px; color: var(--faint); }
@@ -673,6 +674,8 @@
     function fmt(t) { return esc(t).replace(/(^|\s)@([^\s@]{1,20})/g, function(m, sp, n) { return sp + '<span class="at">@' + n + '</span>'; }); }
     function isBlocked(uid) { return blocked.some(function(b) { return b.uid === uid; }); }
     function rid() { return Math.random().toString(36).slice(2, 8); }
+    // Only Nebula Bot's links are clickable (bot messages are signed by staff).
+    function linkify(h) { return h.replace(/https:\/\/[^\s<"']+/g, function(u) { return '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>'; }); }
     function now() { return Math.floor(Date.now() / 1000); }
     function durText(sec) {
         var u = [[31536000, 'year'], [604800, 'week'], [86400, 'day'], [3600, 'hour'], [60, 'minute'], [1, 'second']];
@@ -1309,7 +1312,7 @@
         var role = cur.kind === 'srv' && !o.bot ? topRole(o.uid, false) : null;
         d.innerHTML = '<span class="ctm">' + clock(o.time) + '</span>' + (o.bot ? '<div class="av botav">&#129302;</div>' : avHtml(p)) +
             '<div class="b">' + reply + '<div class="h">' + nameHtml(p) + (o.bot ? '<span class="bot">BOT</span>' : '') + (role ? '<span class="tag" style="background:' + (isColor(role.color) ? role.color : '#4e5058') + '">' + esc(role.name) + '</span>' : '') + '<span class="tm"' + (o.bot ? ' title="Sent for ' + esc(person(o.uid).name) + '"' : '') + '>' + stamp(o.time) + '</span>' + (data.pins[o.id] ? '<span class="pin">&#128204; pinned</span>' : '') + '</div>' +
-            (o.t ? '<div class="tx">' + fmt(o.t) + (o.edited ? ' <span class="ed">(edited)</span>' : '') + '</div>' : '') +
+            (o.t ? '<div class="tx">' + (o.bot ? linkify(fmt(o.t)) : fmt(o.t)) + (o.edited ? ' <span class="ed">(edited)</span>' : '') + '</div>' : '') +
             (o.panel ? '<div class="embed"><b>' + esc(o.panel.ti) + '</b><div>' + esc(o.panel.de) + '</div><button class="btn tkbtn">&#127915; Open a ticket</button></div>' : '') +
             '<div class="rx">' + rx + '</div></div>' +
             '<div class="tools"><button class="re" title="Add reaction">&#9786;</button><button class="rp" title="Reply">&#8617;</button>' +
@@ -1493,6 +1496,28 @@
         if(panel) p.panel = panel;
         return sendAction(ch, p);
     }
+    // ---------- Link bot: on the Nebula server, Nebula Bot posts a fresh Nebula-OS link every 5 hours ----------
+    // Bot messages have to be signed by staff, so it runs in the browser of whoever is staff and has Chat open.
+    // Owner goes first, then admins, then mods; everyone checks again before posting so only one link goes out.
+    var LINK_BASE = 'https://cdn.jsdelivr.net/gh/lego61109/Nebula-OS@main/nebula.svg?', LINK_EVERY = 5 * 3600, LINK_MARK = '\uD83D\uDD17 New Nebula link: ', linkTimer = null;
+    function linkCh() { var c = chanById('general') || chanList().filter(function(x) { return !x.ro; })[0]; return c && c.id; }
+    function lastLink() {
+        var t = 0;
+        Object.keys(data.msgs).forEach(function(id) { var o = data.msgs[id]; if(o.bot && o.t.indexOf(LINK_MARK) === 0 && o.time > t) t = o.time; });
+        return t;
+    }
+    function randLetters(n) { var a = 'abcdefghijklmnopqrstuvwxyz0123456789', s = '', r = crypto.getRandomValues(new Uint8Array(n)); for(var i = 0; i < n; i++) s += a[r[i] % a.length]; return s; }
+    function scheduleLinkBot(gen) {
+        clearTimeout(linkTimer);
+        if(gen !== loadGen || cur.kind !== 'srv' || !cur.srv.main || !isStaff(myId)) return;
+        var wait = Math.max(0, lastLink() + LINK_EVERY - now()) * 1000 + (isOwner(myId) ? 300 : can(myId, 'admin') ? 2500 + Math.random() * 2500 : 5500 + Math.random() * 4000);
+        linkTimer = setTimeout(function() {
+            if(gen !== loadGen) return;
+            var ch = linkCh();
+            if(!ch || now() - lastLink() < LINK_EVERY - 60) return scheduleLinkBot(gen);
+            botSay(ch, LINK_MARK + LINK_BASE + randLetters(8)).catch(function() {}).then(function() { setTimeout(function() { scheduleLinkBot(gen); }, 5000); });
+        }, Math.min(wait, 2147483000));
+    }
     function ephemeral(t) {
         var d = document.createElement('div');
         d.className = 'eph';
@@ -1604,6 +1629,7 @@
             listen(gen);
             keepRecordsAlive(gen);
             if(isOwner(myId)) scheduleFold();
+            scheduleLinkBot(gen);
             checkKicked();
         });
     }

@@ -234,6 +234,11 @@ var STORE_CATALOG = {
         path: 'script/Apps/Chat/index.html', icon: 'script/Apps/Chat/icon.svg',
         description: 'Chat with everyone on Nebula-OS. Join the Nebula server or make your own with channels, roles, moderators and Nebula Bot (support tickets, anti-raid, blocked words, /ban /kick /timeout /warn). Encrypted DMs and Nebula Nitro too. Messages disappear after 12 hours, so never share personal info.'
     },
+    'typer': {
+        title: 'Code Typer', subtitle: 'Look like a hacker', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '12 KB', age: '4+',
+        path: 'script/Apps/Typer/index.html', icon: 'script/Apps/Typer/icon.svg',
+        description: 'Mash any key and it types endless real-looking HTML, CSS and JavaScript in a code editor. Turn on Auto-type and it types for you, forever.'
+    },
     'files': {
         title: 'Nebula Play', subtitle: 'Your own games', category: 'Games', developer: 'Nebula-OS', version: '4.0', size: '2 KB', age: '12+',
         path: 'script/Apps/Ps5/index.html', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-OeL_be7RFaoHi3PswkuAR5XcMgBNRDynsg&s', allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; encrypted-media; keyboard-map; pointer-lock',

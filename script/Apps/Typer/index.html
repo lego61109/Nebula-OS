@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Typer</title>
+<style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #1e1e1e; color: #d4d4d4; font-family: Consolas, 'Cascadia Code', 'Fira Code', Menlo, monospace; overflow: hidden; }
+    #top { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #252526; border-bottom: 1px solid #333; font: 13px system-ui, sans-serif; user-select: none; }
+    #tab { display: flex; align-items: center; gap: 6px; background: #1e1e1e; padding: 0 12px; height: 100%; border-top: 2px solid #7b2ff7; color: #fff; }
+    #tab b { color: #e44d26; font-size: 11px; }
+    #top .sp { flex: 1; }
+    button, select { background: #3c3c3c; color: #ddd; border: 1px solid #555; border-radius: 4px; padding: 4px 10px; font: 12px system-ui, sans-serif; cursor: pointer; }
+    button.on { background: linear-gradient(90deg, #7b2ff7, #1e88e5); color: #fff; border-color: transparent; }
+    #ed { position: absolute; top: 36px; bottom: 22px; left: 0; right: 0; overflow: hidden; display: flex; font-size: 14px; line-height: 20px; }
+    #nums { width: 56px; text-align: right; padding-right: 14px; color: #6e7681; flex: none; white-space: pre; }
+    #code { flex: 1; white-space: pre; overflow: hidden; }
+    #wrap { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 0; }
+    .t { color: #569cd6; } .a { color: #9cdcfe; } .s { color: #ce9178; } .c { color: #6a9955; } .p { color: #808080; } .k { color: #c586c0; } .f { color: #dcdcaa; } .n { color: #b5cea8; } .x { color: #d7ba7d; }
+    #cur { display: inline-block; width: 2px; height: 18px; background: #aeafad; vertical-align: -4px; animation: bl 1s steps(1) infinite; }
+    @keyframes bl { 50% { opacity: 0; } }
+    #status { position: absolute; bottom: 0; left: 0; right: 0; height: 22px; background: linear-gradient(90deg, #7b2ff7, #1e88e5); color: #fff; font: 12px system-ui, sans-serif; display: flex; align-items: center; gap: 18px; padding: 0 10px; user-select: none; }
+    #status .sp { flex: 1; }
+    #hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #252526ee; border: 1px solid #444; border-radius: 10px; padding: 18px 26px; text-align: center; font: 14px system-ui, sans-serif; color: #ccc; pointer-events: none; transition: opacity .4s; }
+    #hint h2 { margin: 0 0 6px; font-size: 18px; background: linear-gradient(90deg, #b388ff, #64b5f6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+</style>
+</head>
+<body>
+<div id="top">
+    <div id="tab"><b>&lt;/&gt;</b> <span id="fname">index.html</span></div>
+    <div class="sp"></div>
+    <label style="color:#aaa">Speed</label>
+    <select id="speed"><option value="2">Slow</option><option value="5" selected>Normal</option><option value="12">Fast</option><option value="40">Hacker</option></select>
+    <button id="auto" title="Types by itself (A)">&#9654; Auto-type</button>
+    <button id="clear" title="Start a new file">New file</button>
+</div>
+<div id="ed"><div id="nums"></div><div id="code"></div></div>
+<div id="status"><span>&#9673; main</span><span id="pos">Ln 1, Col 1</span><span class="sp"></span><span id="cnt">0 chars</span><span>UTF-8</span><span>HTML</span></div>
+<div id="hint"><h2>Code Typer</h2>Mash any key and it types real-looking HTML forever.<br>Or press <b>Auto-type</b> and sit back.</div>
+<script>
+(function() {
+    var codeEl = document.getElementById('code'), numsEl = document.getElementById('nums'), edEl = document.getElementById('ed');
+    // Tokens to type: [text, class]. The generator refills the queue forever.
+    var queue = [], lines = [[]], lineNo = 1, total = 0, depth = 0, files = 0;
+    function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+    function rint(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+    var WORDS = 'nebula stellar orbit galaxy quantum pixel vector shadow matrix cosmic signal fusion vortex photon nova cyber echo prism neon pulse'.split(' ');
+    var TEXT = ['Welcome to the dashboard', 'Loading user data...', 'Sign in to continue', 'All systems online', 'Deploying build', 'Encrypting connection', 'Syncing with server', 'Access granted', 'Firewall active', 'Compiling shaders', 'Fetching packets', 'Session restored'];
+    var TAGS = ['div', 'section', 'article', 'nav', 'header', 'main', 'aside', 'footer', 'ul', 'form'];
+    var LEAF = ['h1', 'h2', 'h3', 'p', 'span', 'button', 'a', 'label', 'li', 'strong'];
+    var ATTRS = ['class', 'id', 'data-id', 'role', 'aria-label', 'title'];
+    var JS = [
+        function() { var v = pick(WORDS); return [['const ', 'k'], [v, 'a'], [' = ', 'p'], ['document', 'a'], ['.', 'p'], ['querySelector', 'f'], ['(', 'p'], ["'#" + pick(WORDS) + "-" + rint(1, 99) + "'", 's'], [');', 'p']]; },
+        function() { return [['for ', 'k'], ['(', 'p'], ['let ', 'k'], ['i', 'a'], [' = ', 'p'], ['0', 'n'], ['; ', 'p'], ['i', 'a'], [' < ', 'p'], [String(rint(8, 512)), 'n'], ['; ', 'p'], ['i', 'a'], ['++) {', 'p']]; },
+        function() { return [['  await ', 'k'], ['fetch', 'f'], ['(', 'p'], ["'/api/" + pick(WORDS) + "/" + rint(100, 999) + "'", 's'], [');', 'p']]; },
+        function() { return [['  ', 'p'], [pick(WORDS), 'a'], ['.', 'p'], ['addEventListener', 'f'], ['(', 'p'], ["'" + pick(['click', 'load', 'keydown', 'resize', 'scroll']) + "'", 's'], [', () => ', 'p'], [pick(WORDS) + 'Handler', 'f'], ['());', 'p']]; },
+        function() { return [['}', 'p']]; },
+        function() { return [['console', 'a'], ['.', 'p'], ['log', 'f'], ['(', 'p'], ["'" + pick(TEXT) + "'", 's'], [');', 'p']]; },
+        function() { return [['function ', 'k'], [pick(WORDS) + pick(['Init', 'Sync', 'Render', 'Decode', 'Boot']), 'f'], ['(', 'p'], ['data', 'a'], [') { ', 'p'], ['return ', 'k'], ['data', 'a'], ['.', 'p'], ['map', 'f'], ['(', 'p'], ['x', 'a'], [' => ', 'p'], ['x', 'a'], [' * ', 'p'], [String(rint(2, 64)), 'n'], ['); }', 'p']]; }
+    ];
+    var CSS = [
+        function() { return [['.' + pick(WORDS) + '-' + pick(['card', 'grid', 'panel', 'btn', 'nav']), 'x'], [' {', 'p']]; },
+        function() {
+            var hex = function() { return '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0'); }, px = function() { return rint(1, 48) + 'px'; };
+            var P = {display: function() { return pick(['flex', 'grid', 'block', 'inline-flex']); }, position: function() { return pick(['absolute', 'relative', 'fixed', 'sticky']); },
+                color: hex, background: hex, padding: function() { return px() + ' ' + px(); }, margin: function() { return px() + ' auto'; }, 'border-radius': px,
+                transition: function() { return 'all .' + rint(1, 9) + 's ease'; }, 'box-shadow': function() { return '0 0 ' + rint(4, 30) + 'px ' + hex(); }, gap: px, 'z-index': function() { return String(rint(1, 999)); }};
+            var k = pick(Object.keys(P));
+            return [['  ' + k, 'a'], [': ', 'p'], [P[k](), /^#/.test(k) ? 's' : 'n'], [';', 'p']];
+        },
+        function() { return [['}', 'p']]; }
+    ];
+    function ind() { return '  '.repeat(depth); }
+    function attr() { var a = pick(ATTRS); return [[' ' + a, 'a'], ['=', 'p'], ['"' + (a === 'aria-label' || a === 'title' ? pick(TEXT) : pick(WORDS) + '-' + pick(WORDS)) + '"', 's']]; }
+    function push(toks) { toks.forEach(function(t) { queue.push(t); }); queue.push(['\n', '']); }
+    function block() {
+        var r = Math.random();
+        if(r < 0.08) { push([[ind(), ''], ['<!-- ' + pick(['TODO: ', 'FIXME: ', 'NOTE: ', '']) + pick(TEXT).toLowerCase() + ' -->', 'c']]); return; }
+        if(r < 0.16 && depth < 6) {   // inline script
+            push([[ind(), ''], ['<', 'p'], ['script', 't'], ['>', 'p']]);
+            for(var i = rint(3, 8); i--;) push([[ind() + '  ', '']].concat(pick(JS)()));
+            push([[ind(), ''], ['</', 'p'], ['script', 't'], ['>', 'p']]); return;
+        }
+        if(r < 0.22 && depth < 6) {   // style block
+            push([[ind(), ''], ['<', 'p'], ['style', 't'], ['>', 'p']]);
+            for(var j = rint(2, 4); j--;) { push([[ind() + '  ', '']].concat(CSS[0]())); for(var q = rint(2, 4); q--;) push([[ind() + '  ', '']].concat(CSS[1]())); push([[ind() + '  ', '']].concat(CSS[2]())); }
+            push([[ind(), ''], ['</', 'p'], ['style', 't'], ['>', 'p']]); return;
+        }
+        if(r < 0.5 && depth < 7) {    // container with children
+            var tag = pick(TAGS);
+            push([[ind(), ''], ['<', 'p'], [tag, 't']].concat(attr(), Math.random() < 0.4 ? attr() : [], [['>', 'p']]));
+            depth++;
+            for(var k = rint(1, 4); k--;) block();
+            depth--;
+            push([[ind(), ''], ['</', 'p'], [tag, 't'], ['>', 'p']]); return;
+        }
+        if(r < 0.6) { push([[ind(), ''], ['<', 'p'], ['img', 't'], [' src', 'a'], ['=', 'p'], ['"assets/' + pick(WORDS) + '_' + rint(1, 99) + '.png"', 's'], [' alt', 'a'], ['=', 'p'], ['"' + pick(WORDS) + '"', 's'], [' />', 'p']]); return; }
+        if(r < 0.68) { push([[ind(), ''], ['<', 'p'], ['input', 't'], [' type', 'a'], ['=', 'p'], ['"' + pick(['text', 'password', 'email', 'range', 'checkbox']) + '"', 's']].concat(attr(), [[' />', 'p']])); return; }
+        var leaf = pick(LEAF);
+        push([[ind(), ''], ['<', 'p'], [leaf, 't']].concat(Math.random() < 0.7 ? attr() : [], [['>', 'p'], [pick(TEXT), ''], ['</', 'p'], [leaf, 't'], ['>', 'p']]));
+    }
+    function header() {
+        depth = 0;
+        push([['<!DOCTYPE html>', 'p']]);
+        push([['<', 'p'], ['html', 't'], [' lang', 'a'], ['=', 'p'], ['"en"', 's'], ['>', 'p']]);
+        push([['<', 'p'], ['head', 't'], ['>', 'p']]);
+        push([['  <', 'p'], ['meta', 't'], [' charset', 'a'], ['=', 'p'], ['"UTF-8"', 's'], ['>', 'p']]);
+        push([['  <', 'p'], ['title', 't'], ['>', 'p'], [pick(WORDS).toUpperCase() + ' // ' + pick(TEXT), ''], ['</', 'p'], ['title', 't'], ['>', 'p']]);
+        push([['</', 'p'], ['head', 't'], ['>', 'p']]);
+        push([['<', 'p'], ['body', 't'], ['>', 'p']]);
+        depth = 1;
+    }
+    function refill() { if(!queue.length && !lines.length) header(); while(queue.length < 400) block(); }
+
+    // Typed characters, kept as lines of [text, class] pieces. Old lines are dropped so it can run forever.
+    var MAX_LINES = 400, pending = '', pendingCls = '';
+    function typeChars(n) {
+        for(var i = 0; i < n; i++) {
+            if(!pending) {
+                if(!queue.length) refill();
+                var tok = queue.shift(); pending = tok[0]; pendingCls = tok[1];
+                if(!pending) continue;
+            }
+            var ch = pending[0]; pending = pending.slice(1); total++;
+            if(ch === '\n') { lines.push([]); lineNo++; if(lines.length > MAX_LINES) lines.shift(); continue; }
+            var L = lines[lines.length - 1], last = L[L.length - 1];
+            if(last && last[1] === pendingCls) last[0] += ch; else L.push([ch, pendingCls]);
+            // a space run counts as one key press, it feels nicer
+            if(ch === ' ' && pending[0] === ' ') i--;
+        }
+        draw();
+    }
+    function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    var drawQueued = false;
+    function draw() {
+        if(drawQueued) return; drawQueued = true;
+        requestAnimationFrame(function() {
+            drawQueued = false;
+            var rows = Math.ceil(edEl.clientHeight / 20) + 1, start = Math.max(0, lines.length - rows), html = '', nums = '';
+            for(var i = start; i < lines.length; i++) {
+                html += lines[i].map(function(p) { return p[1] ? '<span class="' + p[1] + '">' + esc(p[0]) + '</span>' : esc(p[0]); }).join('') + (i === lines.length - 1 ? '<span id="cur"></span>' : '') + '\n';
+                nums += (lineNo - (lines.length - 1 - i)) + '\n';
+            }
+            codeEl.innerHTML = html; numsEl.textContent = nums;
+            var L = lines[lines.length - 1], col = L.reduce(function(a, p) { return a + p[0].length; }, 0) + 1;
+            document.getElementById('pos').textContent = 'Ln ' + lineNo + ', Col ' + col;
+            document.getElementById('cnt').textContent = total.toLocaleString() + ' chars';
+        });
+    }
+    function hideHint() { var h = document.getElementById('hint'); if(h) { h.style.opacity = 0; setTimeout(function() { h.remove(); }, 400); } }
+
+    document.addEventListener('keydown', function(e) {
+        if(e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
+        e.preventDefault();
+        hideHint();
+        if(e.key === 'Escape' && auto) return toggleAuto();
+        typeChars(rint(2, 5));
+    });
+    document.getElementById('ed').addEventListener('pointerdown', function() { hideHint(); typeChars(rint(2, 5)); });
+
+    var auto = null, autoBtn = document.getElementById('auto'), speedSel = document.getElementById('speed');
+    function toggleAuto() {
+        hideHint();
+        if(auto) { clearInterval(auto); auto = null; autoBtn.classList.remove('on'); autoBtn.innerHTML = '&#9654; Auto-type'; return; }
+        auto = setInterval(function() { var s = +speedSel.value; typeChars(Math.max(1, Math.round(s * (0.4 + Math.random() * 1.2)))); }, 40);
+        autoBtn.classList.add('on'); autoBtn.innerHTML = '&#10074;&#10074; Stop';
+    }
+    autoBtn.onclick = function() { toggleAuto(); autoBtn.blur(); };
+    speedSel.onchange = function() { speedSel.blur(); };
+    document.getElementById('clear').onclick = function() {
+        this.blur(); files++;
+        queue = []; lines = [[]]; lineNo = 1; total = 0; pending = '';
+        document.getElementById('fname').textContent = pick(['index', 'app', 'dashboard', 'login', pick(WORDS)]) + (files ? '-' + files : '') + '.html';
+        header(); draw();
+    };
+    window.addEventListener('resize', draw);
+    header(); draw();
+    window.focus();
+})();
+</script>
+</body>
+</html>
