@@ -10,6 +10,7 @@
     window.trayHTML = function () {
         return '<div class="tb-tray">' +
             '<span class="tb-tray-btn" id="tb-btn-hidden" title="Show hidden icons" onclick="toggleTrayFlyout(\'hidden\', event)"><i class="fas fa-chevron-up"></i></span>' +
+            '<span class="tb-tray-btn" id="tb-btn-people" title="Who\'s online" onclick="toggleTrayFlyout(\'people\', event)"><i class="fas fa-users"></i><span id="tb-people-n"></span></span>' +
             '<span class="tb-tray-btn tb-lang" id="tb-btn-lang" title="Input language" onclick="toggleTrayFlyout(\'lang\', event)"><span id="tb-lang-1"></span><span id="tb-lang-2"></span></span>' +
             '<span class="tb-tray-btn" id="tb-btn-quick" title="Quick settings" onclick="toggleTrayFlyout(\'quick\', event)"><i id="tb-ico-net" class="fas fa-wifi"></i><i id="tb-ico-vol" class="fas fa-volume-high"></i><i id="tb-ico-bat" class="fas fa-battery-three-quarters"></i></span>' +
             '<span class="tb-tray-btn tb-clock" id="tb-btn-cal" title="Calendar" onclick="toggleTrayFlyout(\'cal\', event)"><span id="tb-time"></span><span id="tb-date"></span></span>' +
@@ -65,6 +66,9 @@
     function fpsShown() { var f = document.getElementById('fps-counter'); return f && f.style.display !== 'none'; }
     if (cfg.hideFps) { var f0 = document.getElementById('fps-counter'); if (f0) f0.style.display = 'none'; }
     var RENDER = {}, AFTER = {};
+    // Other files add their own flyouts (online.js: who's online).
+    window.trayRegister = function (type, render, after) { RENDER[type] = render; if (after) AFTER[type] = after; };
+    window.trayRerender = function (type) { if (flyType === type) { flyEl().innerHTML = RENDER[type](); if (AFTER[type]) AFTER[type](); } };
     RENDER.hidden = function () {
         var items = [
             ['fa-gauge-high', fpsShown() ? 'Hide FPS counter' : 'Show FPS counter', 'trayAction(\'fps\')'],

@@ -962,3 +962,18 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 .acc-btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 .acc-recrow { display: flex; gap: 10px; align-items: center; justify-content: space-between; font-size: 13px; color: #ddd; }
 .acc-recrow .acc-btn { padding: 6px 12px; font-size: 13px; }
+
+/* Taskbar: who's online */
+#tb-btn-people i { font-size: 13px; }
+#tb-people-n { font-size: 12px; min-width: 6px; }
+#tb-fly.tb-fly-people { width: 300px; }
+.tbp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; }
+.tbp-head span { background: #23a55a; color: #fff; font-weight: 700; font-size: 12px; padding: 2px 9px; border-radius: 10px; }
+.tbp-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; }
+.tbp-row { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 6px; font-size: 13px; }
+.tbp-row:hover { background: rgba(255,255,255,0.06); }
+.tbp-av { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; color: #fff; flex-shrink: 0; }
+.tbp-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbp-name small { color: #999; }
+.tbp-dot { width: 8px; height: 8px; border-radius: 50%; background: #23a55a; box-shadow: 0 0 6px #23a55a; }
+.tbp-note { color: #aaa; font-size: 12px; padding: 4px 0 8px; }

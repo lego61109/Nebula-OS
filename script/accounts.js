@@ -6,7 +6,7 @@
 (function () {
     var REG = 'nebula_accounts';            // {list: [{id, name, color, salt, hash, made}], active: id|null}
     var BOX = 'nebula_acct_data_';          // + account id (or 'guest'): that account's packed data
-    var SHARED = ['nebula_premium_v1', 'cord_nitro'];
+    var SHARED = ['nebula_premium_v1', 'cord_nitro', 'nebula_stats_total'];
     var COLORS = ['#7c5cff', '#e74c3c', '#2ecc71', '#f39c12', '#1abc9c', '#e84393', '#3498db', '#d35400'];
     var MAX = 10;
 
@@ -283,7 +283,7 @@
             var a = null;
             (p ? hashPw(p, salt) : Promise.resolve(null)).then(function (h) {
                 a = {id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: n,
-                     color: COLORS[reg().list.length % COLORS.length], salt: h ? salt : null, hash: h, made: Date.now()};
+                     color: COLORS[Math.floor(Math.random() * COLORS.length)], salt: h ? salt : null, hash: h, made: Date.now()};
                 return h ? makeRec(a) : null;
             }).then(function (code) {
                 busy = false;
@@ -423,6 +423,9 @@
                 return makeRec(a).then(function (code) { saveReg(r); return {ok: true, code: code}; });
             });
         },
+        // For the sign-up counter (online.js): the signed-in account's id, its look, and whether it was counted yet.
+        who: function () { var a = me().a; return a ? {id: a.id, name: a.name, color: a.color, counted: !!a.counted} : null; },
+        markCounted: function () { var x = me(); if (x.a && !x.a.counted) { x.a.counted = true; saveReg(x.r); } return {ok: true}; },
         lock: function () { setTimeout(window.nebulaLock, 50); return {ok: true}; },
         signOut: function () { setTimeout(function () { nebulaLock(); setTimeout(function () { showPanel(); }, 50); }, 50); return {ok: true}; },
         // {old, confirm: name}
