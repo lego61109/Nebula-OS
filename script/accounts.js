@@ -1,4 +1,4 @@
-// Nebula accounts: free sign-in on the lock screen.
+// Nebula accounts: free sign-in on the lock screen. Signing in (or up) is required to use the desktop.
 // Accounts live in this browser only. Each account keeps its own desktop, apps, settings,
 // chat identity and app data: the signed-in account's data sits in the normal storage keys,
 // everyone else's is packed into one storage entry per account and swapped in at sign-in.
@@ -82,20 +82,20 @@
         var r = reg();
         chosen = id !== undefined ? id : r.active;
         if (chosen && !byId(r, chosen)) chosen = null;
-        drawSignIn();
+        if (!chosen && r.list.length) chosen = r.list[0].id;   // signing in is required: no Guest
+        if (!r.list.length) drawCreate(); else drawSignIn();
         document.getElementById('lock-screen').classList.add('acc-open');
     }
     function hidePanel() { document.getElementById('lock-screen').classList.remove('acc-open'); }
 
-    function drawOthers() {
+    function drawOthers(onSignUp) {
         var r = reg();
         var h = '';
         r.list.forEach(function (a) {
             if (a.id === chosen) return;
             h += '<button class="acc-pick" data-id="' + a.id + '">' + avatar(a, 'sm') + '<span>' + esc(a.name) + '</span></button>';
         });
-        if (chosen) h += '<button class="acc-pick" data-id="">' + avatar(null, 'sm') + '<span>Guest</span></button>';
-        if (r.list.length < MAX) h += '<button class="acc-pick acc-add"><div class="acc-av sm add"><i class="fas fa-plus"></i></div><span>Create account</span></button>';
+        if (!onSignUp && r.list.length < MAX) h += '<button class="acc-pick acc-add"><div class="acc-av sm add"><i class="fas fa-plus"></i></div><span>Sign up</span></button>';
         var box = panel.querySelector('.acc-others');
         box.innerHTML = h;
         box.querySelectorAll('.acc-pick').forEach(function (b) {
@@ -111,7 +111,7 @@
             (needPw
                 ? '<form class="acc-row"><input type="password" class="acc-in" placeholder="Password" autocomplete="current-password" maxlength="64"><button class="acc-go" title="Sign in"><i class="fas fa-arrow-right"></i></button></form>'
                 : '<form class="acc-row"><button class="acc-btn">Sign in</button></form>') +
-            '<div class="acc-msg">' + (a ? '' : 'Guest has its own desktop. Anyone can use it.') + '</div>';
+            '<div class="acc-msg"></div>';
         var f = main.querySelector('form');
         f.onsubmit = function (e) { e.preventDefault(); signIn(a, needPw ? main.querySelector('.acc-in').value : ''); };
         var inp = main.querySelector('.acc-in');
@@ -160,15 +160,16 @@
         var r = reg();
         var fromGuest = !r.active;
         var main = panel.querySelector('.acc-main');
-        main.innerHTML = '<div class="acc-av lg add"><i class="fas fa-user-plus"></i></div><div class="acc-name">Create a free account</div>' +
+        var hasAny = r.list.length > 0;
+        main.innerHTML = '<div class="acc-av lg add"><i class="fas fa-user-plus"></i></div><div class="acc-name">Sign up</div>' +
             '<form class="acc-form">' +
             '<input class="acc-in" id="acc-n" placeholder="Name" maxlength="20" autocomplete="off">' +
             '<input class="acc-in" id="acc-p" type="password" placeholder="Password (optional)" maxlength="64" autocomplete="new-password">' +
             '<input class="acc-in" id="acc-p2" type="password" placeholder="Type the password again" maxlength="64" autocomplete="new-password">' +
             (fromGuest ? '<label class="acc-chk"><input type="checkbox" id="acc-keep" checked> Keep my current desktop, apps and settings</label>' : '') +
-            '<div class="acc-row2"><button type="button" class="acc-btn ghost" id="acc-cancel">Cancel</button><button class="acc-btn">Create</button></div>' +
-            '</form><div class="acc-msg">Accounts are free and saved in this browser only.</div>';
-        main.querySelector('#acc-cancel').onclick = drawSignIn;
+            '<div class="acc-row2">' + (hasAny ? '<button type="button" class="acc-btn ghost" id="acc-cancel">I have an account</button>' : '') + '<button class="acc-btn">Sign up</button></div>' +
+            '</form><div class="acc-msg">' + (hasAny ? 'Accounts are free and saved in this browser only.' : 'Make a free account to use Nebula. It is saved in this browser only.') + '</div>';
+        if (hasAny) main.querySelector('#acc-cancel').onclick = function () { if (!chosen) chosen = reg().list[0].id; drawSignIn(); };
         main.querySelector('form').onsubmit = function (e) {
             e.preventDefault();
             var n = main.querySelector('#acc-n').value.trim().replace(/\s+/g, ' ');
@@ -178,6 +179,7 @@
             if (/^guest$/i.test(n) || reg().list.some(function (x) { return x.name.toLowerCase() === n.toLowerCase(); })) return msg('That name is taken. Pick another.', true);
             if (p && p.length < 4) return msg('Use at least 4 characters, or leave the password empty.', true);
             if (p !== p2) return msg('The two passwords are different.', true);
+            if (reg().list.length >= MAX) return msg('This browser already has ' + MAX + ' accounts.', true);
             if (busy) return; busy = true; msg('Creating…');
             var salt = newSalt();
             (p ? hashPw(p, salt) : Promise.resolve(null)).then(function (h) {
@@ -194,26 +196,25 @@
             }).catch(function () { busy = false; msg('Accounts do not work in this browser.', true); });
         };
         setTimeout(function () { main.querySelector('#acc-n').focus(); }, 50);
-        drawOthers();
+        drawOthers(true);
     }
 
     // ---------- lock screen: click opens the sign-in panel ----------
     window.unlockSystem = function () {
-        var r = reg();
-        if (!r.list.length && !r.active) { realUnlock.apply(window, arguments); drawStartUser(); return; }   // no accounts yet: as before
-        showPanel();
+        showPanel();   // always sign in (or sign up) first
     };
     window.nebulaShowSignIn = showPanel;
 
-    // A "Create a free account" button on the lock screen while nobody has one yet.
+    // A hint on the lock screen: click to sign in, or to sign up if this browser has no account yet.
     function lockButton() {
-        var old = document.getElementById('acc-lockbtn'); if (old) old.remove();
-        if (reg().list.length) return;
-        var b = document.createElement('button');
-        b.id = 'acc-lockbtn';
-        b.innerHTML = '<i class="fas fa-user-plus"></i> Create a free account';
-        b.onclick = function (e) { e.stopPropagation(); if (!panel) build(); chosen = null; drawCreate(); document.getElementById('lock-screen').classList.add('acc-open'); };
-        document.getElementById('lock-screen').appendChild(b);
+        var b = document.getElementById('acc-lockbtn');
+        if (!b) {
+            b = document.createElement('button');
+            b.id = 'acc-lockbtn';
+            b.onclick = function (e) { e.stopPropagation(); showPanel(); };
+            document.getElementById('lock-screen').appendChild(b);
+        }
+        b.innerHTML = reg().list.length ? '<i class="fas fa-right-to-bracket"></i> Sign in' : '<i class="fas fa-user-plus"></i> Sign up (free)';
     }
 
     // ---------- start menu: who is signed in, and the power menu ----------
@@ -249,8 +250,8 @@
         pop = document.createElement('div');
         pop.id = 'acc-pop';
         var items = isUser
-            ? [['fa-lock', 'Lock', 'lock'], ['fa-right-from-bracket', a ? 'Sign out' : 'Switch account', 'out'], ['fa-user-gear', a ? 'Account settings' : 'Create a free account', 'settings']]
-            : [['fa-lock', 'Lock', 'lock'], ['fa-right-from-bracket', a ? 'Sign out' : 'Switch account', 'out'], ['fa-rotate-right', 'Restart', 'restart']];
+            ? [['fa-lock', 'Lock', 'lock'], ['fa-right-from-bracket', a ? 'Sign out' : 'Sign in', 'out'], ['fa-user-gear', a ? 'Account settings' : 'Sign up', 'settings']]
+            : [['fa-lock', 'Lock', 'lock'], ['fa-right-from-bracket', a ? 'Sign out' : 'Sign in', 'out'], ['fa-rotate-right', 'Restart', 'restart']];
         pop.innerHTML = (isUser ? '<div class="acc-pop-head">' + avatar(a, 'sm') + '<div><b>' + (a ? esc(a.name) : 'Guest') + '</b><small>' + (a ? (a.hash ? 'Password on' : 'No password') : 'Not signed in') + '</small></div></div>' : '') +
             items.map(function (it) { return '<button data-k="' + it[2] + '"><i class="fas ' + it[0] + ' fa-fw"></i> ' + it[1] + '</button>'; }).join('');
         pop.addEventListener('click', function (e) {
@@ -258,9 +259,9 @@
             var b = e.target.closest('button'); if (!b) return;
             var k = b.dataset.k;
             if (k === 'lock') nebulaLock();
-            else if (k === 'out') { nebulaLock(); setTimeout(function () { showPanel(r.list.length ? (r.active || (r.list[0] && r.list[0].id)) : null); if (!r.list.length) drawCreate(); }, 50); }
+            else if (k === 'out') { nebulaLock(); setTimeout(function () { showPanel(); }, 50); }
             else if (k === 'restart') location.reload();
-            else if (k === 'settings') { closePower(); closeStart(); if (a) openSettings(); else { nebulaLock(); setTimeout(function () { showPanel(null); drawCreate(); }, 50); } }
+            else if (k === 'settings') { closePower(); closeStart(); if (a) openSettings(); else { nebulaLock(); setTimeout(function () { showPanel(); drawCreate(); }, 50); } }
         });
         document.getElementById('start-menu').appendChild(pop);
         pop.style.left = isUser ? '20px' : 'auto';
