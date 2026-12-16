@@ -81,7 +81,8 @@
         <div class="row"><input type="email" id="mail" placeholder="you@example.com" maxlength="120" autocomplete="email"><button id="saveMail">Save email</button></div>
         <div class="row hidden" id="mailBtns"><button class="ghost" id="testMail">Send a test email</button><button class="ghost" id="rmMail">Remove email</button></div>
         <div class="msg" id="mMail"></div>
-        <p class="help">Emails are sent by FormSubmit (formsubmit.co), a free email service, so your address is shared with it. The first email asks you to click <b>Activate Form</b>; do that once so Nebula can email you.</p>
+        <p class="help">Emails are sent by EmailJS (emailjs.com), a free email service, so your address is shared with it. Nebula sends a welcome email when you save it; if it arrives, you're all set.</p>
+        <p class="help hidden" id="mailOff">Email isn't switched on in this Nebula-OS yet. You can save your address now; use your recovery code until email works.</p>
     </div>
 
     <div class="card">
@@ -141,7 +142,8 @@
             $('stCode').textContent = !i.hasPassword ? 'Not needed' : i.hasCode ? 'On' : 'None';
             $('stCode').className = 'st' + (i.hasCode ? ' on' : i.hasPassword ? ' warn' : '');
             $('newCode').disabled = !i.hasPassword;
-            $('stMail').textContent = !i.email ? 'None' : i.emailReady ? 'On' : 'Not activated';
+            $('mailOff').classList.toggle('hidden', !!i.mailOn);
+            $('stMail').textContent = !i.email ? 'None' : i.emailReady ? 'On' : 'Not tested';
             $('stMail').className = 'st' + (i.email && i.emailReady ? ' on' : i.email ? ' warn' : '');
             $('mailNow').classList.toggle('hidden', !i.email);
             $('mailAddr').textContent = i.email;
@@ -198,7 +200,6 @@
 
     function mailResult(r, savedText) {
         if(r.sent || r.ok && r.sent === undefined) say('mMail', savedText + ' Check your inbox.', 'good');
-        else if(r.activate) say('mMail', 'Almost done: FormSubmit sent an email to that address with an "Activate Form" button. Click it, then press "Send a test email" here to check it works.', '');
         else say('mMail', (r.message || 'The email could not be sent.') + ' You can try "Send a test email" later.', 'bad');
     }
     $('saveMail').onclick = function() {
@@ -216,7 +217,6 @@
         call('testEmail').then(function(r) {
             busy(b, false);
             if(r && r.ok) say('mMail', 'Test email sent. Check your inbox (and spam).', 'good');
-            else if(r && r.activate) say('mMail', 'Not activated yet. Find the "Activate Form" email from FormSubmit, click the button in it, then try again.', 'bad');
             else say('mMail', (r && r.message) || 'Could not send.', 'bad');
             return draw();
         }).catch(function(e) { busy(b, false); err('mMail')(e); });

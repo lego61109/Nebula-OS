@@ -73,29 +73,30 @@
     }
 
     // ---------- recovery email ----------
-    // Nebula has no mail server, so emails go through FormSubmit (formsubmit.co), a free service
-    // that needs no sign-up. The first email to an address asks its owner to click "Activate Form";
-    // after that, Nebula can email them. Only a one-time reset code is emailed (it expires in 30
-    // minutes); the real recovery code is never stored as text, so it can't be sent.
-    var MAIL_URL = 'https://formsubmit.co/ajax/';
+    // Nebula has no mail server, so emails are sent with EmailJS (emailjs.com, free tier) through
+    // the owner's EmailJS account. Its template uses {{to_email}}, {{subject}} and {{message}}.
+    // The public key is meant to be public. Only a one-time reset code is emailed (it expires in
+    // 30 minutes); the real recovery code is never stored as text, so it can't be sent.
+    var EMAILJS = {service: 'service_3aanvqm', template: '', publicKey: ''};
     var RESET_MIN = 30;
+    function mailReady() { return !!(EMAILJS.service && EMAILJS.template && EMAILJS.publicKey); }
     function okEmail(e) { return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e); }
     function maskEmail(e) {
         var p = String(e || '').split('@'); if (p.length !== 2) return '';
         return p[0].charAt(0) + (p[0].length > 2 ? '•••' : '•') + p[0].slice(-1) + '@' + p[1];
     }
-    // Resolves to {ok: true} or {ok: false, activate: bool, message}.
+    // Resolves to {ok: true} or {ok: false, message}.
     function sendMail(to, subject, text) {
-        return fetch(MAIL_URL + encodeURIComponent(to), {
-            method: 'POST', referrerPolicy: 'origin',
-            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-            body: JSON.stringify({_subject: subject, _template: 'box', _captcha: 'false', message: text})
-        }).then(function (r) { return r.json().catch(function () { return {success: r.ok ? 'true' : 'false'}; }); })
-          .then(function (j) {
-              var ok = j && (j.success === true || j.success === 'true');
-              var m = (j && j.message) || '';
-              return ok ? {ok: true} : {ok: false, activate: /activat/i.test(m), message: m || 'The email service said no.'};
-          }, function () { return {ok: false, message: 'Could not reach the email service. Check the internet connection.'}; });
+        if (!mailReady()) return Promise.resolve({ok: false, message: 'Email is not set up yet on this Nebula-OS.'});
+        return fetch('https://api.emailjs.com/api/v1.0/email/send', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({service_id: EMAILJS.service, template_id: EMAILJS.template, user_id: EMAILJS.publicKey,
+                                  template_params: {to_email: to, subject: subject, message: text}})
+        }).then(function (r) {
+            return r.text().then(function (t) {
+                return r.ok ? {ok: true} : {ok: false, message: 'The email service said: ' + (t || ('error ' + r.status)).slice(0, 200)};
+            });
+        }, function () { return {ok: false, message: 'Could not reach the email service. Check the internet connection.'}; });
     }
     function newResetCode() {
         var a = new Uint8Array(8); crypto.getRandomValues(a);
@@ -280,7 +281,6 @@
             emailResetCode(a.id).then(function (res) {
                 mb.disabled = false;
                 if (res.ok) msg('Sent! Check your inbox (and spam) for a code like ABCD-EFGH. It expires in ' + RESET_MIN + ' minutes.');
-                else if (res.activate) msg('This email address was never activated, so the email could not be sent. Look for an "Activate Form" email from FormSubmit, click it, then try again.', true);
                 else msg(res.message, true);
                 main.querySelector('#acc-rc').focus();
             });
@@ -463,7 +463,7 @@
         info: function () {
             var a = me().a; if (!a) return null;
             return {name: a.name, color: a.color, made: a.made, hasPassword: !!a.hash, hasCode: !!a.rhash,
-                    email: a.email || '', emailReady: !!a.emailOk, count: reg().list.length};
+                    email: a.email || '', emailReady: !!a.emailOk, mailOn: mailReady(), count: reg().list.length};
         },
         rename: function (arg) {
             var n = String(arg && arg.name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
@@ -493,7 +493,7 @@
                 return makeRec(a).then(function (code) { saveReg(r); return {ok: true, code: code}; });
             });
         },
-        // {old, email}: save it and send a welcome email (which also asks FormSubmit to activate it).
+        // {old, email}: save it and send a welcome email.
         setEmail: function (arg) {
             var e = String(arg && arg.email || '').trim();
             if (!okEmail(e)) return Promise.resolve(fail('That doesn\'t look like an email address.'));
