@@ -907,7 +907,7 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 #lock-screen.acc-open #acc-login { display: flex; animation: accIn .35s ease; }
 #lock-screen.acc-open #lock-ui, #lock-screen.acc-open #acc-lockbtn { display: none; }
 @keyframes accIn { from { opacity: 0; } to { opacity: 1; } }
-.acc-main { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(340px, 90vw); }
+.acc-main { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(380px, 90vw); }
 .acc-av { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #fff; background: #555; flex-shrink: 0; }
 .acc-av.lg { width: 150px; height: 150px; font-size: 64px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
 .acc-av.sm { width: 36px; height: 36px; font-size: 16px; }
@@ -952,3 +952,14 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 #acc-dlg h3 { text-align: center; margin: 6px 0 8px; font-weight: 600; }
 #acc-dlg label { font-size: 12px; color: #aaa; margin-top: 4px; }
 #acc-dlg .acc-chk { color: #ddd; }
+
+/* Accounts: recovery codes */
+.acc-link { background: none; border: none; color: #9fdcff; font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; padding: 2px; }
+.acc-code { display: flex; gap: 8px; align-items: center; width: 100%; background: rgba(0,0,0,.35); border: 1px dashed rgba(255,255,255,.4); border-radius: 8px; padding: 10px 12px; box-sizing: border-box; }
+.acc-code code { flex: 1; font-family: Consolas, 'Courier New', monospace; font-size: 15px; color: #fff; user-select: all; white-space: nowrap; }
+.acc-code .acc-btn { padding: 6px 14px; font-size: 13px; }
+.acc-codehelp { font-size: 13px; color: rgba(255,255,255,.8); text-align: center; line-height: 1.45; }
+#acc-dlg .acc-codehelp { text-align: left; color: #bbb; margin-top: 6px; }
+.acc-btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+.acc-recrow { display: flex; gap: 10px; align-items: center; justify-content: space-between; font-size: 13px; color: #ddd; }
+.acc-recrow .acc-btn { padding: 6px 12px; font-size: 13px; }

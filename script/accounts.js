@@ -38,6 +38,40 @@
         return hashPw(pw, a.salt).then(function (h) { return h === a.hash; });
     }
 
+    // ---------- recovery codes: the way back in if a password is forgotten ----------
+    // There is no server, so no reset email can be sent. Instead each account with a password gets a
+    // one-time recovery code (stored only as a salted hash, like the password). Using it sets a new
+    // password and makes a new code.
+    var REC_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    function newRecCode() {
+        var a = new Uint8Array(16); crypto.getRandomValues(a);
+        var c = ''; for (var i = 0; i < 16; i++) c += REC_ABC[a[i] % 32];
+        return 'NREC-' + c.match(/.{4}/g).join('-');
+    }
+    function normRec(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^NREC/, ''); }
+    // Give account object `a` a new code; resolves to the code to show the user (once).
+    function makeRec(a) {
+        var code = newRecCode(), salt = newSalt();
+        return hashPw(normRec(code), salt).then(function (h) { a.rsalt = salt; a.rhash = h; return code; });
+    }
+    function checkRec(a, code) {
+        if (!a || !a.rhash) return Promise.resolve(false);
+        return hashPw(normRec(code), a.rsalt).then(function (h) { return h === a.rhash; });
+    }
+    function codeBox(code) {
+        return '<div class="acc-code"><code>' + code + '</code><button type="button" class="acc-btn ghost acc-copy">Copy</button></div>' +
+            '<div class="acc-codehelp">If you forget your password, this code is the only way back in. Write it down or take a picture of it and keep it somewhere safe. It works once; using it gives you a new code.</div>';
+    }
+    function wireCopy(root, code) {
+        var b = root.querySelector('.acc-copy');
+        if (b) b.onclick = function () {
+            (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(function () { b.textContent = 'Copied!'; }, function () {
+                var r = document.createRange(); r.selectNodeContents(root.querySelector('.acc-code code'));
+                var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = 'Press Ctrl+C';
+            });
+        };
+    }
+
     // ---------- swapping one account's data for another's ----------
     function isShared(k) { return k === REG || k.indexOf(BOX) === 0 || SHARED.indexOf(k) !== -1; }
     function liveKeys() { var out = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && !isShared(k)) out.push(k); } return out; }
@@ -111,7 +145,9 @@
             (needPw
                 ? '<form class="acc-row"><input type="password" class="acc-in" placeholder="Password" autocomplete="current-password" maxlength="64"><button class="acc-go" title="Sign in"><i class="fas fa-arrow-right"></i></button></form>'
                 : '<form class="acc-row"><button class="acc-btn">Sign in</button></form>') +
-            '<div class="acc-msg"></div>';
+            '<div class="acc-msg"></div>' +
+            (needPw ? '<button type="button" class="acc-link" id="acc-forgot">Forgot password?</button>' : '');
+        if (needPw) main.querySelector('#acc-forgot').onclick = function () { drawForgot(a); };
         var f = main.querySelector('form');
         f.onsubmit = function (e) { e.preventDefault(); signIn(a, needPw ? main.querySelector('.acc-in').value : ''); };
         var inp = main.querySelector('.acc-in');
@@ -150,10 +186,72 @@
         setTimeout(function () { location.reload(); }, 150);
     }
 
+    // Show a new recovery code on the lock screen panel, then carry on.
+    function drawCode(code, title, then) {
+        var main = panel.querySelector('.acc-main');
+        main.innerHTML = '<div class="acc-av lg add"><i class="fas fa-key"></i></div><div class="acc-name">' + title + '</div>' + codeBox(code) +
+            '<label class="acc-chk"><input type="checkbox" id="acc-saved"> I saved my recovery code</label>' +
+            '<button class="acc-btn" id="acc-cont" disabled>Continue</button><div class="acc-msg"></div>';
+        wireCopy(main, code);
+        var cb = main.querySelector('#acc-saved'), go = main.querySelector('#acc-cont');
+        cb.onchange = function () { go.disabled = !cb.checked; };
+        go.onclick = function () { go.disabled = true; then(); };
+        panel.querySelector('.acc-others').innerHTML = '';
+    }
+
+    function drawForgot(a) {
+        var main = panel.querySelector('.acc-main');
+        if (!a.rhash) {
+            main.innerHTML = avatar(a, 'lg') + '<div class="acc-name">' + esc(a.name) + '</div>' +
+                '<div class="acc-codehelp">This account was made before recovery codes existed and never made one, so its password cannot be reset. ' +
+                'If you remember it later, sign in and make a recovery code in Account settings.</div>' +
+                '<button class="acc-btn ghost" id="acc-back">Back</button>';
+            main.querySelector('#acc-back').onclick = drawSignIn;
+            return;
+        }
+        main.innerHTML = avatar(a, 'lg') + '<div class="acc-name">Reset password</div>' +
+            '<form class="acc-form">' +
+            '<input class="acc-in" id="acc-rc" placeholder="Recovery code (NREC-XXXX-XXXX-XXXX-XXXX)" maxlength="40" autocomplete="off" spellcheck="false">' +
+            '<input class="acc-in" id="acc-np" type="password" placeholder="New password" maxlength="64" autocomplete="new-password">' +
+            '<input class="acc-in" id="acc-np2" type="password" placeholder="Type the new password again" maxlength="64" autocomplete="new-password">' +
+            '<div class="acc-row2"><button type="button" class="acc-btn ghost" id="acc-back">Back</button><button class="acc-btn">Reset password</button></div>' +
+            '</form><div class="acc-msg">Type the recovery code you got when you made this account.</div>';
+        main.querySelector('#acc-back').onclick = drawSignIn;
+        main.querySelector('form').onsubmit = function (e) {
+            e.preventDefault();
+            var c = main.querySelector('#acc-rc').value, p = main.querySelector('#acc-np').value, p2 = main.querySelector('#acc-np2').value;
+            if (normRec(c).length !== 16) return msg('A recovery code has 16 letters and numbers after NREC.', true);
+            if (p.length < 4) return msg('Use at least 4 characters for the new password.', true);
+            if (p !== p2) return msg('The two passwords are different.', true);
+            if (busy) return;
+            if (Date.now() < waitUntil) return msg('Too many tries. Wait ' + Math.ceil((waitUntil - Date.now()) / 1000) + ' seconds.', true);
+            busy = true; msg('Checking…');
+            checkRec(a, c).then(function (ok) {
+                if (!ok) {
+                    busy = false; fails++;
+                    if (fails >= 5) { fails = 0; waitUntil = Date.now() + 30000; return msg('Wrong code. Try again in 30 seconds.', true); }
+                    return msg('That recovery code is wrong.', true);
+                }
+                fails = 0;
+                var r = reg(), me = byId(r, a.id), salt = newSalt();
+                return hashPw(p, salt).then(function (h) {
+                    me.salt = salt; me.hash = h;
+                    return makeRec(me);                       // the old code is used up
+                }).then(function (code) {
+                    busy = false; saveReg(r);
+                    drawCode(code, 'Password changed! Here is your new recovery code', function () { goInto(me.id, false); });
+                });
+            }).catch(function () { busy = false; msg('Could not reset the password in this browser.', true); });
+        };
+        setTimeout(function () { main.querySelector('#acc-rc').focus(); }, 50);
+        drawOthers();
+    }
+
     function afterIn() {
         drawStartUser();
         var a = current();
         if (a && window.showNotification) setTimeout(function () { showNotification('Welcome back, ' + esc(a.name) + '!', 'You are signed in.', {app: 'Accounts', icon: 'fa-user'}); }, 700);
+        if (a && a.hash && !a.rhash && window.showNotification) setTimeout(function () { showNotification('Make a recovery code', 'Without one you cannot reset a forgotten password. Start menu &rarr; your name &rarr; Account settings.', {app: 'Accounts', icon: 'fa-key', time: 12000}); }, 2500);
     }
 
     function drawCreate() {
@@ -182,17 +280,23 @@
             if (reg().list.length >= MAX) return msg('This browser already has ' + MAX + ' accounts.', true);
             if (busy) return; busy = true; msg('Creating…');
             var salt = newSalt();
+            var a = null;
             (p ? hashPw(p, salt) : Promise.resolve(null)).then(function (h) {
+                a = {id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: n,
+                     color: COLORS[reg().list.length % COLORS.length], salt: h ? salt : null, hash: h, made: Date.now()};
+                return h ? makeRec(a) : null;
+            }).then(function (code) {
                 busy = false;
                 var r2 = reg();
-                var a = {id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: n,
-                         color: COLORS[r2.list.length % COLORS.length], salt: h ? salt : null, hash: h, made: Date.now()};
                 r2.list.push(a); saveReg(r2);
                 chosen = a.id;
-                if (keep) {   // Guest's things become this account's: nothing to swap.
-                    r2.active = a.id; saveReg(r2);
-                    hidePanel(); realUnlock.apply(window); afterIn();
-                } else goInto(a.id, true);
+                function enter() {
+                    if (keep) {   // Guest's things become this account's: nothing to swap.
+                        var r3 = reg(); r3.active = a.id; saveReg(r3);
+                        hidePanel(); realUnlock.apply(window); afterIn();
+                    } else goInto(a.id, true);
+                }
+                if (code) drawCode(code, 'Save your recovery code', enter); else enter();
             }).catch(function () { busy = false; msg('Accounts do not work in this browser.', true); });
         };
         setTimeout(function () { main.querySelector('#acc-n').focus(); }, 50);
@@ -269,8 +373,10 @@
     }
     document.addEventListener('click', closePower);
 
+    function recState(a) { return !a.hash ? 'Not needed: this account has no password.' : a.rhash ? 'On' : 'None yet: make one so you can reset a forgotten password.'; }
+
     // ---------- account settings: name, password, delete ----------
-    function openSettings() {
+    function openSettings(newCode, note) {
         var a = current(); if (!a) return;
         var d = document.createElement('div');
         d.id = 'acc-dlg';
@@ -281,11 +387,28 @@
             '<input class="acc-in" id="as-p" type="password" placeholder="' + (a.hash ? 'New password (empty = keep it)' : 'New password (optional)') + '" maxlength="64">' +
             '<input class="acc-in" id="as-p2" type="password" placeholder="Type the new password again" maxlength="64">' +
             (a.hash ? '<label class="acc-chk"><input type="checkbox" id="as-rm"> Remove my password</label>' : '') +
+            '<label>Recovery code</label><div class="acc-recrow"><span id="as-recst">' + recState(a) + '</span>' +
+            (a.hash ? '<button class="acc-btn ghost" id="as-rec">Make a new code</button>' : '') + '</div><div id="as-code"></div>' +
             '<div class="acc-msg"></div>' +
             '<div class="acc-row2"><button class="acc-btn danger" id="as-del">Delete account</button><span style="flex:1"></span><button class="acc-btn ghost" id="as-x">Close</button><button class="acc-btn" id="as-save">Save</button></div></div>';
         document.body.appendChild(d);
         function m(t, bad) { var e = d.querySelector('.acc-msg'); e.textContent = t; e.classList.toggle('bad', !!bad); }
         function oldOk() { return checkPw(a, a.hash ? d.querySelector('#as-old').value : ''); }
+        function showNewCode(code) {
+            var box = d.querySelector('#as-code'); box.innerHTML = codeBox(code); wireCopy(box, code);
+            d.querySelector('#as-recst').textContent = recState(a);
+        }
+        if (newCode) showNewCode(newCode);
+        if (note) m(note);
+        var rb = d.querySelector('#as-rec');
+        if (rb) rb.onclick = function () {
+            m('Checking…');
+            oldOk().then(function (ok) {
+                if (!ok) return m('Type your current password above first.', true);
+                var r = reg(), me = byId(r, a.id);
+                return makeRec(me).then(function (code) { saveReg(r); a = me; showNewCode(code); m('New recovery code made. The old one no longer works.'); });
+            }).catch(function () { m('Could not make a code.', true); });
+        };
         d.onclick = function (e) { if (e.target === d) d.remove(); };
         d.querySelector('#as-x').onclick = function () { d.remove(); };
         d.querySelector('#as-save').onclick = function () {
@@ -303,10 +426,15 @@
                 return (p ? hashPw(p, salt) : Promise.resolve(null)).then(function (h) {
                     var r = reg(), me = byId(r, a.id);
                     me.name = n;
-                    if (h) { me.salt = salt; me.hash = h; } else if (rm) { me.salt = null; me.hash = null; }
-                    saveReg(r); a = me; drawStartUser();
-                    m('Saved.');
-                    d.querySelectorAll('input[type=password]').forEach(function (i) { i.value = ''; });
+                    var hadPw = !!me.hash;
+                    if (h) { me.salt = salt; me.hash = h; } else if (rm) { me.salt = null; me.hash = null; me.rsalt = null; me.rhash = null; }
+                    // A first password (or one without a code yet) gets a recovery code straight away.
+                    return (h && (!hadPw || !me.rhash) ? makeRec(me) : Promise.resolve(null)).then(function (code) {
+                        saveReg(r); a = me; drawStartUser();
+                        // Redraw, since the password fields depend on whether there is a password now.
+                        d.remove();
+                        openSettings(code, code ? 'Saved. Save your new recovery code below.' : 'Saved.');
+                    });
                 });
             }).catch(function () { m('Could not save.', true); });
         };
