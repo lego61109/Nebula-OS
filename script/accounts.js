@@ -72,63 +72,6 @@
         };
     }
 
-    // ---------- recovery email ----------
-    // Nebula has no mail server, so emails are sent with EmailJS (emailjs.com, free tier) through
-    // the owner's EmailJS account. Its template uses {{to_email}}, {{subject}} and {{message}}.
-    // The public key is meant to be public. Only a one-time reset code is emailed (it expires in
-    // 30 minutes); the real recovery code is never stored as text, so it can't be sent.
-    var EMAILJS = {service: 'service_3aanvqm', template: 'template_k82hcd3', publicKey: 'X7r4oUKYL3ru-sRK-'};
-    var RESET_MIN = 30;
-    function mailReady() { return !!(EMAILJS.service && EMAILJS.template && EMAILJS.publicKey); }
-    function okEmail(e) { return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e); }
-    function maskEmail(e) {
-        var p = String(e || '').split('@'); if (p.length !== 2) return '';
-        return p[0].charAt(0) + (p[0].length > 2 ? '•••' : '•') + p[0].slice(-1) + '@' + p[1];
-    }
-    // Resolves to {ok: true} or {ok: false, message}.
-    function sendMail(to, subject, text) {
-        if (!mailReady()) return Promise.resolve({ok: false, message: 'Email is not set up yet on this Nebula-OS.'});
-        return fetch('https://api.emailjs.com/api/v1.0/email/send', {
-            method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({service_id: EMAILJS.service, template_id: EMAILJS.template, user_id: EMAILJS.publicKey,
-                                  template_params: {to_email: to, subject: subject, message: text}})
-        }).then(function (r) {
-            return r.text().then(function (t) {
-                return r.ok ? {ok: true} : {ok: false, message: 'The email service said: ' + (t || ('error ' + r.status)).slice(0, 200)};
-            });
-        }, function () { return {ok: false, message: 'Could not reach the email service. Check the internet connection.'}; });
-    }
-    function newResetCode() {
-        var a = new Uint8Array(8); crypto.getRandomValues(a);
-        var c = ''; for (var i = 0; i < 8; i++) c += REC_ABC[a[i] % 32];
-        return c.slice(0, 4) + '-' + c.slice(4);
-    }
-    // Recovery code, or an emailed reset code that hasn't expired.
-    function checkReset(a, code) {
-        var n = normRec(code);
-        if (n.length === 8) {
-            if (!a.esalt || !a.ehash || Date.now() > (a.euntil || 0)) return Promise.resolve(false);
-            return hashPw(n, a.esalt).then(function (h) { return h === a.ehash; });
-        }
-        return checkRec(a, code);
-    }
-    var lastMail = 0, lastReset = 0;   // one email a minute (test emails and reset emails separately)
-    function emailResetCode(id) {
-        var r = reg(), a = byId(r, id);
-        if (!a || !a.email) return Promise.resolve({ok: false, message: 'This account has no recovery email.'});
-        if (Date.now() - lastReset < 60000) return Promise.resolve({ok: false, message: 'Wait a minute before sending another email.'});
-        lastReset = Date.now();
-        var code = newResetCode(), salt = newSalt();
-        return hashPw(normRec(code), salt).then(function (h) {
-            var r2 = reg(), me = byId(r2, id);
-            me.esalt = salt; me.ehash = h; me.euntil = Date.now() + RESET_MIN * 60000; saveReg(r2);
-            return sendMail(a.email, 'Your Nebula-OS reset code',
-                'Someone (hopefully you) asked to reset the password of the Nebula-OS account "' + a.name + '".\n\n' +
-                'Your reset code: ' + code + '\n\nType it on the Nebula-OS sign-in screen under "Forgot password?". ' +
-                'It works once and expires in ' + RESET_MIN + ' minutes.\n\nIf this wasn\'t you, ignore this email.');
-        });
-    }
-
     // ---------- swapping one account's data for another's ----------
     function isShared(k) { return k === REG || k.indexOf(BOX) === 0 || SHARED.indexOf(k) !== -1; }
     function liveKeys() { var out = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && !isShared(k)) out.push(k); } return out; }
@@ -258,55 +201,42 @@
 
     function drawForgot(a) {
         var main = panel.querySelector('.acc-main');
-        if (!a.rhash && !a.email) {
+        if (!a.rhash) {
             main.innerHTML = avatar(a, 'lg') + '<div class="acc-name">' + esc(a.name) + '</div>' +
-                '<div class="acc-codehelp">This account has no recovery code and no recovery email, so its password cannot be reset. ' +
-                'If you remember it later, sign in and set them up in the Account app.</div>' +
+                '<div class="acc-codehelp">This account has no recovery code, so its password cannot be reset. ' +
+                'If you remember it later, sign in and make a recovery code in the Account app.</div>' +
                 '<button class="acc-btn ghost" id="acc-back">Back</button>';
             main.querySelector('#acc-back').onclick = drawSignIn;
             return;
         }
         main.innerHTML = avatar(a, 'lg') + '<div class="acc-name">Reset password</div>' +
-            (a.email ? '<button type="button" class="acc-btn ghost acc-mailbtn" id="acc-mail"><i class="fas fa-envelope"></i> Email a reset code to ' + esc(maskEmail(a.email)) + '</button>' : '') +
             '<form class="acc-form">' +
-            '<input class="acc-in" id="acc-rc" placeholder="' + (a.email ? (a.rhash ? 'Emailed code or recovery code' : 'Code from the email') : 'Recovery code (NREC-XXXX-XXXX-XXXX-XXXX)') + '" maxlength="40" autocomplete="off" spellcheck="false">' +
+            '<input class="acc-in" id="acc-rc" placeholder="Recovery code (NREC-XXXX-XXXX-XXXX-XXXX)" maxlength="40" autocomplete="off" spellcheck="false">' +
             '<input class="acc-in" id="acc-np" type="password" placeholder="New password" maxlength="64" autocomplete="new-password">' +
             '<input class="acc-in" id="acc-np2" type="password" placeholder="Type the new password again" maxlength="64" autocomplete="new-password">' +
             '<div class="acc-row2"><button type="button" class="acc-btn ghost" id="acc-back">Back</button><button class="acc-btn">Reset password</button></div>' +
-            '</form><div class="acc-msg">' + (a.rhash ? 'Type the recovery code you got when you made this account' + (a.email ? ', or get a code by email.' : '.') : 'Get a code by email, then type it here.') + '</div>';
+            '</form><div class="acc-msg">Type the recovery code you got when you made this account.</div>';
         main.querySelector('#acc-back').onclick = drawSignIn;
-        var mb = main.querySelector('#acc-mail');
-        if (mb) mb.onclick = function () {
-            mb.disabled = true; msg('Sending…');
-            emailResetCode(a.id).then(function (res) {
-                mb.disabled = false;
-                if (res.ok) msg('Sent! Check your inbox (and spam) for a code like ABCD-EFGH. It expires in ' + RESET_MIN + ' minutes.');
-                else msg(res.message, true);
-                main.querySelector('#acc-rc').focus();
-            });
-        };
         main.querySelector('form').onsubmit = function (e) {
             e.preventDefault();
             var c = main.querySelector('#acc-rc').value, p = main.querySelector('#acc-np').value, p2 = main.querySelector('#acc-np2').value;
-            var len = normRec(c).length;
-            if (len !== 16 && len !== 8) return msg('Type the 8-character code from the email, or your 16-character recovery code.', true);
+            if (normRec(c).length !== 16) return msg('A recovery code has 16 letters and numbers after NREC.', true);
             if (p.length < 4) return msg('Use at least 4 characters for the new password.', true);
             if (p !== p2) return msg('The two passwords are different.', true);
             if (busy) return;
             if (Date.now() < waitUntil) return msg('Too many tries. Wait ' + Math.ceil((waitUntil - Date.now()) / 1000) + ' seconds.', true);
             busy = true; msg('Checking…');
-            checkReset(byId(reg(), a.id), c).then(function (ok) {
+            checkRec(byId(reg(), a.id), c).then(function (ok) {
                 if (!ok) {
                     busy = false; fails++;
                     if (fails >= 5) { fails = 0; waitUntil = Date.now() + 30000; return msg('Wrong code. Try again in 30 seconds.', true); }
-                    return msg(len === 8 ? 'That code is wrong or has expired.' : 'That recovery code is wrong.', true);
+                    return msg('That recovery code is wrong.', true);
                 }
                 fails = 0;
                 var r = reg(), me = byId(r, a.id), salt = newSalt();
                 return hashPw(p, salt).then(function (h) {
                     me.salt = salt; me.hash = h;
-                    me.esalt = me.ehash = null; me.euntil = 0;   // any emailed code is used up
-                    return makeRec(me);                          // and so is the recovery code: make a new one
+                    return makeRec(me);                       // the old code is used up
                 }).then(function (code) {
                     busy = false; saveReg(r);
                     drawCode(code, 'Password changed! Here is your new recovery code', function () { goInto(me.id, false); });
@@ -321,7 +251,7 @@
         drawStartUser();
         var a = current();
         if (a && window.showNotification) setTimeout(function () { showNotification('Welcome back, ' + esc(a.name) + '!', 'You are signed in.', {app: 'Accounts', icon: 'fa-user'}); }, 700);
-        if (a && a.hash && !a.rhash && !a.email && window.showNotification) setTimeout(function () { showNotification('Set up account recovery', 'Make a recovery code or add a recovery email in the Account app, so you can reset a forgotten password.', {app: 'Accounts', icon: 'fa-key', time: 12000}); }, 2500);
+        if (a && a.hash && !a.rhash && window.showNotification) setTimeout(function () { showNotification('Make a recovery code', 'Make one in the Account app, so you can reset a forgotten password.', {app: 'Accounts', icon: 'fa-key', time: 12000}); }, 2500);
     }
 
     function drawCreate() {
@@ -463,7 +393,7 @@
         info: function () {
             var a = me().a; if (!a) return null;
             return {name: a.name, color: a.color, made: a.made, hasPassword: !!a.hash, hasCode: !!a.rhash,
-                    email: a.email || '', emailReady: !!a.emailOk, mailOn: mailReady(), count: reg().list.length};
+                    count: reg().list.length};
         },
         rename: function (arg) {
             var n = String(arg && arg.name || '').trim().replace(/\s+/g, ' ').slice(0, 20);
@@ -493,34 +423,6 @@
                 return makeRec(a).then(function (code) { saveReg(r); return {ok: true, code: code}; });
             });
         },
-        // {old, email}: save it and send a welcome email.
-        setEmail: function (arg) {
-            var e = String(arg && arg.email || '').trim();
-            if (!okEmail(e)) return Promise.resolve(fail('That doesn\'t look like an email address.'));
-            return withPw(arg.old, function (r, a) {
-                a.email = e; a.emailOk = false; saveReg(r);
-                return sendMail(e, 'Nebula-OS recovery email',
-                    'This email address is now the recovery email for the Nebula-OS account "' + a.name + '".\n\n' +
-                    'If you forget your password, press "Forgot password?" on the sign-in screen and Nebula will email you a reset code here.')
-                    .then(function (res) {
-                        if (res.ok) { var r2 = reg(), b = byId(r2, a.id); b.emailOk = true; saveReg(r2); }
-                        return {ok: true, sent: res.ok, activate: !!res.activate, message: res.message || ''};
-                    });
-            });
-        },
-        removeEmail: function (arg) {
-            return withPw(arg && arg.old, function (r, a) { a.email = ''; a.emailOk = false; a.esalt = a.ehash = null; saveReg(r); return {ok: true}; });
-        },
-        testEmail: function () {
-            var x = me(); if (!x.a || !x.a.email) return Promise.resolve(fail('Add a recovery email first.'));
-            if (Date.now() - lastMail < 60000) return Promise.resolve(fail('Wait a minute before sending another email.'));
-            lastMail = Date.now();
-            return sendMail(x.a.email, 'Nebula-OS test email', 'It works! Nebula-OS can email you a reset code if you forget the password of "' + x.a.name + '".')
-                .then(function (res) {
-                    if (res.ok) { var r2 = reg(), b = byId(r2, x.a.id); if (b) { b.emailOk = true; saveReg(r2); } }
-                    return {ok: res.ok, activate: !!res.activate, message: res.message || ''};
-                });
-        },
         lock: function () { setTimeout(window.nebulaLock, 50); return {ok: true}; },
         signOut: function () { setTimeout(function () { nebulaLock(); setTimeout(function () { showPanel(); }, 50); }, 50); return {ok: true}; },
         // {old, confirm: name}
@@ -543,6 +445,14 @@
     window.NebulaAccounts = API;
 
     // ---------- start-up ----------
+    // Recovery email was removed: forget any addresses saved while it existed.
+    (function () {
+        var r = reg(), changed = false;
+        r.list.forEach(function (a) {
+            ['email', 'emailOk', 'esalt', 'ehash', 'euntil'].forEach(function (k) { if (k in a) { delete a[k]; changed = true; } });
+        });
+        if (changed) saveReg(r);
+    })();
     // After a switch the page reloads: go straight to the desktop of the account just signed into.
     var just = sessionStorage.getItem('nebula_signed_in');
     sessionStorage.removeItem('nebula_signed_in');

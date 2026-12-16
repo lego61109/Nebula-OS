@@ -23,7 +23,7 @@
     .card h2 .st.warn { background: rgba(255,170,60,.15); color: #ffb14a; }
     .card p.help { color: var(--muted); font-size: 13px; line-height: 1.5; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    input[type=text], input[type=password], input[type=email] { flex: 1; min-width: 180px; background: #0f0f14; border: 1px solid #33333d; color: var(--text); padding: 10px 12px; border-radius: 8px; font: inherit; font-size: 14px; outline: none; }
+    input[type=text], input[type=password] { flex: 1; min-width: 180px; background: #0f0f14; border: 1px solid #33333d; color: var(--text); padding: 10px 12px; border-radius: 8px; font: inherit; font-size: 14px; outline: none; }
     input:focus { border-color: var(--accent); }
     button { background: var(--accent); color: #002233; border: none; padding: 10px 18px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     button:hover { filter: brightness(1.1); }
@@ -38,8 +38,6 @@
     .code code { flex: 1; font-family: Consolas, "Courier New", monospace; font-size: 17px; user-select: all; }
     .pw { display: none; }
     .needpw .pw { display: block; }
-    .email-now { font-size: 14px; }
-    .email-now b { word-break: break-all; }
     .hidden { display: none !important; }
     #out { text-align: center; color: var(--muted); padding: 60px 20px; }
 </style>
@@ -75,19 +73,8 @@
     </div>
 
     <div class="card">
-        <h2>Recovery email <span class="st" id="stMail"></span></h2>
-        <p class="help">If you forget your password, press <b>Forgot password?</b> on the sign-in screen and Nebula emails you a one-time reset code.</p>
-        <div class="email-now hidden" id="mailNow">Recovery email: <b id="mailAddr"></b></div>
-        <div class="row"><input type="email" id="mail" placeholder="you@example.com" maxlength="120" autocomplete="email"><button id="saveMail">Save email</button></div>
-        <div class="row hidden" id="mailBtns"><button class="ghost" id="testMail">Send a test email</button><button class="ghost" id="rmMail">Remove email</button></div>
-        <div class="msg" id="mMail"></div>
-        <p class="help">Emails are sent by EmailJS (emailjs.com), a free email service, so your address is shared with it. Nebula sends a welcome email when you save it; if it arrives, you're all set.</p>
-        <p class="help hidden" id="mailOff">Email isn't switched on in this Nebula-OS yet. You can save your address now; use your recovery code until email works.</p>
-    </div>
-
-    <div class="card">
         <h2>Recovery code <span class="st" id="stCode"></span></h2>
-        <p class="help">A code that also resets your password, even without email. Make a new one if you lost yours; the old one stops working.</p>
+        <p class="help">A code that resets your password if you forget it. Make a new one if you lost yours; the old one stops working.</p>
         <div class="row"><button class="ghost" id="newCode">Make a new recovery code</button></div>
         <div id="codeBox"></div>
         <div class="msg" id="mCode"></div>
@@ -142,13 +129,6 @@
             $('stCode').textContent = !i.hasPassword ? 'Not needed' : i.hasCode ? 'On' : 'None';
             $('stCode').className = 'st' + (i.hasCode ? ' on' : i.hasPassword ? ' warn' : '');
             $('newCode').disabled = !i.hasPassword;
-            $('mailOff').classList.toggle('hidden', !!i.mailOn);
-            $('stMail').textContent = !i.email ? 'None' : i.emailReady ? 'On' : 'Not tested';
-            $('stMail').className = 'st' + (i.email && i.emailReady ? ' on' : i.email ? ' warn' : '');
-            $('mailNow').classList.toggle('hidden', !i.email);
-            $('mailAddr').textContent = i.email;
-            $('mailBtns').classList.toggle('hidden', !i.email);
-            $('saveMail').textContent = i.email ? 'Change email' : 'Save email';
         });
     }
 
@@ -196,33 +176,6 @@
     $('newCode').onclick = function() {
         var b = this; busy(b, true); say('mCode', 'Making a code…');
         call('newCode', { old: old() }).then(function(r) { busy(b, false); if(res('mCode')(r)) { showCode(r.code); return draw(); } }).catch(function(e) { busy(b, false); err('mCode')(e); });
-    };
-
-    function mailResult(r, savedText) {
-        if(r.sent || r.ok && r.sent === undefined) say('mMail', savedText + ' Check your inbox.', 'good');
-        else say('mMail', (r.message || 'The email could not be sent.') + ' You can try "Send a test email" later.', 'bad');
-    }
-    $('saveMail').onclick = function() {
-        var b = this; busy(b, true); say('mMail', 'Saving and sending a welcome email…');
-        call('setEmail', { old: old(), email: $('mail').value }).then(function(r) {
-            busy(b, false);
-            if(!res('mMail')(r)) return;
-            $('mail').value = '';
-            mailResult(r, 'Recovery email saved.');
-            return draw();
-        }).catch(function(e) { busy(b, false); err('mMail')(e); });
-    };
-    $('testMail').onclick = function() {
-        var b = this; busy(b, true); say('mMail', 'Sending…');
-        call('testEmail').then(function(r) {
-            busy(b, false);
-            if(r && r.ok) say('mMail', 'Test email sent. Check your inbox (and spam).', 'good');
-            else say('mMail', (r && r.message) || 'Could not send.', 'bad');
-            return draw();
-        }).catch(function(e) { busy(b, false); err('mMail')(e); });
-    };
-    $('rmMail').onclick = function() {
-        call('removeEmail', { old: old() }).then(function(r) { if(res('mMail', 'Recovery email removed.')(r)) return draw(); }).catch(err('mMail'));
     };
 
     $('del').onclick = function() {
