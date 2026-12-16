@@ -180,7 +180,7 @@ var _devBuildVer = "3.0.1";
 // System apps. Everything else is downloaded from the Nebula Store (STORE_CATALOG below).
 var APPS = {
     'settings': {title: 'Settings', internal: true, icon: 'https://cdn.iconscout.com/icon/free/png-256/free-apple-settings-icon-svg-download-png-493162.png', pinned: true},
-    'store': {title: 'Nebula Store', path: 'script/Apps/Store/index.html', icon: 'script/Apps/Store/icons/store.svg', pinned: true},
+    'store': {title: 'Nebula Store', path: 'script/Apps/Store/index.html', icon: 'script/Apps/Store/icons/store.png', pinned: true},
     'walls': {title: 'Wallpapers', path: 'script/Apps/Walls/index.html', icon: 'script/Apps/Walls/icon.svg', pinned: true},
     'account': {title: 'Account', path: 'script/Apps/Account/index.html', icon: 'script/Apps/Account/icon.svg', pinned: true},
 };
@@ -221,7 +221,7 @@ var STORE_CATALOG = {
     },
     'ai': {
         title: 'Nebula AI', subtitle: 'Premium · Chat with AI', category: 'Apps', developer: 'Nebula-OS', version: '1.1', size: '24 KB', age: '12+',
-        path: 'script/Apps/AI/index.html', icon: 'script/Apps/AI/icon.svg', allow: 'clipboard-write',
+        path: 'script/Apps/AI/index.html', icon: 'script/Apps/AI/icon.png', allow: 'clipboard-write',
         description: 'Needs Nebula Premium ($5 one-time).\n\nAsk questions, get help with homework, write stories and ask about pictures. Works with no key, or use your own free key from Gemini, Groq, OpenRouter, Mistral, Cerebras, Hugging Face or Cohere.'
     },
     'term': {
