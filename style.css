@@ -901,3 +901,54 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 .toast-notification.bat-toast .toast-icon { background: #2ecc71; }
 .toast-notification.bat-low .toast-icon { background: #e74c3c; }
 .toast-notification.bat-toast .toast-title { font-size: 16px; font-weight: 800; letter-spacing: .3px; }
+
+/* ---------- Accounts: sign-in panel on the lock screen ---------- */
+#acc-login { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; cursor: default; }
+#lock-screen.acc-open #acc-login { display: flex; animation: accIn .35s ease; }
+#lock-screen.acc-open #lock-ui, #lock-screen.acc-open #acc-lockbtn { display: none; }
+@keyframes accIn { from { opacity: 0; } to { opacity: 1; } }
+.acc-main { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(340px, 90vw); }
+.acc-av { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #fff; background: #555; flex-shrink: 0; }
+.acc-av.lg { width: 150px; height: 150px; font-size: 64px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.acc-av.sm { width: 36px; height: 36px; font-size: 16px; }
+.acc-av.guest { background: #4a4a55; }
+.acc-av.add { background: rgba(255,255,255,.15); }
+.acc-name { font-size: 28px; font-weight: 600; }
+.acc-row { display: flex; width: 100%; gap: 0; justify-content: center; }
+.acc-in { flex: 1; width: 100%; box-sizing: border-box; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-bottom: 2px solid rgba(255,255,255,.5); color: #fff; padding: 10px 12px; font: inherit; font-size: 15px; border-radius: 6px; outline: none; }
+.acc-in:focus { border-bottom-color: #60cdff; background: rgba(255,255,255,.18); }
+.acc-in::placeholder { color: rgba(255,255,255,.6); }
+.acc-row .acc-in { border-radius: 6px 0 0 6px; }
+.acc-go { width: 44px; border: none; background: rgba(255,255,255,.22); color: #fff; border-radius: 0 6px 6px 0; cursor: pointer; font-size: 15px; }
+.acc-go:hover { background: #60cdff; color: #000; }
+.acc-btn { background: #60cdff; color: #002233; border: none; padding: 10px 26px; border-radius: 6px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.acc-btn:hover { filter: brightness(1.1); }
+.acc-btn.ghost { background: rgba(255,255,255,.15); color: #fff; }
+.acc-btn.danger { background: #c0392b; color: #fff; }
+.acc-msg { min-height: 20px; font-size: 13px; color: rgba(255,255,255,.75); text-align: center; }
+.acc-msg.bad { color: #ff8a80; }
+.acc-form { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.acc-row2 { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+.acc-chk { font-size: 13px; display: flex; gap: 8px; align-items: center; color: rgba(255,255,255,.85); cursor: pointer; }
+.acc-others { position: absolute; left: 24px; bottom: 100px; display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow-y: auto; }
+.acc-pick { display: flex; align-items: center; gap: 12px; background: none; border: none; color: #fff; font: inherit; font-size: 14px; padding: 8px 14px 8px 8px; border-radius: 6px; cursor: pointer; text-align: left; }
+.acc-pick:hover { background: rgba(255,255,255,.12); }
+#acc-lockbtn { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 15; background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.3); padding: 10px 20px; border-radius: 30px; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+#acc-lockbtn:hover { background: rgba(96,205,255,.35); }
+#acc-lockbtn i { margin-right: 6px; }
+
+/* Start menu account + power menus */
+.acc-sm-av { color: #fff; font-weight: 700; font-size: 14px; }
+#acc-pop { position: absolute; bottom: 62px; min-width: 220px; background: #1c1c22; border: 1px solid #333; border-radius: 10px; padding: 6px; box-shadow: 0 14px 40px rgba(0,0,0,.7); display: flex; flex-direction: column; z-index: 5; font-family: 'Segoe UI', system-ui, sans-serif; }
+#acc-pop button { background: none; border: none; color: #eee; text-align: left; padding: 10px 12px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; display: flex; gap: 10px; align-items: center; }
+#acc-pop button:hover { background: rgba(255,255,255,.08); }
+.acc-pop-head { display: flex; gap: 10px; align-items: center; padding: 8px 10px 10px; border-bottom: 1px solid #333; margin-bottom: 4px; color: #fff; }
+.acc-pop-head small { display: block; color: #999; font-size: 12px; }
+
+/* Account settings dialog */
+#acc-dlg { position: fixed; inset: 0; z-index: 99990; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; font-family: 'Segoe UI', system-ui, sans-serif; }
+#acc-dlg .acc-card { width: min(420px, 92vw); background: #16161c; border: 1px solid #333; border-radius: 14px; padding: 24px; color: #fff; display: flex; flex-direction: column; gap: 8px; }
+#acc-dlg .acc-av.lg { width: 80px; height: 80px; font-size: 34px; align-self: center; }
+#acc-dlg h3 { text-align: center; margin: 6px 0 8px; font-weight: 600; }
+#acc-dlg label { font-size: 12px; color: #aaa; margin-top: 4px; }
+#acc-dlg .acc-chk { color: #ddd; }
