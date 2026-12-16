@@ -482,6 +482,7 @@
         list: [
             {id: 'rules', name: 'rules', topic: 'Read these first', cat: 'info', ro: true, slow: 0},
             {id: 'announcements', name: 'announcements', topic: 'News from the team', cat: 'info', ro: true, slow: 0},
+            {id: 'links', name: 'links', topic: 'A fresh Nebula-OS link from Nebula Bot every 5 hours', cat: 'info', ro: true, slow: 0},
             {id: 'general', name: 'general', topic: 'Say hi to everyone', cat: 'text', ro: false, slow: 0},
             {id: 'gaming', name: 'gaming', topic: 'Games, clips and squads', cat: 'text', ro: false, slow: 0},
             {id: 'memes', name: 'memes', topic: 'Keep it school-safe', cat: 'text', ro: false, slow: 0},
@@ -1500,7 +1501,18 @@
     // Bot messages have to be signed by staff, so it runs in the browser of whoever is staff and has Chat open.
     // Owner goes first, then admins, then mods; everyone checks again before posting so only one link goes out.
     var LINK_BASE = 'https://cdn.jsdelivr.net/gh/lego61109/Nebula-OS@main/nebula.svg?', LINK_EVERY = 5 * 3600, LINK_MARK = '\uD83D\uDD17 New Nebula link: ', linkTimer = null;
-    function linkCh() { var c = chanById('general') || chanList().filter(function(x) { return !x.ro; })[0]; return c && c.id; }
+    var LINK_CHAN = {id: 'links', name: 'links', topic: 'A fresh Nebula-OS link from Nebula Bot every 5 hours', cat: 'info', ro: true, slow: 0};
+    function linkCh() { var c = chanById('links') || chanById('general') || chanList().filter(function(x) { return !x.ro; })[0]; return c && c.id; }
+    // The Nebula server's saved channel list predates #links, so the owner's browser adds it once.
+    function ensureLinkChannel() {
+        if(!cur.srv.main || !isOwner(myId) || chanById('links') || load('cord2_links_added', 0)) return Promise.resolve();
+        var d = JSON.parse(JSON.stringify(cfg.chans.d)), c = JSON.parse(JSON.stringify(LINK_CHAN));
+        if(!d.cats.some(function(x) { return x.id === c.cat; })) c.cat = d.cats[0] ? d.cats[0].id : c.cat;
+        var at = -1;
+        d.list.forEach(function(x, i) { if(x.cat === c.cat) at = i; });
+        d.list.splice(at + 1, 0, c);
+        return publishDoc('chans', d).then(function() { save('cord2_links_added', 1); }).catch(function() {});
+    }
     function lastLink() {
         var t = 0;
         Object.keys(data.msgs).forEach(function(id) { var o = data.msgs[id]; if(o.bot && o.t.indexOf(LINK_MARK) === 0 && o.time > t) t = o.time; });
@@ -1629,7 +1641,7 @@
             listen(gen);
             keepRecordsAlive(gen);
             if(isOwner(myId)) scheduleFold();
-            scheduleLinkBot(gen);
+            ensureLinkChannel().then(function() { scheduleLinkBot(gen); });
             checkKicked();
         });
     }
