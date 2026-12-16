@@ -788,6 +788,16 @@
         }).catch(function(e) { console.warn(e); });
         return queue;
     }
+    // Many messages at once: check all the signatures in parallel, then apply them in order.
+    function handleAll(evs, gen) {
+        var checked = Promise.all(evs.map(function(ev) { return unwrap(ev); }));
+        queue = queue.then(function() { return checked; }).then(function(rs) {
+            var q = Promise.resolve();
+            rs.forEach(function(r, i) { if(r) q = q.then(function() { if(gen === loadGen) return apply(evs[i], r.m, r.uid); }); });
+            return q;
+        }).catch(function(e) { console.warn(e); });
+        return queue;
+    }
     // Read and check a message: decrypt DMs, then check the signature.
     function unwrap(ev) {
         if(!ev || ev.event !== 'message' || data.seen[ev.id]) return Promise.resolve(null);
@@ -1577,7 +1587,8 @@
     // ---------- Opening servers, channels and DMs ----------
     var es = null, loadGen = 0;
     function fetchHistory(topics) {
-        return fetch(SERVER + topics.join(',') + '/json?poll=1&since=12h').then(function(r) { if(!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+        var ctl = window.AbortController ? new AbortController() : null, timer = ctl && setTimeout(function() { ctl.abort(); }, 15000);
+        return fetch(SERVER + topics.join(',') + '/json?poll=1&since=12h', ctl ? {signal: ctl.signal} : {}).finally(function() { clearTimeout(timer); }).then(function(r) { if(!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
             .then(function(t) { return t.split('\n').filter(function(l) { return l.trim(); }).map(function(l) { try { return JSON.parse(l); } catch(e) { return null; } }).filter(Boolean); });
     }
     function chanTopic(ch) { return PREFIX + cur.srv.id + '-c-' + ch; }
@@ -1604,37 +1615,42 @@
         setStatus(false, 'Connecting...');
         showComposer(true);
         cfgBusy = true;
+        var early = null;
+        function topicsOf(list) { return list.map(function(c) { return chanTopic(c.id); }); }
         sha(srv.owner).then(function(h) {
             ownerUid = h.slice(0, 16);
-            // 1. Saved records (checked again), 2. the records on ntfy, 3. tickets, 4. the channels.
+            // Saved records first (checked again), so we know the channels before ntfy answers.
             var cached = load('cord2_cfg_' + srv.id, {});
-            var q = Promise.resolve();
-            DOC_TYPES.forEach(function(t) { if(cached[t]) q = q.then(function() { return verify(cached[t]).then(function(uid) { if(uid) applyDoc({time: 0}, cached[t], uid); }); }); });
-            return q;
-        }).then(function() {
-            return fetchHistory([view.cfgTopic]).catch(function() { toast('Could not reach ntfy.sh. Your network might block it.'); return []; });
-        }).then(function(evs) {
-            if(gen !== loadGen) return;
-            sortCfg(evs).forEach(function(ev) { handle(ev, gen); });
-            return queue;
+            return Promise.all(DOC_TYPES.map(function(t) { return cached[t] ? verify(cached[t]) : null; })).then(function(uids) {
+                DOC_TYPES.forEach(function(t, i) { if(uids[i]) applyDoc({time: 0}, cached[t], uids[i]); });
+            });
         }).then(function() {
             if(gen !== loadGen) return;
-            return fetchHistory([view.tixTopic]).catch(function() { return []; });
-        }).then(function(evs) {
-            if(gen !== loadGen) return;
-            (evs || []).forEach(function(ev) { handle(ev, gen); });
-            return queue;
+            // Ask ntfy for the records, the tickets and the channels all at once instead of one after another.
+            var guess = topicsOf(chanList());
+            early = {topics: guess, evs: fetchHistory(guess).catch(function() { return null; })};
+            var cfgEvs = fetchHistory([view.cfgTopic]).catch(function() { toast('Could not reach ntfy.sh. Your network might block it.'); return []; });
+            var tixEvs = fetchHistory([view.tixTopic]).catch(function() { return []; });
+            return cfgEvs.then(function(evs) { if(gen === loadGen) return handleAll(sortCfg(evs), gen); })
+                .then(function() { return tixEvs; })
+                .then(function(evs) { if(gen === loadGen) return handleAll(evs || [], gen); });
         }).then(function() {
             if(gen !== loadGen) return;
             cfgBusy = false;
             chanList().forEach(function(c) { view.topics[c.id] = chanTopic(c.id); ensureCh(c.id); });
             cur.ch = pickChannel();
             renderRail(); renderChannels(); renderMembers(); setHeader();
-            return fetchHistory(Object.keys(view.topics).map(function(c) { return view.topics[c]; })).catch(function() { return []; });
+            // Only fetch what the early request did not cover (ticket channels, channels changed since the saved records).
+            return early.evs.then(function(evs) {
+                var have = evs ? early.topics : [];
+                var rest = Object.keys(view.topics).map(function(c) { return view.topics[c]; }).filter(function(t) { return have.indexOf(t) === -1; });
+                var keep = (evs || []).filter(function(ev) { return chOfTopic(ev.topic); });
+                if(!rest.length) return keep;
+                return fetchHistory(rest).catch(function() { return []; }).then(function(more) { return keep.concat(more).sort(function(x, y) { return x.time - y.time; }); });
+            });
         }).then(function(evs) {
             if(gen !== loadGen) return;
-            (evs || []).forEach(function(ev) { handle(ev, gen); });
-            return queue;
+            return handleAll(evs || [], gen);
         }).then(function() {
             if(gen !== loadGen) return;
             renderLog(); markRead(); renderMembers(); renderChannels();
