@@ -1164,6 +1164,19 @@ var desktopLayout = JSON.parse(localStorage.getItem('nebula_desktop_v2')) || [];
     localStorage.setItem('nebula_desktop_v2', JSON.stringify(desktopLayout));
 })();
 
+// Default apps: Account, Nebula Store and Settings start on both the taskbar and the desktop.
+// Done once per account, so anyone who removes them later keeps them removed.
+(function() {
+    if(localStorage.getItem('nebula_defaults_v1')) return;
+    ['account', 'store', 'settings'].forEach(function(id) {
+        if(!APPS[id]) return;
+        APPS[id].pinned = true;
+        addDesktopShortcut(id);
+    });
+    syncPins();
+    localStorage.setItem('nebula_defaults_v1', '1');
+})();
+
 function saveDesktop() {
     localStorage.setItem('nebula_desktop_v2', JSON.stringify(desktopLayout));
     loadDesktop();
