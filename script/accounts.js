@@ -77,7 +77,7 @@
     // the owner's EmailJS account. Its template uses {{to_email}}, {{subject}} and {{message}}.
     // The public key is meant to be public. Only a one-time reset code is emailed (it expires in
     // 30 minutes); the real recovery code is never stored as text, so it can't be sent.
-    var EMAILJS = {service: 'service_3aanvqm', template: '', publicKey: 'X7r4oUKYL3ru-sRK-'};
+    var EMAILJS = {service: 'service_3aanvqm', template: 'template_k82hcd3', publicKey: 'X7r4oUKYL3ru-sRK-'};
     var RESET_MIN = 30;
     function mailReady() { return !!(EMAILJS.service && EMAILJS.template && EMAILJS.publicKey); }
     function okEmail(e) { return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e); }
