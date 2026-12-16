@@ -336,7 +336,10 @@
     #cmds { display: none; background: var(--side); border-radius: 8px 8px 0 0; padding: 6px; max-height: 260px; overflow-y: auto; }
     #cmds.on { display: block; }
     #cmds div { padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 14px; color: var(--muted); }
-    #cmds div:first-child, #cmds div:hover { background: var(--sel); }
+    #cmds div.sel, #cmds div:hover { background: var(--sel); }
+    #cmds .at-row { display: flex; align-items: center; gap: 10px; color: var(--bright); }
+    #cmds .at-row i { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 12px; font-weight: 700; color: #fff; flex-shrink: 0; }
+    #cmds .at-row small { display: inline; margin-left: auto; }
     #cmds b { color: var(--bright); } #cmds small { display: block; color: var(--muted); font-size: 12px; }
     .keyrow { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; flex-wrap: wrap; }
     .keyrow code, .newkey code { font-family: Consolas, monospace; background: var(--deep); padding: 4px 8px; border-radius: 4px; color: var(--bright); word-break: break-all; }
@@ -1957,16 +1960,72 @@
             botSay(ch, '\u{1F6AB} The blocked words list was updated (' + ad.words.length + ' word' + (ad.words.length === 1 ? '' : 's') + '). Using one hides your message and counts as a strike: ' + LADDER_NOTE + '.');
         }).catch(function() {});
     }
-    function updateCmds() {
-        var box = $('cmds'), v = text.value;
-        if(cur.kind !== 'srv' || !cfg || !/^\/\w*$/.test(v)) { hideCmds(); return; }
-        var q = v.slice(1).toLowerCase(), list = COMMANDS.filter(function(c) { return cmdAllowed(c) && c.c.indexOf(q) === 0; });
-        if(!list.length) { hideCmds(); return; }
-        box.innerHTML = list.map(function(c) { return '<div data-c="' + c.c + '"><b>/' + c.c + '</b> ' + esc(c.a) + '<small>' + esc(c.d) + '</small></div>'; }).join('');
-        box.querySelectorAll('div').forEach(function(el) { el.onclick = function() { text.value = '/' + el.dataset.c + ' '; hideCmds(); text.focus(); }; });
+    // The suggestion box above the message box: /commands, or people after an @.
+    var cmdMode = null, cmdSel = 0;
+    function mentionToken() {
+        var before = text.value.slice(0, text.selectionStart == null ? text.value.length : text.selectionStart);
+        var m = /(^|\s)@([^\s@]{0,20})$/.exec(before);
+        return m ? {q: m[2], start: before.length - m[2].length - 1, end: before.length} : null;
+    }
+    function atName(p) { return String(p.name || '').replace(/\s+/g, ''); }
+    function mentionList(q) {
+        q = q.toLowerCase();
+        var seen = {}, out = [];
+        knownPeople().filter(function(p) { return p.uid !== myId && atName(p) && !(cfg.mod.d.bans || {})[p.uid]; })
+            .sort(function(a, b) { return (b.time || 0) - (a.time || 0) || atName(a).localeCompare(atName(b)); })
+            .forEach(function(p) {
+                var n = atName(p), k = n.toLowerCase();
+                if(k.indexOf(q) === 0 && !seen[k]) { seen[k] = 1; out.push({n: n, p: p}); }
+            });
+        out = out.slice(0, 8);
+        ['everyone', 'here'].forEach(function(w) { if(w.indexOf(q) === 0 && can(myId, 'mention_everyone')) out.push({n: w, special: true}); });
+        return out;
+    }
+    function showBox(html, mode) {
+        var box = $('cmds');
+        box.innerHTML = html; cmdMode = mode; cmdSel = 0;
+        markSel();
         box.classList.add('on');
     }
-    function hideCmds() { $('cmds').classList.remove('on'); }
+    function markSel() {
+        var items = $('cmds').querySelectorAll('div[data-i]');
+        items.forEach(function(el, i) { el.classList.toggle('sel', i === cmdSel); });
+        if(items[cmdSel]) items[cmdSel].scrollIntoView({block: 'nearest'});
+    }
+    function updateCmds() {
+        var box = $('cmds'), v = text.value;
+        if(cur.kind !== 'srv' || !cfg) { hideCmds(); return; }
+        if(/^\/\w*$/.test(v)) {
+            var q = v.slice(1).toLowerCase(), list = COMMANDS.filter(function(c) { return cmdAllowed(c) && c.c.indexOf(q) === 0; });
+            if(!list.length) { hideCmds(); return; }
+            showBox(list.map(function(c, i) { return '<div data-i="' + i + '" data-c="' + c.c + '"><b>/' + c.c + '</b> ' + esc(c.a) + '<small>' + esc(c.d) + '</small></div>'; }).join(''), 'cmd');
+            box.querySelectorAll('div[data-i]').forEach(function(el) { el.onclick = function() { text.value = '/' + el.dataset.c + ' '; hideCmds(); text.focus(); }; });
+            return;
+        }
+        var tok = mentionToken();
+        if(tok) {
+            var people = mentionList(tok.q);
+            if(!people.length) { hideCmds(); return; }
+            showBox(people.map(function(x, i) {
+                if(x.special) return '<div data-i="' + i + '" data-n="' + x.n + '" class="at-row"><i style="background:#5865f2">@</i><b>@' + x.n + '</b><small>' + (x.n === 'everyone' ? 'Ping everyone in the server' : 'Ping everyone online') + '</small></div>';
+                var pp = person(x.p.uid), r = topRole(x.p.uid, true), col = r && isColor(r.color) ? r.color : '';
+                return '<div data-i="' + i + '" data-n="' + esc(x.n) + '" class="at-row"><i style="background:' + avColor(pp) + '">' + esc(x.n.charAt(0).toUpperCase()) + '</i><b' + (col ? ' style="color:' + col + '"' : '') + '>' + esc(x.p.name) + '</b><small>@' + esc(x.n) + '</small></div>';
+            }).join(''), 'at');
+            box.querySelectorAll('div[data-i]').forEach(function(el) {
+                el.onmousedown = function(e) { e.preventDefault(); };   // keep the caret in the message box
+                el.onclick = function() {
+                    var t = mentionToken() || tok, ins = '@' + el.dataset.n + ' ';
+                    text.value = text.value.slice(0, t.start) + ins + text.value.slice(t.end).replace(/^\s+/, '');
+                    var pos = t.start + ins.length;
+                    hideCmds(); text.focus(); text.setSelectionRange(pos, pos);
+                };
+            });
+            return;
+        }
+        hideCmds();
+    }
+    function hideCmds() { $('cmds').classList.remove('on'); cmdMode = null; }
+    text.addEventListener('click', updateCmds);
     text.addEventListener('input', updateCmds);
 
     var replyTo = null, picked = null;
@@ -2038,7 +2097,12 @@
         sendAction(o.ch, {x: 'del', id: o.id});
     }
     text.addEventListener('keydown', function(e) {
-        if((e.key === 'Tab' || (e.key === 'Enter' && !COMMANDS.some(function(c) { return '/' + c.c === text.value.toLowerCase(); }))) && $('cmds').classList.contains('on') && !/\s/.test(text.value)) { e.preventDefault(); $('cmds').querySelector('div').click(); return; }
+        if($('cmds').classList.contains('on')) {
+            var items = $('cmds').querySelectorAll('div[data-i]');
+            if(e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cmdSel = (cmdSel + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; markSel(); return; }
+            var pick = e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && (cmdMode === 'at' || (!/\s/.test(text.value) && !COMMANDS.some(function(c) { return '/' + c.c === text.value.toLowerCase(); }))));
+            if(pick && items[cmdSel]) { e.preventDefault(); items[cmdSel].click(); return; }
+        }
         if(e.key === 'Escape' && $('cmds').classList.contains('on')) { hideCmds(); return; }
         if(e.key === 'Escape' && replyTo) { cancelReply(); return; }
         if(e.key !== 'ArrowUp' || text.value || !data || !cur.ch) return;
