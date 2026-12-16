@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Account</title>
+<style>
+    :root { --bg: #0d0d11; --panel: #16161c; --line: #2a2a32; --text: #f3f3f6; --muted: #9a9aa5; --accent: #60cdff; --bad: #ff7b72; --good: #4cd98a;
+            --font: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+    body { overflow-y: auto; padding: 56px 24px 40px; }
+    .wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .hero { display: flex; align-items: center; gap: 18px; padding: 8px 4px 12px; }
+    .av { width: 76px; height: 76px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 700; color: #fff; background: #555; flex-shrink: 0; }
+    .hero h1 { font-size: 26px; font-weight: 700; }
+    .hero p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .hero .sp { flex: 1; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+    .card h2 { font-size: 16px; font-weight: 650; display: flex; align-items: center; gap: 10px; }
+    .card h2 .st { margin-left: auto; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 20px; background: #2a2a32; color: var(--muted); }
+    .card h2 .st.on { background: rgba(76,217,138,.15); color: var(--good); }
+    .card h2 .st.warn { background: rgba(255,170,60,.15); color: #ffb14a; }
+    .card p.help { color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input[type=text], input[type=password], input[type=email] { flex: 1; min-width: 180px; background: #0f0f14; border: 1px solid #33333d; color: var(--text); padding: 10px 12px; border-radius: 8px; font: inherit; font-size: 14px; outline: none; }
+    input:focus { border-color: var(--accent); }
+    button { background: var(--accent); color: #002233; border: none; padding: 10px 18px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    button:hover { filter: brightness(1.1); }
+    button:disabled { opacity: .5; cursor: default; filter: none; }
+    button.ghost { background: #2a2a33; color: #fff; }
+    button.danger { background: #b3362b; color: #fff; }
+    .msg { font-size: 13px; min-height: 0; color: var(--muted); line-height: 1.45; }
+    .msg:empty { display: none; }
+    .msg.bad { color: var(--bad); }
+    .msg.good { color: var(--good); }
+    .code { display: flex; gap: 10px; align-items: center; background: #0b0b10; border: 1px dashed #4a4a58; border-radius: 10px; padding: 12px 14px; }
+    .code code { flex: 1; font-family: Consolas, "Courier New", monospace; font-size: 17px; user-select: all; }
+    .pw { display: none; }
+    .needpw .pw { display: block; }
+    .email-now { font-size: 14px; }
+    .email-now b { word-break: break-all; }
+    .hidden { display: none !important; }
+    #out { text-align: center; color: var(--muted); padding: 60px 20px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app" hidden>
+    <div class="hero">
+        <div class="av" id="av"></div>
+        <div><h1 id="nm"></h1><p id="sub"></p></div>
+        <span class="sp"></span>
+        <button class="ghost" id="lock">Lock</button>
+        <button class="ghost" id="signout">Sign out</button>
+    </div>
+
+    <!-- Current password: needed for changes on accounts that have one. -->
+    <div class="card pw" id="pwcard">
+        <h2>Your current password</h2>
+        <p class="help">Changes below need your current password.</p>
+        <input type="password" id="old" placeholder="Current password" autocomplete="current-password" maxlength="64">
+    </div>
+
+    <div class="card">
+        <h2>Name</h2>
+        <div class="row"><input type="text" id="name" maxlength="20"><button id="saveName">Save</button></div>
+        <div class="msg" id="mName"></div>
+    </div>
+
+    <div class="card">
+        <h2>Password <span class="st" id="stPw"></span></h2>
+        <div class="row"><input type="password" id="np" placeholder="New password" maxlength="64" autocomplete="new-password"><input type="password" id="np2" placeholder="Type it again" maxlength="64" autocomplete="new-password"></div>
+        <div class="row"><button id="savePw">Save password</button><button class="ghost hidden" id="rmPw">Remove password</button></div>
+        <div class="msg" id="mPw"></div>
+    </div>
+
+    <div class="card">
+        <h2>Recovery email <span class="st" id="stMail"></span></h2>
+        <p class="help">If you forget your password, press <b>Forgot password?</b> on the sign-in screen and Nebula emails you a one-time reset code.</p>
+        <div class="email-now hidden" id="mailNow">Recovery email: <b id="mailAddr"></b></div>
+        <div class="row"><input type="email" id="mail" placeholder="you@example.com" maxlength="120" autocomplete="email"><button id="saveMail">Save email</button></div>
+        <div class="row hidden" id="mailBtns"><button class="ghost" id="testMail">Send a test email</button><button class="ghost" id="rmMail">Remove email</button></div>
+        <div class="msg" id="mMail"></div>
+        <p class="help">Emails are sent by FormSubmit (formsubmit.co), a free email service, so your address is shared with it. The first email asks you to click <b>Activate Form</b>; do that once so Nebula can email you.</p>
+    </div>
+
+    <div class="card">
+        <h2>Recovery code <span class="st" id="stCode"></span></h2>
+        <p class="help">A code that also resets your password, even without email. Make a new one if you lost yours; the old one stops working.</p>
+        <div class="row"><button class="ghost" id="newCode">Make a new recovery code</button></div>
+        <div id="codeBox"></div>
+        <div class="msg" id="mCode"></div>
+    </div>
+
+    <div class="card">
+        <h2>Delete account</h2>
+        <p class="help">Deletes this account and everything saved in it (desktop, apps, chat). This cannot be undone.</p>
+        <div class="row"><input type="text" id="delName" placeholder="Type your account name to confirm"><button class="danger" id="del">Delete account</button></div>
+        <div class="msg" id="mDel"></div>
+    </div>
+</div>
+
+<script>
+(function() {
+    var pending = {}, seq = 0;
+    function call(method, arg) {
+        return new Promise(function(resolve, reject) {
+            if(window.parent === window) { reject(new Error('Open this app inside Nebula-OS.')); return; }
+            var id = ++seq;
+            pending[id] = resolve;
+            window.parent.postMessage({ nebula: 'call', api: 'account', method: method, arg: arg, id: id }, '*');
+            setTimeout(function() { if(pending[id]) { delete pending[id]; reject(new Error('Nebula-OS did not answer. Try again.')); } }, 30000);
+        });
+    }
+    window.addEventListener('message', function(e) {
+        var m = e.data;
+        if(e.source !== window.parent || !m || m.nebula !== 'reply' || !pending[m.id]) return;
+        pending[m.id](m.result); delete pending[m.id];
+    });
+
+    function $(id) { return document.getElementById(id); }
+    function say(id, t, kind) { var e = $(id); e.textContent = t || ''; e.className = 'msg' + (kind ? ' ' + kind : ''); }
+    function old() { return $('old').value; }
+    var info = null;
+
+    function draw() {
+        return call('info').then(function(i) {
+            info = i;
+            if(!i) { $('app').hidden = true; document.body.innerHTML = '<div id="out">Sign in to manage your account.</div>'; return; }
+            $('app').hidden = false;
+            document.body.classList.toggle('needpw', i.hasPassword);
+            $('av').textContent = (i.name || '?').charAt(0).toUpperCase();
+            $('av').style.background = i.color;
+            $('nm').textContent = i.name;
+            $('sub').textContent = 'Saved in this browser' + (i.made ? ' · made ' + new Date(i.made).toLocaleDateString() : '');
+            if(document.activeElement !== $('name')) $('name').value = i.name;
+            $('stPw').textContent = i.hasPassword ? 'On' : 'Off';
+            $('stPw').className = 'st' + (i.hasPassword ? ' on' : ' warn');
+            $('rmPw').classList.toggle('hidden', !i.hasPassword);
+            $('np').placeholder = i.hasPassword ? 'New password' : 'Password';
+            $('stCode').textContent = !i.hasPassword ? 'Not needed' : i.hasCode ? 'On' : 'None';
+            $('stCode').className = 'st' + (i.hasCode ? ' on' : i.hasPassword ? ' warn' : '');
+            $('newCode').disabled = !i.hasPassword;
+            $('stMail').textContent = !i.email ? 'None' : i.emailReady ? 'On' : 'Not activated';
+            $('stMail').className = 'st' + (i.email && i.emailReady ? ' on' : i.email ? ' warn' : '');
+            $('mailNow').classList.toggle('hidden', !i.email);
+            $('mailAddr').textContent = i.email;
+            $('mailBtns').classList.toggle('hidden', !i.email);
+            $('saveMail').textContent = i.email ? 'Change email' : 'Save email';
+        });
+    }
+
+    function showCode(code) {
+        $('codeBox').innerHTML = '<div class="code"><code></code><button class="ghost" id="cp">Copy</button></div>';
+        $('codeBox').querySelector('code').textContent = code;
+        $('cp').onclick = function() {
+            var b = this;
+            (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(function() { b.textContent = 'Copied!'; }, function() { b.textContent = 'Press Ctrl+C'; });
+        };
+        say('mCode', 'Write this down or take a picture of it and keep it safe. It is only shown now.', 'good');
+    }
+    function busy(btn, on) { btn.disabled = on; }
+    function err(id) { return function(e) { say(id, e && e.message || String(e), 'bad'); }; }
+    function res(id, okText) {
+        return function(r) {
+            if(!r || r.error || r.ok === false) { say(id, (r && (r.message || r.error)) || 'Something went wrong.', 'bad'); return false; }
+            if(okText) say(id, okText, 'good');
+            return true;
+        };
+    }
+
+    $('saveName').onclick = function() {
+        call('rename', { name: $('name').value }).then(res('mName', 'Saved.')).then(draw).catch(err('mName'));
+    };
+
+    $('savePw').onclick = function() {
+        var p = $('np').value, p2 = $('np2').value, b = this;
+        if(p.length < 4) return say('mPw', 'Use at least 4 characters.', 'bad');
+        if(p !== p2) return say('mPw', 'The two passwords are different.', 'bad');
+        busy(b, true); say('mPw', 'Saving…');
+        call('password', { old: old(), password: p }).then(function(r) {
+            busy(b, false);
+            if(!res('mPw', 'Password saved.')(r)) return;
+            $('np').value = $('np2').value = ''; $('old').value = '';
+            if(r.code) { showCode(r.code); say('mPw', 'Password saved. You also got a recovery code below.', 'good'); }
+            return draw();
+        }).catch(function(e) { busy(b, false); err('mPw')(e); });
+    };
+    $('rmPw').onclick = function() {
+        if(!confirm('Remove your password? Anyone using this computer could then open your account.')) return;
+        call('password', { old: old(), remove: true }).then(function(r) { if(res('mPw', 'Password removed.')(r)) { $('old').value = ''; return draw(); } }).catch(err('mPw'));
+    };
+
+    $('newCode').onclick = function() {
+        var b = this; busy(b, true); say('mCode', 'Making a code…');
+        call('newCode', { old: old() }).then(function(r) { busy(b, false); if(res('mCode')(r)) { showCode(r.code); return draw(); } }).catch(function(e) { busy(b, false); err('mCode')(e); });
+    };
+
+    function mailResult(r, savedText) {
+        if(r.sent || r.ok && r.sent === undefined) say('mMail', savedText + ' Check your inbox.', 'good');
+        else if(r.activate) say('mMail', 'Almost done: FormSubmit sent an email to that address with an "Activate Form" button. Click it, then press "Send a test email" here to check it works.', '');
+        else say('mMail', (r.message || 'The email could not be sent.') + ' You can try "Send a test email" later.', 'bad');
+    }
+    $('saveMail').onclick = function() {
+        var b = this; busy(b, true); say('mMail', 'Saving and sending a welcome email…');
+        call('setEmail', { old: old(), email: $('mail').value }).then(function(r) {
+            busy(b, false);
+            if(!res('mMail')(r)) return;
+            $('mail').value = '';
+            mailResult(r, 'Recovery email saved.');
+            return draw();
+        }).catch(function(e) { busy(b, false); err('mMail')(e); });
+    };
+    $('testMail').onclick = function() {
+        var b = this; busy(b, true); say('mMail', 'Sending…');
+        call('testEmail').then(function(r) {
+            busy(b, false);
+            if(r && r.ok) say('mMail', 'Test email sent. Check your inbox (and spam).', 'good');
+            else if(r && r.activate) say('mMail', 'Not activated yet. Find the "Activate Form" email from FormSubmit, click the button in it, then try again.', 'bad');
+            else say('mMail', (r && r.message) || 'Could not send.', 'bad');
+            return draw();
+        }).catch(function(e) { busy(b, false); err('mMail')(e); });
+    };
+    $('rmMail').onclick = function() {
+        call('removeEmail', { old: old() }).then(function(r) { if(res('mMail', 'Recovery email removed.')(r)) return draw(); }).catch(err('mMail'));
+    };
+
+    $('del').onclick = function() {
+        if(!confirm('Delete this account and everything in it? This cannot be undone.')) return;
+        call('remove', { old: old(), confirm: $('delName').value }).then(res('mDel', 'Deleted. Restarting…')).catch(err('mDel'));
+    };
+    $('lock').onclick = function() { call('lock'); };
+    $('signout').onclick = function() { call('signOut'); };
+
+    draw().catch(function(e) { document.body.innerHTML = '<div id="out"></div>'; document.getElementById('out').textContent = e.message; });
+    window.addEventListener('focus', function() { draw().catch(function() {}); });
+})();
+</script>
+</body>
+</html>

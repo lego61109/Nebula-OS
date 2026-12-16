@@ -182,6 +182,7 @@ var APPS = {
     'settings': {title: 'Settings', internal: true, icon: 'https://cdn.iconscout.com/icon/free/png-256/free-apple-settings-icon-svg-download-png-493162.png', pinned: true},
     'store': {title: 'Nebula Store', path: 'script/Apps/Store/index.html', icon: 'script/Apps/Store/icons/store.svg', pinned: true},
     'walls': {title: 'Wallpapers', path: 'script/Apps/Walls/index.html', icon: 'script/Apps/Walls/icon.svg', pinned: true},
+    'account': {title: 'Account', path: 'script/Apps/Account/index.html', icon: 'script/Apps/Account/icon.svg', pinned: true},
 };
 
 // ---------- Nebula Store ----------
@@ -229,7 +230,7 @@ var STORE_CATALOG = {
         description: 'Nebula Music: search and play songs (30-second previews for free, full songs with Nebula Premium), with trending playlists for every genre.'
     },
     'chat': {
-        title: 'Nebula Cord', subtitle: 'Servers, DMs and chat', category: 'Apps', developer: 'Nebula-OS', version: '3.0', size: '120 KB', age: '13+',
+        title: 'Chat', subtitle: 'Servers, DMs and chat', category: 'Apps', developer: 'Nebula-OS', version: '3.0', size: '120 KB', age: '13+',
         path: 'script/Apps/Chat/index.html', icon: 'script/Apps/Chat/icon.svg',
         description: 'Chat with everyone on Nebula-OS. Join the Nebula server or make your own with channels, roles, moderators and Nebula Bot (support tickets, anti-raid, blocked words, /ban /kick /timeout /warn). Encrypted DMs and Nebula Nitro too. Messages disappear after 12 hours, so never share personal info.'
     },
@@ -242,11 +243,6 @@ var STORE_CATALOG = {
         title: 'Geometry Dash', subtitle: 'Jump, fly and flip', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '52 KB', age: '4+',
         path: 'script/Apps/GeometryDash/index.html', icon: 'script/Apps/GeometryDash/icon.jpg', allow: 'fullscreen; autoplay; gamepad; pointer-lock',
         description: 'Jump and fly your way through danger in this rhythm-based action platformer.'
-    },
-    'samsungremote': {
-        title: 'TV Remote', subtitle: 'Samsung and Roku TVs', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '16 KB', age: '4+',
-        path: 'script/Apps/Remote/index.html', icon: 'script/Apps/Remote/icon.svg', allow: 'local-network-access; local-network; loopback-network',
-        description: 'A universal remote for Samsung smart TVs (2016 and newer) and Roku TVs and players. Switch between them and control any TV on your Wi-Fi: power, volume, channels, arrows, numbers, apps like YouTube and Netflix, and typing.'
     },
     // Scramjet web proxy. start.svg installs its service worker on jsDelivr, which then serves the proxy page.
     'proxy': {
@@ -398,9 +394,12 @@ window.addEventListener('message', function(e) {
     if(!appId || (appId !== m.api && m.api !== 'premium')) return;
     let api = APP_BRIDGE[m.api];
     if(!api || typeof api[m.method] !== 'function') return;
+    let src = e.source, reply = function(result) { src.postMessage({nebula: 'reply', id: m.id, result: result === undefined ? null : result}, '*'); };
     let result;
     try { result = api[m.method](m.arg); } catch(err) { result = {error: String(err)}; }
-    e.source.postMessage({nebula: 'reply', id: m.id, result: result === undefined ? null : result}, '*');
+    // Some APIs (Account) answer later: wait for their promise.
+    if(result && typeof result.then === 'function') result.then(reply, function(err) { reply({error: String(err && err.message || err)}); });
+    else reply(result);
 });
 
 var savedPins = localStorage.getItem('c_pins_v2');

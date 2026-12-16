@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nebula Cord</title>
+<title>Chat</title>
 <style>
     :root {
         --rail: #1e1f22; --side: #2b2d31; --main: #313338; --hover: #2e3035; --sel: #404249; --line: #1f2023; --input: #383a40; --deep: #1e1f22; --panel: #232428;
@@ -349,7 +349,7 @@
 </style>
 </head>
 <body>
-<div id="boot">Starting Nebula Cord...</div>
+<div id="boot">Starting Chat...</div>
 <nav id="rail" aria-label="Servers"></nav>
 
 <aside id="side">
@@ -394,7 +394,7 @@
 
 <div class="modal" id="namebox">
     <div class="card">
-        <h2>Welcome to Nebula Cord</h2>
+        <h2>Welcome to Chat</h2>
         <p>Pick a nickname. Don't use your real name.</p>
         <label class="l" for="nameinput">Nickname</label>
         <input id="nameinput" type="text" maxlength="20" autocomplete="off">
@@ -439,7 +439,7 @@
         <div class="it" data-p="appearance">Appearance</div>
         <div class="it" data-p="notifications">Notifications</div>
         <hr>
-        <div class="it red" data-p="reset">Reset Nebula Cord</div>
+        <div class="it red" data-p="reset">Reset Chat</div>
     </div></nav>
     <div class="fsbody"><div class="in set" id="setpage"></div></div>
     <button class="fsclose" id="setclose" title="Close (Esc)">&times;</button>
@@ -456,7 +456,7 @@
 <script>
 (function() {
     // =====================================================================================
-    // Nebula Cord: servers, channels, roles, DMs and Nebula Nitro, with no server of our own.
+    // Chat: servers, channels, roles, DMs and Nebula Nitro, with no server of our own.
     //
     // * Messages go through ntfy.sh, a free public message service. Each channel is one ntfy
     //   topic; ntfy keeps messages ~12 hours and pictures ~3 hours.
@@ -1432,7 +1432,7 @@
             if(target && mine.ban) h += '<button class="red" id="popban">' + (banned ? 'Unban' : 'Ban') + '</button>';
         }
         h += '</div>';
-        if(!self && !canDm && !blk) h += '<small>They need to send a message in this version of Nebula Cord before you can DM them.</small>';
+        if(!self && !canDm && !blk) h += '<small>They need to send a message in this version of Chat before you can DM them.</small>';
         h += '</div>';
         pop.innerHTML = h;
         var r = anchor.getBoundingClientRect();
@@ -2505,7 +2505,7 @@
             h = '<h1>Notifications</h1>' + toggleHtml('s-sound', 'Sounds', 'Play a sound for @mentions, @everyone and DMs.', settings.sound) +
                 '<div class="row" style="max-width:200px"><button class="btn alt" id="s-test">Test sound</button></div>';
         } else if(page === 'reset') {
-            h = '<h1>Reset Nebula Cord</h1><div class="warn">This deletes your account key, nickname, profile, Nitro unlock, DMs, servers and settings from this browser. If you own a server and haven\'t copied your account key, you lose ownership for good.</div><div class="row" style="max-width:240px"><button class="btn red" id="s-reset">Reset everything</button></div>';
+            h = '<h1>Reset Chat</h1><div class="warn">This deletes your account key, nickname, profile, Nitro unlock, DMs, servers and settings from this browser. If you own a server and haven\'t copied your account key, you lose ownership for good.</div><div class="row" style="max-width:240px"><button class="btn red" id="s-reset">Reset everything</button></div>';
         } else if(page === 'nitro') {
             var perks = '<div class="perks">' + [
                 ['&#127752;', 'Gradient name', 'Pick a color gradient for your name.'],
@@ -2567,7 +2567,7 @@
         }
         if(page === 'reset') {
             $('s-reset').onclick = function() {
-                if(!confirm('Reset Nebula Cord in this browser? This cannot be undone.')) return;
+                if(!confirm('Reset Chat in this browser? This cannot be undone.')) return;
                 Object.keys(localStorage).forEach(function(k) { if(/^cord/.test(k)) localStorage.removeItem(k); });
                 location.reload();
             };
@@ -2593,7 +2593,7 @@
 
     // ---------- Start ----------
     if(!(window.crypto && crypto.subtle)) {
-        $('boot').innerHTML = 'Nebula Cord needs a secure (https) page to keep accounts and DMs safe.<br>Open Nebula-OS from its https address.';
+        $('boot').innerHTML = 'Chat needs a secure (https) page to keep accounts and DMs safe.<br>Open Nebula-OS from its https address.';
         return;
     }
     var mm = load('cord2_mainmeta', null);
@@ -2608,7 +2608,7 @@
         if(!me) askName();
         restartBg();
         openServer(MAIN);
-    }).catch(function(e) { $('boot').textContent = 'Nebula Cord could not start: ' + (e && e.message || e); });
+    }).catch(function(e) { $('boot').textContent = 'Chat could not start: ' + (e && e.message || e); });
 })();
 </script>
 </body>
