@@ -240,9 +240,9 @@ var STORE_CATALOG = {
         description: 'Mash any key and it types endless real-looking HTML, CSS and JavaScript in a code editor. Turn on Auto-type and it types for you, forever.'
     },
     'ports': {
-        title: 'Ports', subtitle: 'Hundreds of browser games', category: 'Games', developer: 'Ported2Browser', version: '1.0', size: '70 KB', age: '10+',
+        title: 'Ports', subtitle: '1,700+ browser games', category: 'Games', developer: 'Ported2Browser', version: '2.0', size: '5.5 MB', age: '10+',
         path: 'script/Apps/Ports/index.html', icon: 'script/Apps/Ports/icon.svg', allow: 'autoplay; fullscreen; gamepad; pointer-lock',
-        description: '250 Flash classics and browser ports from the Ported2Browser "Play here" collection: Papa\'s games, Fireboy and Watergirl, Super Mario 64, Stardew Valley and more. Every game loads through Nebula Proxy. Search, favorite and pick up recent games.'
+        description: 'Every playable game listed on Ported2Browser: Flash classics, NES, SNES, N64, PlayStation, GBA, Genesis and other retro console games, arcade games and browser ports like Super Mario 64 and Stardew Valley. Every game loads through Nebula Proxy. Search, filter by system, favorite and pick up recent games.'
     },
     'files': {
         title: 'Nebula Play', subtitle: 'Your own games', category: 'Games', developer: 'Nebula-OS', version: '4.0', size: '2 KB', age: '12+',

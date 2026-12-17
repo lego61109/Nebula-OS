@@ -17,7 +17,8 @@
     .tabs button { border: 0; background: none; color: var(--soft); font: inherit; font-size: 13px; font-weight: 700; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
     .tabs button.on { background: var(--acc); color: #1a1205; }
     .tabs button:not(.on):hover { color: var(--fg); }
-    .search { margin-left: auto; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; height: 38px; width: 280px; }
+    .sys { margin-left: auto; height: 38px; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; height: 38px; width: 280px; }
     .search:focus-within { border-color: var(--acc); }
     .search input { flex: 1; background: none; border: 0; outline: 0; color: var(--fg); font: inherit; font-size: 14px; }
     .search svg { width: 16px; height: 16px; stroke: var(--soft); }
@@ -32,6 +33,8 @@
     .card:hover .play { opacity: 1; }
     .play i { width: 52px; height: 52px; border-radius: 50%; background: var(--acc); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
     .play i::before { content: ''; border-left: 16px solid #1a1205; border-top: 10px solid transparent; border-bottom: 10px solid transparent; margin-left: 4px; }
+    .tag.files { top: auto; bottom: 8px; color: #fff; background: rgba(200,60,40,.85); }
+    #more { height: 1px; }
     .tag { position: absolute; left: 8px; top: 8px; font-size: 10px; font-weight: 800; letter-spacing: .8px; padding: 3px 7px; border-radius: 5px; background: rgba(0,0,0,.65); color: var(--acc2); }
     .fav { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .fav.on { color: #ff4d6d; }
@@ -60,16 +63,20 @@
     <div class="tabs" id="tabs">
         <button data-t="all" class="on">All</button>
         <button data-t="f">Flash</button>
+        <button data-t="r">Retro consoles</button>
+        <button data-t="a">Arcade</button>
         <button data-t="w">Web &amp; ports</button>
         <button data-t="fav">Favorites</button>
         <button data-t="recent">Recent</button>
     </div>
+    <select id="sys" class="sys" title="System"><option value="">All systems</option></select>
     <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search games" autocomplete="off"></label>
 </header>
 <main id="main">
     <p class="count" id="count"></p>
     <div class="grid" id="grid"></div>
-    <p class="credit">Games listed by <a href="https://ported2browser.sbs/collections/play-here/" target="_blank" rel="noopener">Ported2Browser</a> · they open through Nebula Proxy.</p>
+    <div id="more"></div>
+    <p class="credit">Games marked NEEDS FILES ask for your own copy of the game. Games listed by <a href="https://ported2browser.sbs/collections/play-here/" target="_blank" rel="noopener">Ported2Browser</a> · they open through Nebula Proxy.</p>
 </main>
 <div id="player">
     <div class="pbar">
@@ -85,7 +92,8 @@
 <script>
 (function() {
     var PROXY = new URL('../../../Proxy/start.svg', document.baseURI).href;
-    var GAMES = (window.PORTS_GAMES || []).map(function(g, i) { return {i: i, t: g[0], d: g[1], img: g[2], src: g[3], k: g[4]}; });
+    var GAMES = (window.PORTS_GAMES || []).map(function(g, i) { return {i: i, t: g[0], d: g[1], img: g[2], src: g[3], k: g[4], l: g[5] || (g[4] === 'f' ? 'FLASH' : 'WEB'), files: !!g[6]}; });
+    var PAGE = 120, shown = 0, cur = [];
     var $ = function(id) { return document.getElementById(id); };
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; }); }
     function load(k) { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch(e) { return []; } }
@@ -98,7 +106,9 @@
         if(tab === 'fav') out = GAMES.filter(function(g) { return favs.indexOf(g.src) >= 0; });
         else if(tab === 'recent') out = recent.map(function(s) { return GAMES.filter(function(g) { return g.src === s; })[0]; }).filter(Boolean);
         else out = GAMES.filter(function(g) { return tab === 'all' || g.k === tab; });
-        if(q) out = out.filter(function(g) { return (g.t + ' ' + g.d).toLowerCase().indexOf(q) >= 0; });
+        var sy = $('sys').value;
+        if(sy) out = out.filter(function(g) { return g.l === sy; });
+        if(q) out = out.filter(function(g) { return (g.t + ' ' + g.d + ' ' + g.l).toLowerCase().indexOf(q) >= 0; });
         return out;
     }
     function draw() {
@@ -108,15 +118,26 @@
             $('grid').innerHTML = '<div class="empty">' + (tab === 'fav' ? 'Tap the heart on a game to add it here.' : tab === 'recent' ? 'Games you play show up here.' : 'No games match your search.') + '</div>';
             return;
         }
-        $('grid').innerHTML = gs.map(function(g) {
-            var on = favs.indexOf(g.src) >= 0;
-            return '<div class="card" tabindex="0" data-i="' + g.i + '"><div class="cover" data-img="' + esc(g.img) + '"><b>' + esc(g.t.charAt(0)) + '</b>' +
-                '<span class="play"><i></i></span><span class="tag">' + (g.k === 'f' ? 'FLASH' : 'WEB') + '</span>' +
-                '<button class="fav' + (on ? ' on' : '') + '" data-fav="' + g.i + '" title="Favorite">' + (on ? '&#9829;' : '&#9825;') + '</button></div>' +
-                '<div class="info"><h3>' + esc(g.t) + '</h3><p>' + esc(g.d) + '</p></div></div>';
-        }).join('');
+        cur = gs; shown = 0;
+        $('grid').innerHTML = '';
+        more();
+    }
+    function cardHTML(g) {
+        var on = favs.indexOf(g.src) >= 0;
+        return '<div class="card" tabindex="0" data-i="' + g.i + '"><div class="cover" data-img="' + esc(g.img) + '"><b>' + esc(g.t.charAt(0)) + '</b>' +
+            '<span class="play"><i></i></span><span class="tag">' + esc(g.l) + '</span>' + (g.files ? '<span class="tag files" title="This game asks for your own game files">NEEDS FILES</span>' : '') +
+            '<button class="fav' + (on ? ' on' : '') + '" data-fav="' + g.i + '" title="Favorite">' + (on ? '&#9829;' : '&#9825;') + '</button></div>' +
+            '<div class="info"><h3>' + esc(g.t) + '</h3><p>' + esc(g.d) + '</p></div></div>';
+    }
+    // Cards are added a page at a time as you scroll, so 1,700 games stay quick.
+    function more() {
+        if(shown >= cur.length) return;
+        $('grid').insertAdjacentHTML('beforeend', cur.slice(shown, shown + PAGE).map(cardHTML).join(''));
+        shown += PAGE;
         lazyCovers();
     }
+    if('IntersectionObserver' in window) new IntersectionObserver(function(es) { if(es[0].isIntersecting) more(); }, {root: $('main'), rootMargin: '800px'}).observe($('more'));
+    else $('main').addEventListener('scroll', function() { var m = $('main'); if(m.scrollTop + m.clientHeight > m.scrollHeight - 800) more(); });
     // Covers load as they scroll into view; a game with no cover keeps its letter.
     var io = 'IntersectionObserver' in window ? new IntersectionObserver(function(es) {
         es.forEach(function(e) { if(e.isIntersecting) { show(e.target); io.unobserve(e.target); } });
@@ -129,7 +150,7 @@
         im.src = u;
     }
     function lazyCovers() {
-        document.querySelectorAll('.cover[data-img]').forEach(function(el) { if(io) io.observe(el); else show(el); });
+        document.querySelectorAll('.cover[data-img]:not([data-seen])').forEach(function(el) { el.setAttribute('data-seen', ''); if(io) io.observe(el); else show(el); });
     }
 
     function play(g) {
@@ -173,6 +194,7 @@
         draw();
     });
     var qt;
+    $('sys').addEventListener('change', function() { $('main').scrollTop = 0; draw(); });
     $('q').addEventListener('input', function() { clearTimeout(qt); qt = setTimeout(draw, 120); });
     $('pback').onclick = stop;
     $('preload').onclick = function() { if(current) play(current); };
@@ -182,6 +204,17 @@
         if(e.data && e.data.npFailed && current && e.source === $('pframe').contentWindow) { $('pmsg').classList.add('show'); $('pframe').src = 'about:blank'; }
     });
     document.addEventListener('keydown', function(e) { if(e.key === 'Escape' && current && !document.fullscreenElement) stop(); });
+    var NAMES = {FLASH: 'Flash', WEB: 'Web games', ARCADE: 'Arcade', RETRO: 'Other retro', GENESIS: 'Sega Genesis', SATURN: 'Sega Saturn', 'GAME BOY': 'Game Boy',
+        'VIRTUAL BOY': 'Virtual Boy', 'GAME GEAR': 'Game Gear', ATARI: 'Atari 2600', DS: 'Nintendo DS', N64: 'Nintendo 64', PS1: 'PlayStation', PS2: 'PlayStation 2'};
+    // System menu: every label in the list, most games first.
+    (function() {
+        var n = {};
+        GAMES.forEach(function(g) { n[g.l] = (n[g.l] || 0) + 1; });
+        Object.keys(n).sort(function(a, b) { return n[b] - n[a]; }).forEach(function(l) {
+            var o = document.createElement('option'); o.value = l; o.textContent = (NAMES[l] || l) + ' (' + n[l] + ')';
+            $('sys').appendChild(o);
+        });
+    })();
     draw();
 })();
 </script>
