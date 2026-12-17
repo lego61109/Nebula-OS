@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Salt & Neon</title>
+<meta name="claude:search" content="Salt & Neon is an original interactive crime drama game in eleven episodes, in the style of choice-driven narrative adventures. Two partners, a smuggler and a parolee, make timed dialogue choices, quick-time events and small puzzles that shift trust, heat, loyalty and freedom toward one of four endings. Animated neon coastal scenes, character portraits and a synth score.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,600;1,400&family=Barlow+Condensed:wght@600;700&family=Big+Shoulders+Display:wght@700;900&family=Monoton&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="stage">
+  <div id="loc"></div>
+  <div id="pL" class="por"></div>
+  <div id="pR" class="por"></div>
+  <div id="dialog" hidden><div id="name"></div><p id="text"></p><div id="adv">▸</div></div>
+  <div id="choices" hidden><p id="cprompt"></p><div id="timer"><i></i></div><div id="opts"></div></div>
+  <div id="qte" hidden></div>
+</div>
+<div id="puzzle" hidden><div class="pcard puzz"><h2></h2><p class="hint"></p><div id="pz"></div><p id="pzMsg"></p><div class="row"><button id="pzReset" hidden>Reset</button><button id="pzDone" class="big">Confirm</button></div></div></div>
+<div id="toasts"></div>
+<div id="hud" hidden><button id="logBtn" aria-label="Conversation log">Log</button><button id="menuBtn" aria-label="Pause menu">❚❚</button></div>
+<div id="fade"></div>
+<div id="screen" hidden></div>
+<div id="pause" hidden></div>
+<div id="press"><div class="logo"><span class="salt">SALT</span><span class="amp">&amp;</span><span class="neon">NEON</span></div><p>Press any key or tap to begin</p><p class="tiny">Headphones recommended</p></div>
+<script type="module" src="engine.js"></script>
+</body>
+</html>
