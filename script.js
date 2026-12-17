@@ -892,7 +892,8 @@ function updateClock() {
     if(lDay) lDay.innerText = dName;
     if(hDay) hDay.innerText = dName;
     if(lDat) lDat.innerText = dNum + ' ' + mArr[n.getMonth()] + ', ' + yr + '.';
-    if(lTim) lTim.innerText = '- ' + h12 + ':' + min + ampm + ' -';
+    let dash = document.body.classList.contains('theme-console') ? '' : '- ';
+    if(lTim) lTim.innerText = dash + h12 + ':' + min + ampm + (dash ? ' -' : '');
 }
 setInterval(updateClock, 1000);
 
@@ -1058,7 +1059,8 @@ function openWindow(id) {
                             <option value="default">Nebula (default)</option>
                             <option value="xbox">Xbox</option>
                             <option value="playstation">PlayStation</option>
-                            <option value="nintendo">Nintendo</option>
+                            <option value="nintendo">Nintendo (white)</option>
+                            <option value="nintendo-dark">Nintendo (black)</option>
                         </select>
                     </div>
                     <div class="setting-card">
@@ -1163,7 +1165,7 @@ function openWindow(id) {
                         document.getElementById('panic-url').value = prefs.panicUrl || '';
                         document.getElementById('chk-pad').checked = prefs.padOff !== true;
                         document.getElementById('sel-padspeed').value = prefs.padSpeed || '1';
-                        var acc = {xbox:'#107c10', playstation:'#0070d1', nintendo:'#e60012'}[prefs.osTheme];
+                        var acc = {xbox:'#107c10', playstation:'#0070d1', nintendo:'#e60012', 'nintendo-dark':'#e60012'}[prefs.osTheme];
                         if(acc) document.documentElement.style.setProperty('--acc', acc);
                     <\/script>
                 </body>
