@@ -82,11 +82,12 @@
     <div class="pbar">
         <button id="pback">&#8592; Games</button>
         <b id="ptitle"></b>
+        <button id="pdirect" title="Load the game straight from its site: faster, but it won't work if your school blocks the site">Play without proxy</button>
         <button id="preload" title="Reload">&#8635; Reload</button>
         <button id="pfull" title="Full screen">&#x26F6; Full screen</button>
     </div>
     <iframe id="pframe" allow="autoplay; fullscreen; gamepad; pointer-lock; clipboard-read; clipboard-write" allowfullscreen></iframe>
-    <div id="pmsg"><div>This game could not load through the proxy right now.</div><button id="pretry">Try again</button></div>
+    <div id="pmsg"><div>This game could not load through the proxy right now.</div><button id="pretry">Try again</button><button id="pnoproxy">Play without proxy</button></div>
 </div>
 <script src="games.js"></script>
 <script>
@@ -153,11 +154,14 @@
         document.querySelectorAll('.cover[data-img]:not([data-seen])').forEach(function(el) { el.setAttribute('data-seen', ''); if(io) io.observe(el); else show(el); });
     }
 
-    function play(g) {
+    var direct = false;
+    function play(g, noProxy) {
         current = g;
+        direct = !!noProxy;
         $('pmsg').classList.remove('show');
         $('ptitle').textContent = g.t;
-        $('pframe').src = PROXY + '#play=' + encodeURIComponent(g.src);
+        $('pdirect').textContent = direct ? 'Play through proxy' : 'Play without proxy';
+        $('pframe').src = direct ? g.src : PROXY + '#game=' + encodeURIComponent(g.src);
         $('player').classList.add('open');
         recent = [g.src].concat(recent.filter(function(s) { return s !== g.src; })).slice(0, 30);
         localStorage.setItem('ports-recent', JSON.stringify(recent));
@@ -197,8 +201,10 @@
     $('sys').addEventListener('change', function() { $('main').scrollTop = 0; draw(); });
     $('q').addEventListener('input', function() { clearTimeout(qt); qt = setTimeout(draw, 120); });
     $('pback').onclick = stop;
-    $('preload').onclick = function() { if(current) play(current); };
+    $('preload').onclick = function() { if(current) play(current, direct); };
+    $('pdirect').onclick = function() { if(current) play(current, !direct); };
     $('pretry').onclick = function() { if(current) play(current); };
+    $('pnoproxy').onclick = function() { if(current) play(current, true); };
     $('pfull').onclick = function() { var p = $('pframe'); (p.requestFullscreen || p.webkitRequestFullscreen || function() {}).call(p); };
     window.addEventListener('message', function(e) {
         if(e.data && e.data.npFailed && current && e.source === $('pframe').contentWindow) { $('pmsg').classList.add('show'); $('pframe').src = 'about:blank'; }

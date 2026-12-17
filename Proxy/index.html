@@ -418,12 +418,16 @@
 	function playFromHash() {
 		const y = location.hash.match(/^#yt=([\w-]{11})/);
 		if (y) return playYouTube(y[1]);
-		const m = location.hash.match(/^#play=(.+)$/);
+		// #game=<url> (used by Ports) is the same full-window mode, but a game has no video,
+		// so it is not reported as failed when no video starts.
+		const m = location.hash.match(/^#(play|game)=(.+)$/);
 		if (!m) return false;
+		const game = m[1] === "game";
+		if (game) $("ptext").textContent = "Loading game through Nebula Proxy... big games can take a minute";
 		document.body.classList.add("player");
 		document.body.classList.remove("loaded");
 		if (parent !== window) startRtcWatch();
-		go(decodeURIComponent(m[1])).then(() => {
+		go(decodeURIComponent(m[2])).then(() => {
 			const el = $("frames").querySelector("iframe");
 			if (el) el.addEventListener("load", () => {
 				document.body.classList.add("loaded");
@@ -433,7 +437,7 @@
 				if (/Internal Service Worker Error|Sorry, you have been blocked|Error code 52\d/.test(text) && parent !== window) {
 					parent.postMessage({ npFailed: text }, "*");
 				}
-				else if (parent !== window) watchForVideo(el);
+				else if (parent !== window && !game) watchForVideo(el);
 			}, { once: true });
 			setTimeout(() => document.body.classList.add("loaded"), 12000);
 		});
