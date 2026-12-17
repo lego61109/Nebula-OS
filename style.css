@@ -904,7 +904,7 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 /* ---------- Accounts: sign-in panel on the lock screen ---------- */
 #acc-login { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; cursor: default; }
 #lock-screen.acc-open #acc-login { display: flex; animation: accIn .35s ease; }
-#lock-screen.acc-open #lock-ui, #lock-screen.acc-open #acc-lockbtn { display: none; }
+#lock-screen.acc-open #lock-ui, #lock-screen.acc-open #acc-lockbtns { display: none; }
 @keyframes accIn { from { opacity: 0; } to { opacity: 1; } }
 .acc-main { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(380px, 90vw); }
 .acc-av { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #fff; background: #555; flex-shrink: 0; }
@@ -932,9 +932,13 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 .acc-others { position: absolute; left: 24px; bottom: 100px; display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow-y: auto; }
 .acc-pick { display: flex; align-items: center; gap: 12px; background: none; border: none; color: #fff; font: inherit; font-size: 14px; padding: 8px 14px 8px 8px; border-radius: 6px; cursor: pointer; text-align: left; }
 .acc-pick:hover { background: rgba(255,255,255,.12); }
-#acc-lockbtn { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 15; background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.3); padding: 10px 20px; border-radius: 30px; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-#acc-lockbtn:hover { background: rgba(96,205,255,.35); }
-#acc-lockbtn i { margin-right: 6px; }
+#acc-lockbtns { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 15; display: flex; gap: 12px; }
+#acc-lockbtns button { background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.3); padding: 10px 20px; border-radius: 30px; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; }
+#acc-lockbtns button:hover { background: rgba(96,205,255,.35); }
+#acc-lockbtns #acc-lockbtn { background: rgba(96,205,255,.28); border-color: rgba(96,205,255,.6); }
+#acc-lockbtns i { margin-right: 6px; }
+#acc-login textarea.acc-xcode { height: 90px; resize: none; font-family: Consolas, 'Courier New', monospace; font-size: 12px; word-break: break-all; }
+#acc-login .acc-file { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 
 /* Start menu account + power menus */
 .acc-sm-av { color: #fff; font-weight: 700; font-size: 14px; }

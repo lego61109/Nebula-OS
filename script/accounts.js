@@ -98,6 +98,60 @@
         saveReg(r);
     }
 
+    // ---------- transfer codes: move an account to another browser ----------
+    // Accounts live in one browser only. A transfer code carries the account (its password and
+    // recovery code stay hashed) plus its desktop, apps and settings, so it can be added to another
+    // browser. With a password, the data is encrypted with it, so the code alone is useless.
+    var XFER = 'NXFER1-', XFER_SKIP = 400000;   // app data bigger than this (per item) stays behind
+    function u8ToB64(u8) { var s = ''; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+    function b64ToU8(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+    function zip(u8, unzip) {
+        if (!window.CompressionStream) return Promise.resolve(u8);
+        var st = unzip ? new DecompressionStream('gzip') : new CompressionStream('gzip');
+        return new Response(new Blob([u8]).stream().pipeThrough(st)).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    }
+    function dataKey(pw, salt) {
+        var enc = new TextEncoder();
+        return crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (k) {
+            return crypto.subtle.deriveKey({name: 'PBKDF2', hash: 'SHA-256', salt: b64ToU8(salt), iterations: 150000}, k, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+        });
+    }
+    // The signed-in account `a`, whose password `pw` was already checked.
+    function makeTransfer(a, pw) {
+        var data = pack(), skipped = [];
+        Object.keys(data).forEach(function (k) { if (String(data[k] || '').length > XFER_SKIP) { skipped.push(k); delete data[k]; } });
+        var acct = {id: a.id, name: a.name, color: a.color, salt: a.salt, hash: a.hash, rsalt: a.rsalt || null, rhash: a.rhash || null, made: a.made};
+        var head = {v: 1, a: acct, z: window.CompressionStream ? 1 : 0};
+        return zip(new TextEncoder().encode(JSON.stringify(data))).then(function (body) {
+            if (!a.hash) return body;
+            head.xs = newSalt();
+            var iv = new Uint8Array(12); crypto.getRandomValues(iv); head.iv = u8ToB64(iv);
+            return dataKey(pw, head.xs).then(function (k) { return crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, k, body); }).then(function (b) { return new Uint8Array(b); });
+        }).then(function (body) {
+            head.d = u8ToB64(body);
+            return {code: XFER + u8ToB64(new TextEncoder().encode(JSON.stringify(head))), skipped: skipped.length};
+        });
+    }
+    function readTransfer(code) {
+        code = String(code || '').replace(/\s+/g, '');
+        var i = code.indexOf(XFER);
+        if (i < 0) return null;
+        try {
+            var h = JSON.parse(new TextDecoder().decode(b64ToU8(code.slice(i + XFER.length))));
+            if (h.v !== 1 || !h.a || typeof h.a.name !== 'string' || typeof h.a.id !== 'string' || typeof h.d !== 'string') return null;
+            return h;
+        } catch (e) { return null; }
+    }
+    // Resolves to the account's data, or null if the password is wrong.
+    function openTransfer(h, pw) {
+        return checkPw(h.a, pw).then(function (ok) {
+            if (!ok) return null;
+            var body = b64ToU8(h.d);
+            var p = h.a.hash ? dataKey(pw, h.xs).then(function (k) { return crypto.subtle.decrypt({name: 'AES-GCM', iv: b64ToU8(h.iv)}, k, body); }).then(function (b) { return new Uint8Array(b); }) : Promise.resolve(body);
+            return p.then(function (u8) { return h.z ? zip(u8, true) : u8; }).then(function (u8) { return JSON.parse(new TextDecoder().decode(u8)) || {}; });
+        });
+    }
+
     // ---------- the sign-in panel on the lock screen ----------
     var panel = null, chosen = null, busy = false, fails = 0, waitUntil = 0;
     var realUnlock = window.unlockSystem;
@@ -111,13 +165,16 @@
         document.getElementById('lock-screen').appendChild(panel);
     }
 
-    function showPanel(id) {
+    // mode: 'signin' or 'signup' from the lock screen buttons; otherwise sign in if there is an account.
+    function showPanel(id, mode) {
         if (!panel) build();
         var r = reg();
-        chosen = id !== undefined ? id : r.active;
+        chosen = id !== undefined && id !== null ? id : r.active;
         if (chosen && !byId(r, chosen)) chosen = null;
         if (!chosen && r.list.length) chosen = r.list[0].id;   // signing in is required: no Guest
-        if (!r.list.length) drawCreate(); else drawSignIn();
+        if (mode === 'signup') drawCreate();
+        else if (!r.list.length) { if (mode === 'signin') drawTransferIn(); else drawCreate(); }
+        else drawSignIn();
         document.getElementById('lock-screen').classList.add('acc-open');
     }
     function hidePanel() { document.getElementById('lock-screen').classList.remove('acc-open'); }
@@ -130,10 +187,11 @@
             h += '<button class="acc-pick" data-id="' + a.id + '">' + avatar(a, 'sm') + '<span>' + esc(a.name) + '</span></button>';
         });
         if (!onSignUp && r.list.length < MAX) h += '<button class="acc-pick acc-add"><div class="acc-av sm add"><i class="fas fa-plus"></i></div><span>Sign up</span></button>';
+        if (onSignUp !== 'xfer' && r.list.length < MAX) h += '<button class="acc-pick acc-xfer"><div class="acc-av sm add"><i class="fas fa-right-to-bracket"></i></div><span>From another browser</span></button>';
         var box = panel.querySelector('.acc-others');
         box.innerHTML = h;
         box.querySelectorAll('.acc-pick').forEach(function (b) {
-            b.onclick = function () { if (b.classList.contains('acc-add')) drawCreate(); else { chosen = b.dataset.id || null; drawSignIn(); } };
+            b.onclick = function () { if (b.classList.contains('acc-add')) drawCreate(); else if (b.classList.contains('acc-xfer')) drawTransferIn(); else { chosen = b.dataset.id || null; drawSignIn(); } };
         });
     }
 
@@ -254,6 +312,75 @@
         if (a && a.hash && !a.rhash && window.showNotification) setTimeout(function () { showNotification('Make a recovery code', 'Make one in the Account app, so you can reset a forgotten password.', {app: 'Accounts', icon: 'fa-key', time: 12000}); }, 2500);
     }
 
+    // Sign in with a transfer code from another browser.
+    function drawTransferIn() {
+        var r = reg();
+        var main = panel.querySelector('.acc-main');
+        main.innerHTML = '<div class="acc-av lg add"><i class="fas fa-right-to-bracket"></i></div><div class="acc-name">Sign in</div>' +
+            '<div class="acc-codehelp">' + (r.list.length ? '' : 'There are no accounts in this browser yet. ') +
+            'Accounts are saved in the browser where they were made. To use yours here, open the <b>Account</b> app there, make a <b>transfer code</b>, and paste it below (or open the file).</div>' +
+            '<form class="acc-form">' +
+            '<textarea class="acc-in acc-xcode" id="acc-xc" placeholder="Paste your transfer code (NXFER1-...)" spellcheck="false" autocomplete="off"></textarea>' +
+            '<div class="acc-row2"><label class="acc-btn ghost acc-file"><input type="file" id="acc-xf" accept=".txt,text/plain" hidden>Open file</label><button class="acc-btn">Next</button></div>' +
+            '</form><div class="acc-msg"></div>' +
+            '<button type="button" class="acc-link" id="acc-toup">No account? Sign up (free)</button>';
+        main.querySelector('#acc-toup').onclick = drawCreate;
+        main.querySelector('#acc-xf').onchange = function () {
+            var f = this.files && this.files[0]; if (!f) return;
+            f.text().then(function (t) { main.querySelector('#acc-xc').value = t.trim(); next(); });
+        };
+        function next() {
+            var h = readTransfer(main.querySelector('#acc-xc').value);
+            if (!h) return msg('That is not a transfer code. It starts with NXFER1-.', true);
+            drawTransferPw(h);
+        }
+        main.querySelector('form').onsubmit = function (e) { e.preventDefault(); next(); };
+        setTimeout(function () { main.querySelector('#acc-xc').focus(); }, 50);
+        drawOthers('xfer');
+    }
+    function drawTransferPw(h) {
+        var a = h.a, main = panel.querySelector('.acc-main');
+        main.innerHTML = avatar(a, 'lg') + '<div class="acc-name">' + esc(a.name) + '</div>' +
+            (a.hash ? '<form class="acc-row"><input type="password" class="acc-in" placeholder="Password" autocomplete="current-password" maxlength="64"><button class="acc-go" title="Sign in"><i class="fas fa-arrow-right"></i></button></form>'
+                    : '<form class="acc-row"><button class="acc-btn">Add to this browser</button></form>') +
+            '<div class="acc-msg">' + (a.hash ? 'Type this account\'s password to add it to this browser.' : '') + '</div>' +
+            '<button type="button" class="acc-link" id="acc-xback">Back</button>';
+        main.querySelector('#acc-xback').onclick = drawTransferIn;
+        var inp = main.querySelector('.acc-in');
+        main.querySelector('form').onsubmit = function (e) {
+            e.preventDefault();
+            if (busy) return;
+            if (Date.now() < waitUntil) return msg('Too many tries. Wait ' + Math.ceil((waitUntil - Date.now()) / 1000) + ' seconds.', true);
+            busy = true; msg('Checking…');
+            openTransfer(h, inp ? inp.value : '').then(function (data) {
+                busy = false;
+                if (!data) {
+                    fails++;
+                    if (fails >= 5) { fails = 0; waitUntil = Date.now() + 30000; msg('Wrong password. Try again in 30 seconds.', true); }
+                    else msg('That password is wrong. Try again.', true);
+                    if (inp) { inp.value = ''; inp.focus(); }
+                    return;
+                }
+                fails = 0;
+                addTransferred(h.a, data);
+            }).catch(function () { busy = false; msg('This transfer code is damaged. Make a new one and try again.', true); });
+        };
+        setTimeout(function () { (inp || main.querySelector('.acc-btn')).focus(); }, 50);
+    }
+    function addTransferred(a, data) {
+        var r = reg();
+        if (byId(r, a.id)) { msg('This account is already in this browser. Signing in…'); chosen = a.id; setTimeout(drawSignIn, 900); return; }
+        if (r.list.length >= MAX) return msg('This browser already has ' + MAX + ' accounts.', true);
+        var name = a.name, n = 2;
+        while (/^guest$/i.test(name) || r.list.some(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })) name = a.name.slice(0, 17) + ' ' + (n++);
+        var acct = {id: a.id, name: name, color: a.color || COLORS[0], salt: a.salt || null, hash: a.hash || null, rsalt: a.rsalt || null, rhash: a.rhash || null, made: a.made || Date.now(), counted: true};
+        try { localStorage.setItem(BOX + a.id, JSON.stringify(data)); }
+        catch (e) { localStorage.removeItem(BOX + a.id); return msg('This browser\'s storage is full, so the account could not be added.', true); }
+        r.list.push(acct); saveReg(r);
+        chosen = a.id;
+        goInto(a.id, false);
+    }
+
     function drawCreate() {
         var r = reg();
         var fromGuest = !r.active;
@@ -265,9 +392,9 @@
             '<input class="acc-in" id="acc-p" type="password" placeholder="Password (optional)" maxlength="64" autocomplete="new-password">' +
             '<input class="acc-in" id="acc-p2" type="password" placeholder="Type the password again" maxlength="64" autocomplete="new-password">' +
             (fromGuest ? '<label class="acc-chk"><input type="checkbox" id="acc-keep" checked> Keep my current desktop, apps and settings</label>' : '') +
-            '<div class="acc-row2">' + (hasAny ? '<button type="button" class="acc-btn ghost" id="acc-cancel">I have an account</button>' : '') + '<button class="acc-btn">Sign up</button></div>' +
+            '<div class="acc-row2"><button type="button" class="acc-btn ghost" id="acc-cancel">I have an account</button><button class="acc-btn">Sign up</button></div>' +
             '</form><div class="acc-msg">' + (hasAny ? 'Accounts are free and saved in this browser only.' : 'Make a free account to use Nebula. It is saved in this browser only.') + '</div>';
-        if (hasAny) main.querySelector('#acc-cancel').onclick = function () { if (!chosen) chosen = reg().list[0].id; drawSignIn(); };
+        main.querySelector('#acc-cancel').onclick = function () { if (!reg().list.length) return drawTransferIn(); if (!chosen) chosen = reg().list[0].id; drawSignIn(); };
         main.querySelector('form').onsubmit = function (e) {
             e.preventDefault();
             var n = main.querySelector('#acc-n').value.trim().replace(/\s+/g, ' ');
@@ -311,14 +438,16 @@
 
     // A hint on the lock screen: click to sign in, or to sign up if this browser has no account yet.
     function lockButton() {
-        var b = document.getElementById('acc-lockbtn');
-        if (!b) {
-            b = document.createElement('button');
-            b.id = 'acc-lockbtn';
-            b.onclick = function (e) { e.stopPropagation(); showPanel(); };
-            document.getElementById('lock-screen').appendChild(b);
+        var box = document.getElementById('acc-lockbtns');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'acc-lockbtns';
+            box.innerHTML = '<button id="acc-lockbtn"><i class="fas fa-right-to-bracket"></i> Sign in</button>' +
+                            '<button id="acc-signupbtn"><i class="fas fa-user-plus"></i> Sign up (free)</button>';
+            box.querySelector('#acc-lockbtn').onclick = function (e) { e.stopPropagation(); showPanel(null, 'signin'); };
+            box.querySelector('#acc-signupbtn').onclick = function (e) { e.stopPropagation(); showPanel(null, 'signup'); };
+            document.getElementById('lock-screen').appendChild(box);
         }
-        b.innerHTML = reg().list.length ? '<i class="fas fa-right-to-bracket"></i> Sign in' : '<i class="fas fa-user-plus"></i> Sign up (free)';
     }
 
     // ---------- start menu: who is signed in, and the power menu ----------
@@ -421,6 +550,12 @@
             return withPw(arg && arg.old, function (r, a) {
                 if (!a.hash) return fail('Set a password first. Accounts without one don\'t need a recovery code.');
                 return makeRec(a).then(function (code) { saveReg(r); return {ok: true, code: code}; });
+            });
+        },
+        // {old}: a code that adds this account (with its desktop, apps and settings) to another browser.
+        transfer: function (arg) {
+            return withPw(arg && arg.old, function (r, a) {
+                return makeTransfer(a, arg && arg.old || '').then(function (x) { return {ok: true, code: x.code, skipped: x.skipped, hasPassword: !!a.hash}; });
             });
         },
         // For the sign-up counter (online.js): the signed-in account's id, its look, and whether it was counted yet.
