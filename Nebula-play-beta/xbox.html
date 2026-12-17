@@ -429,56 +429,77 @@
 </style>
 
 <style id="theme-xbox">
-  /* Beta: dark dashboard look. Charcoal and black, bright green accent, square tiles, Segoe-style type. */
-  :root {
-    --ps-bg: #0e0e0e; --ps-card: #1f1f1f; --ps-blue: #3bd13b; --ps-glow: rgba(59,209,59,0.45);
-    --text-main: #f2f2f2; --text-muted: #9a9a9a; --glass-border: rgba(255,255,255,0.06);
-  }
+  /* Beta: Xbox-style dashboard. The picked game's art fills the screen, a row of tiles
+     with a big first tile, and a row of shortcut tiles under it. */
+  :root { --ps-bg: #0e0e0e; --ps-card: #1f1f1f; --ps-blue: #3bd13b; --ps-glow: rgba(59,209,59,0.45); --text-main: #f2f2f2; --text-muted: #b5b5b5; --glass-border: rgba(255,255,255,0.08); }
   * { font-family: "Segoe UI", "Segoe UI Variable", system-ui, sans-serif; }
   #boot-screen { background: radial-gradient(circle at center, #133d13 0%, #000 70%); }
   .boot-logo { font-weight: 600; letter-spacing: 2px; }
   .boot-logo .orb { width: 70px; height: 70px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #b6ff8a, #3bd13b 45%, #0c5c0c 100%); box-shadow: 0 0 40px rgba(59,209,59,0.7); display: inline-block; }
   .boot-line { background: #3bd13b; box-shadow: 0 0 15px #3bd13b; }
   .nav-btn { border-radius: 6px; }
-  .nav-btn:hover, .nav-btn.focused { background: #2a2a2a; border-color: #3bd13b; box-shadow: 0 0 0 2px #3bd13b; transform: scale(1.04); }
-  #app::before { background: linear-gradient(90deg, rgba(14,14,14,0.96) 0%, rgba(14,14,14,0.75) 45%, rgba(14,14,14,0.35) 100%), linear-gradient(0deg, #0e0e0e 0%, transparent 60%); }
-  .top-bar { height: 74px; }
-  .tabs { gap: 6px; }
-  .tab { padding: 8px 16px; border-radius: 4px; font-weight: 600; color: #bdbdbd; }
-  .tab::after { bottom: 0; left: 16px; height: 3px; background: #3bd13b; border-radius: 2px; }
-  .tab.active::after { width: calc(100% - 32px); }
-  .tab:hover { background: rgba(255,255,255,0.08); }
+  .nav-btn:hover, .nav-btn.focused { border-color: #3bd13b; box-shadow: 0 0 0 2px #3bd13b; }
+
+  #carousel-view .home-row ~ .home-row, #carousel-view .section-title { display: none; }
+  .carousel-container { overflow-x: auto; overflow-y: visible; scrollbar-width: none; scroll-behavior: smooth; height: auto; }
+  .carousel-container::-webkit-scrollbar { display: none; }
+  #app { background-size: cover; background-position: center; }
+  .card-bg { opacity: 1; border-radius: inherit; }
+
+  #app::before { background: linear-gradient(90deg, rgba(8,8,8,.92) 0%, rgba(8,8,8,.55) 40%, rgba(8,8,8,.15) 100%), linear-gradient(0deg, rgba(8,8,8,.95) 0%, rgba(8,8,8,0) 55%); }
+  body:not([data-tab="games"]) #app::before { background: #0e0e0e; }
+  .top-bar { height: 76px; padding: 0 48px; }
+  #xb-me { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 15px; }
+  #xb-me .av { width: 40px; height: 40px; border-radius: 50%; background: #3bd13b; color: #0b2b0b; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 0 0 2px rgba(255,255,255,.7); }
+  #xb-me small { display: block; color: #9a9a9a; font-weight: 400; font-size: 12px; }
+  .tabs { gap: 6px; margin-left: 28px; margin-right: auto; }
+  .tab { padding: 7px 16px; border-radius: 20px; font-weight: 600; font-size: 14px; color: #cfcfcf; background: rgba(255,255,255,.06); }
+  .tab::after { display: none; }
+  .tab:hover { background: rgba(255,255,255,.16); color: #fff; }
+  .tab.active { background: #fff; color: #0e0e0e; }
   .tab .badge { color: #000; }
-  .sys-icons .fa-user-circle { color: #3bd13b; }
-  .provider-pill { border-radius: 4px; background: rgba(255,255,255,0.06); }
-  .game-logo-text { font-weight: 700; letter-spacing: 0; }
-  .play-btn { background: #3bd13b; color: #000; border: none; border-radius: 4px; font-weight: 700; backdrop-filter: none; }
+  .sys-icons .fa-user-circle { display: none; }
+  .provider-pill { border-radius: 4px; }
+  #carousel-view { justify-content: flex-end; padding-bottom: 38px; }
+  #carousel-view .hero-wrap { height: auto; min-height: 0; padding: 0; margin-bottom: 14px; }
+  .game-info { padding: 0 48px; margin: 0; min-height: 0; }
+  .game-logo-text { font-size: 38px; font-weight: 700; letter-spacing: 0; margin-bottom: 4px; }
+  .game-desc { margin-bottom: 14px; font-size: 13px; color: #cfcfcf; }
+  .play-btn { background: #3bd13b; color: #000; border: none; border-radius: 4px; font-weight: 700; backdrop-filter: none; padding: 10px 30px; }
   .play-btn:hover { background: #5be35b; color: #000; box-shadow: 0 0 0 3px #fff; transform: none; }
-  .section-title, .store-section-title { font-weight: 600; font-size: 20px; letter-spacing: 0; }
-  .carousel-container { height: 170px; padding-top: 6px; }
-  .carousel-track, .marquee-track, .main-grid { gap: 10px; }
-  .card { width: 150px; height: 150px; border-radius: 4px; border: none; background: #1f1f1f; }
-  .card-bg { opacity: 0.9; }
-  .card:hover { transform: scale(1.06); box-shadow: 0 0 0 3px #fff, 0 10px 30px rgba(0,0,0,0.6); }
+  #carousel-view .home-row { margin: 0; }
+  .carousel-container { padding: 8px 48px 12px; }
+  .carousel-track { gap: 10px; }
+  .card { width: 176px; height: 176px; border-radius: 6px; border: none; background: #1f1f1f; overflow: visible; transition: transform .15s; }
+  .card:first-child { width: 362px; }
+  .card:hover { transform: none; box-shadow: none; }
+  .card.sel { transform: scale(1.04); box-shadow: 0 0 0 3px #fff, 0 12px 30px rgba(0,0,0,.6); z-index: 2; }
   .card .lib-check { color: #000; border-radius: 3px; }
-  .marquee-card { border-radius: 4px; border: none; }
-  .marquee-card:hover { transform: scale(1.06); box-shadow: 0 0 0 3px #fff; }
-  .filter-row { background: rgba(14,14,14,0.92); }
-  .filter-select { border-radius: 4px; }
+  #xb-pins { display: flex; gap: 10px; padding: 6px 48px 0; }
+  .xb-pin { width: 176px; height: 76px; border-radius: 6px; border: none; background: rgba(40,40,40,.78); backdrop-filter: blur(8px); color: #fff; font: 600 13px "Segoe UI", system-ui, sans-serif; display: flex; align-items: flex-end; justify-content: space-between; padding: 10px 12px; cursor: pointer; text-align: left; }
+  .xb-pin i { font-size: 22px; color: #3bd13b; align-self: flex-start; }
+  .xb-pin:first-child { width: 362px; background: #107c10; }
+  .xb-pin:first-child i { color: #fff; }
+  .xb-pin:hover, .xb-pin:focus-visible { outline: none; box-shadow: 0 0 0 3px #fff; }
+  .filter-row { background: rgba(14,14,14,.94); }
+  .filter-select, #search-input { border-radius: 4px; }
   .store-hero, .store-random-box { border-radius: 6px; }
   .store-hero:hover, .store-random-box:hover { border-color: #fff; box-shadow: 0 0 0 3px #fff; }
-  .store-random-box { border-color: #3bd13b; }
   .grid-item { border-radius: 4px; border: none; background: #1f1f1f; }
   .grid-item-details { background: #1f1f1f; }
   .grid-item-btn { border-radius: 3px; }
   .grid-item-btn.owned { color: #3bd13b; border-color: #3bd13b; background: rgba(59,209,59,0.12); }
-  .grid-item:hover { transform: scale(1.04); box-shadow: 0 0 0 3px #fff, 0 20px 40px rgba(0,0,0,0.6); }
+  .grid-item:hover { transform: scale(1.03); box-shadow: 0 0 0 3px #fff, 0 20px 40px rgba(0,0,0,0.6); }
   .grid-item:hover .grid-item-btn { background: #3bd13b; color: #000; }
-  #search-input { border-radius: 4px; }
-  .toast { border-radius: 4px; border-left: 4px solid #3bd13b; box-shadow: 0 15px 35px rgba(0,0,0,0.6); }
-  .end-btn { border-radius: 4px; }
+  .toast { border-radius: 4px; border-left: 4px solid #3bd13b; }
+  .end-btn, .primary-btn { border-radius: 4px; }
+  .primary-btn { color: #000; }
   .alert-modal { border-radius: 6px; }
-  .primary-btn { border-radius: 4px; color: #000; }
+  @media (max-width: 768px) {
+    .card { width: 120px; height: 120px; } .card:first-child { width: 250px; }
+    .xb-pin { width: 120px; } .xb-pin:first-child { width: 250px; }
+    #xb-me span { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -513,6 +534,7 @@
 <!-- App -->
 <div id="app">
   <div class="top-bar">
+    <div id="xb-me"><div class="av"><i class="fas fa-user"></i></div><span>Player<small>Nebula-PLAY</small></span></div>
     <div class="tabs">
       <div class="tab active" data-id="games" onclick="switchTab('games')">Home</div>
       <div class="tab" data-id="library" onclick="switchTab('library')">Library <span class="badge" id="libBadge" style="display:none">0</span></div>
@@ -557,6 +579,14 @@
         </div>
       </div>
 
+
+      <div id="xb-pins">
+        <button class="xb-pin" data-go="library"><i class="fas fa-th-large"></i>My games</button>
+        <button class="xb-pin" data-go="store"><i class="fas fa-shopping-bag"></i>Browse</button>
+        <button class="xb-pin" data-go="search"><i class="fas fa-search"></i>Search</button>
+        <button class="xb-pin" data-go="random"><i class="fas fa-dice"></i>Random game</button>
+        <button class="xb-pin" data-go="full"><i class="fas fa-expand"></i>Full screen</button>
+      </div>
       <div class="home-row">
         <div class="section-title">Try Something New!</div>
         <div class="marquee-container">
@@ -1367,5 +1397,50 @@ document.addEventListener('keydown', (e) => {
 });
 </script>
 
+
+<script>
+(function () {
+  const trk = document.getElementById('track');
+  let sel = 0;
+  const cards = () => [...trk.querySelectorAll('.card')];
+  function show(g) {
+    if (!g) return;
+    heroTitle.textContent = g.name;
+    heroSub.textContent = (g.provider || 'Play').toUpperCase() + (isInLibrary(g) ? ' • In your library' : ' • Free to play');
+    if (currentTab === 'games') appEl.style.backgroundImage = g.cover ? `url(${g.cover})` : 'none';
+  }
+  function select(i, scroll) {
+    const c = cards(); if (!c.length) return;
+    sel = Math.max(0, Math.min(c.length - 1, i));
+    c.forEach((x, j) => x.classList.toggle('sel', j === sel));
+    show((trk.__list || [])[sel]);
+    if (scroll) c[sel].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }
+  const baseRender = renderCarousel;
+  renderCarousel = function (el, list) { baseRender(el, list); el.__list = list; if (el === trk) select(0, false); };
+  const baseBuild = buildHomeData;
+  buildHomeData = function () { baseBuild(); clearInterval(heroRotateInterval); select(sel, false); };
+  playHero = function () { const g = (trk.__list || [])[sel]; if (g) homePlay(g); };
+  const baseSwitch = switchTab;
+  switchTab = function (t) { baseSwitch(t); document.body.dataset.tab = t; if (t === 'games') select(sel, false); };
+  document.body.dataset.tab = 'games';
+  trk.addEventListener('mouseover', e => { const c = e.target.closest('.card'); if (c) select(cards().indexOf(c), false); });
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+    const w = b.dataset.go;
+    if (w === 'random') { if (allGames.length) homePlay(allGames[Math.floor(Math.random() * allGames.length)]); }
+    else if (w === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+    else switchTab(w);
+  });
+  document.addEventListener('keydown', e => {
+    if (sessionOverlay.style.display === 'flex') return;
+    const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    if (currentTab !== 'games') { if (e.key === 'Escape' || (e.key === 'Backspace' && !typing)) { e.preventDefault(); switchTab('games'); } return; }
+    if (typing) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); select(sel + 1, true); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); select(sel - 1, true); }
+    else if (e.key === 'Enter') { e.preventDefault(); playHero(); }
+  });
+})();
+</script>
 </body>
 </html>

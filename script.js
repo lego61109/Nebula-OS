@@ -244,6 +244,11 @@ var STORE_CATALOG = {
         path: 'script/Apps/Ps5/index.html', icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-OeL_be7RFaoHi3PswkuAR5XcMgBNRDynsg&s', allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; encrypted-media; keyboard-map; pointer-lock',
         description: 'Opens the games page you put in the Nebula-play folder, right inside Nebula.'
     },
+    'playbeta': {
+        title: 'Nebula Play Beta', subtitle: 'New console looks (beta)', category: 'Games', developer: 'Nebula-OS', version: 'Beta', size: '200 KB', age: '12+',
+        path: 'Nebula-play-beta/index.html', icon: 'Nebula-play-beta/icon.svg', allow: 'autoplay; fullscreen; gamepad; clipboard-read; clipboard-write; pointer-lock',
+        description: 'A folder with three unfinished designs for Nebula Play: PS5 style, Xbox style and Nintendo style. Same games, different look. Nebula Play itself is not changed.'
+    },
     'geodash': {
         title: 'Geometry Dash', subtitle: 'Jump, fly and flip', category: 'Games', developer: 'Nebula-OS', version: '1.0', size: '52 KB', age: '4+',
         path: 'script/Apps/GeometryDash/index.html', icon: 'script/Apps/GeometryDash/icon.jpg', allow: 'fullscreen; autoplay; gamepad; pointer-lock',

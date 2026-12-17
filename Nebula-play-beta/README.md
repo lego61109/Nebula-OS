@@ -1,9 +1,11 @@
-# Nebula Play beta designs (not live yet)
+# Nebula Play Beta (not finished)
 
-Two other looks for the Nebula Play games page (`Nebula-play/games-from-your-file.html`):
+Other looks for the Nebula Play games page (`Nebula-play/games-from-your-file.html`), all in this folder:
 
-- `nintendo.html`: bright handheld-console style (white and grey, red accent, cyan focus ring, rounded tiles)
-- `xbox.html`: dark dashboard style (charcoal, green accent, square tiles)
+- `ps5.html`: PS5-style home (game icons across the top, big art, Play button)
+- `xbox.html`: Xbox-style dashboard (big tiles, shortcut tiles, art behind)
+- `nintendo.html`: Nintendo-style home menu (tile row, round buttons, bottom bar)
+- `index.html`: the folder page that lets you pick one
 
-Same games and features as the PlayStation-style page; only the look changes.
-Nebula Play does not open these yet. To make one live later, move it into the `Nebula-play` folder as `Nebula-play.html`.
+Same games and features as the normal page; only the look changes. In Nebula-OS, get **Nebula Play Beta**
+from the Nebula Store to open this folder. Nebula Play itself still opens the normal page.
