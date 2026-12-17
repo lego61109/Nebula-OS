@@ -87,7 +87,7 @@
         <button id="pfull" title="Full screen">&#x26F6; Full screen</button>
     </div>
     <iframe id="pframe" allow="autoplay; fullscreen; gamepad; pointer-lock; clipboard-read; clipboard-write" allowfullscreen></iframe>
-    <div id="pmsg"><div>This game could not load through the proxy right now.</div><button id="pretry">Try again</button><button id="pnoproxy">Play without proxy</button></div>
+    <div id="pmsg"><div><b>This game could not load through the proxy.</b><br><span id="pwhy"></span><br>Game sites sometimes block proxy servers. Try again, or play it straight from its site.</div><button id="pretry">Try again</button><button id="pnoproxy">Play without proxy</button></div>
 </div>
 <script src="games.js"></script>
 <script>
@@ -161,7 +161,10 @@
         $('pmsg').classList.remove('show');
         $('ptitle').textContent = g.t;
         $('pdirect').textContent = direct ? 'Play through proxy' : 'Play without proxy';
-        $('pframe').src = direct ? g.src : PROXY + '#game=' + encodeURIComponent(g.src);
+        // Ported2Browser's own Flash player: use the proxy's Flash mode (Ruffle from jsDelivr,
+        // only the game file through the proxy), which is much faster than proxying the whole page.
+        var fl = /^https:\/\/ported2browser\.sbs\/arcade-player\/\?id=([\w-]+)/.exec(g.src);
+        $('pframe').src = direct ? g.src : PROXY + (fl ? '#flash=' + fl[1] : '#game=' + encodeURIComponent(g.src));
         $('player').classList.add('open');
         recent = [g.src].concat(recent.filter(function(s) { return s !== g.src; })).slice(0, 30);
         localStorage.setItem('ports-recent', JSON.stringify(recent));
@@ -207,7 +210,7 @@
     $('pnoproxy').onclick = function() { if(current) play(current, true); };
     $('pfull').onclick = function() { var p = $('pframe'); (p.requestFullscreen || p.webkitRequestFullscreen || function() {}).call(p); };
     window.addEventListener('message', function(e) {
-        if(e.data && e.data.npFailed && current && e.source === $('pframe').contentWindow) { $('pmsg').classList.add('show'); $('pframe').src = 'about:blank'; }
+        if(e.data && e.data.npFailed && current && e.source === $('pframe').contentWindow) { $('pwhy').textContent = String(e.data.npFailed).replace(/^The Flash game could not load: /, '').slice(0, 160); $('pmsg').classList.add('show'); $('pframe').src = 'about:blank'; }
     });
     document.addEventListener('keydown', function(e) { if(e.key === 'Escape' && current && !document.fullscreenElement) stop(); });
     var NAMES = {FLASH: 'Flash', WEB: 'Web games', ARCADE: 'Arcade', RETRO: 'Other retro', GENESIS: 'Sega Genesis', SATURN: 'Sega Saturn', 'GAME BOY': 'Game Boy',

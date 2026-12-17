@@ -84,6 +84,9 @@
 	body.player #frames { inset:0; display:block; }
 	body.player #frames iframe { background:#000; }
 	#pload { display:none; }
+	#flashstage { display:none; position:fixed; inset:0; background:#000; z-index:2; }
+	body.flash #flashstage { display:block; }
+	#flashstage > ruffle-player { display:block; width:100%; height:100%; }
 	body.player #pload { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
 		background:#000; color:#aaa; font-size:14px; z-index:3; pointer-events:none; transition:opacity .4s; }
 	body.player.loaded #pload { opacity:0; }
@@ -137,6 +140,7 @@
 </div>
 
 <div id="frames"></div>
+<div id="flashstage"></div>
 <div id="pload"><i></i><span id="ptext">Loading through Nebula Proxy...</span></div>
 
 <script src="scram/scramjet.js"></script>
@@ -220,7 +224,7 @@
 
 	const { Controller } = $scramjetController;
 	const { UrlWatcherPlugin } = $scramjetUtils;
-	let Epoxy = null, controller = null, frame = null;
+	let Epoxy = null, controller = null, frame = null, mainTransport = null;
 	let activeWisp = null;
 	const makeTransport = () => new ResilientTransport();
 
@@ -313,12 +317,17 @@
 		throw new Error("none of the public proxy servers would connect. Pick another Wisp server in settings.");
 	}
 
-	const ready = (async () => {
-		if (!("serviceWorker" in navigator)) throw new Error("Service workers are not available here (open the proxy in its own tab over https or localhost).");
+	// The connection to a Wisp server; Flash mode needs only this part.
+	const transportReady = (async () => {
 		Epoxy = (await import(BASE + "epoxy/index.mjs")).default;
 		activeWisp = await resolveWisp(cfg.wisp);
-		const transport = makeTransport();
+		const transport = mainTransport = makeTransport();
 		await transport.init();
+		return transport;
+	})();
+	const ready = (async () => {
+		if (!("serviceWorker" in navigator)) throw new Error("Service workers are not available here (open the proxy in its own tab over https or localhost).");
+		const transport = await transportReady;
 		const reg = await navigator.serviceWorker.register(BASE + "sw.js", { scope: BASE });
 		await navigator.serviceWorker.ready;
 		controller = new Controller({
@@ -617,7 +626,98 @@
 	}
 	setInterval(rescueBlankPage, 700);
 
-	ready.catch((err) => { if (document.body.classList.contains("player")) $("ptext").textContent = "Proxy failed to start: " + (err && err.message || err); });
+	// Flash mode (#flash=<game id>, used by Ports): plays a Ported2Browser Flash game without
+	// proxying the whole site. Ruffle (the Flash player, ~30 MB) loads straight from jsDelivr,
+	// and only the game's own files come through the proxy. That is much faster than loading
+	// ported2browser.sbs/arcade-player/ through the proxy, and avoids its Cloudflare checks.
+	const FLASH_SITE = "https://ported2browser.sbs/arcade-player/";
+	const RUFFLE = "https://cdn.jsdelivr.net/npm/@ruffle-rs/ruffle@0.8.0/ruffle.js";
+	async function proxyFetch(input, init) {
+		init = init || {};
+		let u = new URL(typeof input === "string" ? input : input.url, location.href);
+		for (let hop = 0; hop < 6; hop++) {
+			const r = await mainTransport.request(u, init.method || "GET", init.body || null, new Headers(init.headers || {}), init.signal);
+			const loc = r.headers.find(([k]) => k.toLowerCase() === "location");
+			if (r.status >= 300 && r.status < 400 && loc) { u = new URL(loc[1], u); continue; }
+			const h = new Headers();
+			for (const [k, v] of r.headers) { try { h.append(k, v); } catch {} }
+			const res = new Response([101, 204, 205, 304].includes(r.status) ? null : r.body, { status: r.status, statusText: r.statusText, headers: h });
+			Object.defineProperty(res, "url", { value: u.href });
+			return res;
+		}
+		throw new Error("Too many redirects");
+	}
+	function loadScript(url) {
+		return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = url; s.onload = ok; s.onerror = () => bad(new Error("Could not load the Flash player")); document.head.append(s); });
+	}
+	let flashStarted = false;
+	async function playFlash(id) {
+		if (flashStarted) return;
+		flashStarted = true;
+		document.body.classList.add("player");
+		document.body.classList.remove("loaded");
+		$("ptext").textContent = "Loading Flash game...";
+		const fail = (msg) => {
+			$("ptext").textContent = msg;
+			document.body.classList.remove("loaded", "flash");
+			if (parent !== window) parent.postMessage({ npFailed: msg }, "*");
+		};
+		try {
+			const [manifest] = await Promise.all([
+				transportReady.then(() => proxyFetch(FLASH_SITE + "games.json")).then((r) => {
+					if (r.status === 403 || r.status === 429 || r.status === 503) throw new Error("the game site blocked the proxy server (" + r.status + ")");
+					if (!r.ok) throw new Error("game list " + r.status);
+					return r.json();
+				}),
+				window.RufflePlayer && window.RufflePlayer.newest ? null : loadScript(RUFFLE),
+			]);
+			const ed = manifest.games && manifest.games[id];
+			if (!ed) return fail("This Flash game isn't available.");
+			// Same set-up as the site's own player (arcade-player/player.mjs).
+			const rules = (manifest.urlRewrites || []).map(([pat, rep]) => [new RegExp(pat), new URL(rep, FLASH_SITE).href]);
+			const archived = new Map();
+			for (const d of manifest.dependencies || []) if (d.originalUrl) archived.set(new URL(d.url, FLASH_SITE).href, d.originalUrl);
+			if (ed.originalUrl) {
+				const root = new URL(ed.originalUrl);
+				for (const f of ed.files) {
+					const local = new URL(f.url, FLASH_SITE).href;
+					const orig = f.url === ed.main ? root.href : new URL(f.url.split("/" + id + "/")[1], root).href;
+					archived.set(local, orig);
+					rules.unshift([orig, local], [orig.replace(/^http:/, "https:"), local]);
+				}
+			}
+			// Ruffle fetches the game with window.fetch: send those requests through the proxy,
+			// and keep jsDelivr (Ruffle's own files) direct.
+			const nativeFetch = window.fetch.bind(window);
+			window.fetch = async (input, init) => {
+				const url = typeof input === "string" ? input : (input && input.url) || String(input);
+				let res;
+				if (/^https:\/\/cdn\.jsdelivr\.net\//.test(url) || /^(blob|data):/.test(url) || new URL(url, location.href).origin === location.origin) res = await nativeFetch(input, init);
+				else res = await proxyFetch(url, init);
+				const orig = archived.get(res.url);
+				if (orig) Object.defineProperty(res, "url", { value: orig });
+				return res;
+			};
+			const player = window.RufflePlayer.newest().createPlayer();
+			$("flashstage").replaceChildren(player);
+			document.body.classList.add("flash");
+			document.body.classList.add("loaded"); // Ruffle shows its own loading bar from here
+			await player.ruffle().load({
+				url: new URL(ed.main, FLASH_SITE).href, parameters: ed.parameters || {},
+				autoplay: "on", allowNetworking: "internal", allowScriptAccess: false, openUrlMode: "deny",
+				urlRewriteRules: rules, logLevel: "warn", unmuteOverlay: "hidden",
+				scale: "exactFit", forceScale: true, letterbox: "off",
+			});
+			player.focus();
+			$("flashstage").addEventListener("pointerdown", () => player.focus());
+		} catch (err) {
+			console.error(err);
+			fail("The Flash game could not load: " + (err && err.message || err));
+		}
+	}
+	const flashHash = () => { const m = location.hash.match(/^#flash=([\w-]+)/); if (m) { playFlash(m[1]); return true; } return false; };
+
+	ready.catch((err) => { if (document.body.classList.contains("player") && !flashStarted) $("ptext").textContent = "Proxy failed to start: " + (err && err.message || err); });
 	window.addEventListener("hashchange", playFromHash);
 	window.addEventListener("message", (e) => {
 		if (e.data && typeof e.data.npPlay === "string") { location.hash = "play=" + encodeURIComponent(e.data.npPlay); }
@@ -627,7 +727,7 @@
 			if (ok.length) startRelay(ok);
 		}
 	});
-	playFromHash();
+	if (!flashHash()) playFromHash();
 
 	$("wispIn").value = cfg.wisp;
 	$("engIn").value = cfg.engine;
