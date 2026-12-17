@@ -1,0 +1,180 @@
+/* ===== Extra settings ===== */
+body.no-snow #snow-fx { display: none; }
+body.hide-fps #fps-counter { display: none !important; }
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+    transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important;
+}
+
+/* ===== Console home screen (shared layout) ===== */
+body.theme-console .desktop-app, body.theme-console #hud-top { display: none !important; }
+#console-home {
+    position: fixed; inset: 0 0 48px 0; z-index: 20; display: flex; flex-direction: column;
+    color: #fff; user-select: none; overflow: hidden;
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+}
+:where(#console-home) button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.ch-top { display: flex; align-items: center; gap: 18px; padding: 22px 40px 0; }
+.ch-user { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+.ch-av { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; background: #555; color: #fff; font-size: 17px; flex-shrink: 0; }
+.ch-quick { display: flex; gap: 8px; }
+.ch-q { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; transition: background .15s, transform .15s; }
+.ch-status { margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.ch-focus { padding: 0 40px; display: flex; align-items: center; gap: 18px; }
+.ch-ftitle { font-size: 30px; font-weight: 700; }
+.ch-open { padding: 10px 34px; border-radius: 30px; font-weight: 700 !important; font-size: 15px !important; }
+.ch-row { display: flex; gap: 14px; padding: 18px 40px; overflow-x: auto; overflow-y: visible; scrollbar-width: none; align-items: flex-end; }
+.ch-row::-webkit-scrollbar { display: none; }
+.ch-tile { position: relative; flex-shrink: 0; cursor: pointer; transition: transform .18s, box-shadow .18s, width .18s, height .18s; }
+.ch-art { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: inherit; overflow: hidden; }
+.ch-art img { width: 52%; height: 52%; object-fit: contain; }
+.ch-art i { font-size: 38px; }
+.ch-tname { position: absolute; left: 0; right: 0; bottom: -24px; text-align: center; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .15s; }
+.ch-tile.sel .ch-tname { opacity: 1; }
+.ch-run { display: none; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; }
+.ch-tile.running .ch-run { display: block; }
+.ch-bottom { display: none; }
+.ch-hints { display: flex; gap: 24px; align-items: center; padding: 0 40px 14px 110px; margin-top: auto; font-size: 12px; opacity: .75; }
+.ch-hints kbd { display: inline-block; min-width: 18px; padding: 1px 5px; margin-right: 3px; border-radius: 4px; border: 1px solid currentColor; font: inherit; font-size: 11px; text-align: center; }
+.ch-brand { margin-left: auto; }
+.ch-card { cursor: pointer; }
+
+/* Windows, menus and toasts share the console font. */
+body.theme-console .win-title { font-family: 'Segoe UI', system-ui, sans-serif; letter-spacing: .3px; font-size: 14px; font-weight: 600; color: #fff; }
+body.theme-console .toast-title, body.theme-console .toast-body { font-family: 'Segoe UI', system-ui, sans-serif; }
+body.theme-console .l-day { font-family: 'Segoe UI', system-ui, sans-serif; font-weight: 300; letter-spacing: 2px; text-transform: none; }
+
+/* ===== Xbox: dark, quick access along the top, green focus ===== */
+body.theme-xbox #console-home { background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.05) 35%, rgba(0,0,0,.25) 55%, rgba(0,0,0,.88) 100%); }
+body.theme-xbox .ch-quick { margin-left: 14px; }
+body.theme-xbox .ch-q { background: rgba(30,30,30,.72); backdrop-filter: blur(10px); }
+body.theme-xbox .ch-q span { display: none; }
+body.theme-xbox .ch-q:hover { background: #107c10; }
+body.theme-xbox .ch-q:hover span { display: inline; }
+body.theme-xbox .ch-av { box-shadow: 0 0 0 2px #107c10; }
+body.theme-xbox .ch-focus { margin-top: auto; }
+body.theme-xbox .ch-ftitle { font-size: 26px; font-weight: 600; text-shadow: 0 2px 12px rgba(0,0,0,.8); }
+body.theme-xbox .ch-open { background: #107c10; }
+body.theme-xbox .ch-open:hover { background: #1a961a; }
+body.theme-xbox .ch-row { padding-bottom: 34px; }
+body.theme-xbox .ch-tile { width: 150px; height: 150px; border-radius: 4px; background: rgba(40,40,40,.85); }
+body.theme-xbox .ch-tile:first-child { width: 230px; height: 230px; }
+body.theme-xbox .ch-tile:first-child .ch-art img { width: 46%; height: 46%; }
+body.theme-xbox .ch-tile.sel { box-shadow: 0 0 0 3px #fff, 0 0 22px rgba(255,255,255,.35); transform: scale(1.04); }
+body.theme-xbox .ch-tile:not(:first-child) .ch-art { background: linear-gradient(160deg, #2a2a2a, #161616); }
+body.theme-xbox .ch-tile:first-child .ch-art { background: linear-gradient(160deg, #107c10, #0b4f0b); }
+body.theme-xbox .ch-all .ch-art { background: #107c10 !important; }
+body.theme-xbox .ch-run { background: #3bd13b; }
+body.theme-xbox .ch-tname { bottom: -22px; }
+body.theme-xbox .ch-hints kbd { border-color: #3bd13b; }
+
+body.theme-xbox #dock-container { background: rgba(14,14,14,.94); border-top: 2px solid #107c10; }
+body.theme-xbox .dock-item.tb-focus::after { background: #3bd13b; }
+body.theme-xbox .win-header { background: #141414; border-bottom: 2px solid #107c10; }
+body.theme-xbox .toast-notification { background: #1b1b1b; border: 0; border-left: 4px solid #107c10; border-radius: 2px; }
+body.theme-xbox .toast-icon { background: #107c10; }
+body.theme-xbox .os-menu { background: #161616; border-color: #107c10; border-radius: 6px; }
+body.theme-xbox .pinned-item:hover { background: #107c10; }
+body.theme-xbox #app-drawer { background: rgba(10,10,10,.96); }
+body.theme-xbox .drawer-item img { border-radius: 4px; background: #222; padding: 8px; }
+body.theme-xbox .drawer-item:hover img { box-shadow: 0 0 0 3px #fff; }
+
+/* ===== PlayStation: icon row at the top, blue, Control Center cards ===== */
+body.theme-playstation #console-home { background: linear-gradient(180deg, rgba(0,8,30,.75) 0%, rgba(0,8,30,.15) 40%, rgba(0,8,30,.35) 70%, rgba(0,8,30,.92) 100%); }
+body.theme-playstation .ch-top { order: 0; }
+body.theme-playstation .ch-quick { display: none; }
+body.theme-playstation .ch-user { order: 3; margin-left: 16px; }
+body.theme-playstation .ch-status { order: 2; }
+body.theme-playstation .ch-name { display: none; }
+body.theme-playstation .ch-av { width: 34px; height: 34px; box-shadow: 0 0 0 2px #fff; }
+body.theme-playstation .ch-row { order: 1; padding-top: 16px; gap: 12px; align-items: center; min-height: 140px; }
+body.theme-playstation .ch-tile { width: 74px; height: 74px; border-radius: 18px; background: rgba(255,255,255,.12); backdrop-filter: blur(6px); }
+body.theme-playstation .ch-art img { width: 62%; height: 62%; }
+body.theme-playstation .ch-art i { font-size: 28px; }
+body.theme-playstation .ch-tile.sel { width: 112px; height: 112px; border-radius: 24px; background: rgba(255,255,255,.22); box-shadow: 0 0 0 3px #fff, 0 10px 30px rgba(0,0,0,.5); margin-right: 160px; }
+body.theme-playstation .ch-tname { left: 126px; right: auto; bottom: 50%; transform: translateY(50%); font-size: 20px; font-weight: 400; overflow: visible; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+body.theme-playstation .ch-run { background: #fff; top: auto; bottom: -12px; left: 50%; margin-left: -4px; }
+body.theme-playstation .ch-focus { order: 2; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: auto; padding-bottom: 18px; }
+body.theme-playstation .ch-ftitle { font-size: 46px; font-weight: 300; text-shadow: 0 4px 20px rgba(0,0,0,.7); }
+body.theme-playstation .ch-open { background: #fff; color: #111 !important; padding: 12px 44px; }
+body.theme-playstation .ch-open:hover { box-shadow: 0 0 0 3px #0070d1; }
+body.theme-playstation .ch-bottom { order: 3; display: flex; gap: 12px; padding: 0 40px 16px; }
+body.theme-playstation .ch-card { width: 170px; padding: 14px 16px; border-radius: 14px; background: rgba(20,30,55,.8); backdrop-filter: blur(14px); display: flex; flex-direction: column; gap: 4px; transition: transform .15s, background .15s; }
+body.theme-playstation .ch-card:hover { background: #0070d1; transform: translateY(-4px); }
+body.theme-playstation .ch-card i { font-size: 18px; margin-bottom: 4px; }
+body.theme-playstation .ch-card b { font-size: 15px; font-weight: 600; }
+body.theme-playstation .ch-card small { font-size: 12px; opacity: .75; }
+body.theme-playstation .ch-card-time { cursor: default; }
+body.theme-playstation .ch-hints { order: 4; }
+
+body.theme-playstation #dock-container { background: rgba(6,14,34,.9); border-top: 1px solid rgba(255,255,255,.12); }
+body.theme-playstation .dock-item { border-radius: 10px; }
+body.theme-playstation .dock-item.tb-focus::after { background: #fff; }
+body.theme-playstation .win-header { background: #0b1530; border-bottom: 1px solid #0070d1; }
+body.theme-playstation .toast-notification { background: rgba(14,24,48,.96); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; }
+body.theme-playstation .toast-icon { background: #0070d1; border-radius: 50%; }
+body.theme-playstation .os-menu { background: rgba(10,18,40,.97); border-color: rgba(255,255,255,.15); border-radius: 20px; }
+body.theme-playstation .pinned-item:hover { background: #0070d1; }
+body.theme-playstation #app-drawer { background: rgba(4,10,28,.96); }
+body.theme-playstation .drawer-item img { border-radius: 18px; }
+body.theme-playstation .drawer-item:hover img { box-shadow: 0 0 0 3px #fff; }
+
+/* ===== Nintendo: light, one row of big tiles, round buttons ===== */
+body.theme-nintendo #console-home { background: #ebebeb; color: #2d2d2d; }
+body.theme-nintendo .ch-av { width: 46px; height: 46px; font-size: 20px; box-shadow: 0 0 0 3px #fff, 0 2px 6px rgba(0,0,0,.2); }
+body.theme-nintendo .ch-name { display: none; }
+body.theme-nintendo .ch-quick { order: 5; position: absolute; left: 0; right: 0; bottom: 104px; justify-content: center; gap: 22px; }
+body.theme-nintendo .ch-q { flex-direction: column; gap: 0; width: 58px; height: 58px; padding: 0; justify-content: center; border-radius: 50%; background: #fff; color: #555; box-shadow: 0 2px 6px rgba(0,0,0,.12); position: relative; }
+body.theme-nintendo .ch-q i { font-size: 20px; }
+body.theme-nintendo .ch-q[data-act="app:store"] i { color: #e60012; }
+body.theme-nintendo .ch-q[data-act="lock"] i { color: #555; }
+body.theme-nintendo .ch-q span { position: absolute; top: -26px; white-space: nowrap; font-size: 12px; color: #2d2d2d; opacity: 0; transition: opacity .15s; }
+body.theme-nintendo .ch-q:hover { box-shadow: 0 0 0 3px #00c3e3, 0 2px 8px rgba(0,0,0,.15); }
+body.theme-nintendo .ch-q:hover span { opacity: 1; }
+body.theme-nintendo .ch-status { color: #2d2d2d; }
+body.theme-nintendo .ch-focus { padding-top: 0; margin-top: 6vh; height: 40px; justify-content: flex-start; }
+body.theme-nintendo .ch-ftitle { font-size: 20px; font-weight: 600; color: #00a8c6; }
+body.theme-nintendo .ch-open { display: none; }
+body.theme-nintendo .ch-row { gap: 10px; padding-top: 10px; padding-bottom: 20px; }
+body.theme-nintendo .ch-tile { width: 210px; height: 210px; border-radius: 6px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.1); }
+body.theme-nintendo .ch-art { background: linear-gradient(160deg, #fff, #e4e4e4); }
+body.theme-nintendo .ch-art i { color: #555; font-size: 54px; }
+body.theme-nintendo .ch-all .ch-art { background: #fff; }
+body.theme-nintendo .ch-tile.sel { box-shadow: 0 0 0 4px #fff, 0 0 0 8px #00c3e3, 0 6px 18px rgba(0,0,0,.18); animation: ch-pulse 1.6s ease-in-out infinite; }
+body.theme-nintendo .ch-tname { display: none; }
+body.theme-nintendo .ch-run { background: #e60012; }
+body.theme-nintendo .ch-hints { border-top: 2px solid #d4d4d4; margin: auto 40px 0; padding: 12px 0 12px 70px; color: #2d2d2d; opacity: 1; }
+@keyframes ch-pulse { 50% { box-shadow: 0 0 0 4px #fff, 0 0 0 8px #7ae5f5, 0 6px 18px rgba(0,0,0,.18); } }
+
+body.theme-nintendo #dock-container { background: rgba(250,250,250,.96); border-top: 1px solid #d0d0d0; }
+body.theme-nintendo .dock-item:hover, body.theme-nintendo .tb-tray-btn:hover { background: rgba(0,0,0,.07); }
+body.theme-nintendo .tb-tray { color: #2d2d2d; }
+body.theme-nintendo .dock-item svg { filter: invert(1) brightness(.35); }
+body.theme-nintendo .dock-item.tb-focus::after { background: #e60012; }
+body.theme-nintendo .win-header { background: #f4f4f4; border-bottom: 3px solid #e60012; }
+body.theme-nintendo .win-title { color: #2d2d2d; }
+body.theme-nintendo .btn-min, body.theme-nintendo .btn-close { box-shadow: none; }
+body.theme-nintendo .btn-min { background: #c8c8c8; border-color: #c8c8c8; }
+body.theme-nintendo .btn-close { background: #e60012; border-color: #e60012; color: #fff; }
+body.theme-nintendo .toast-notification { background: #fff; color: #2d2d2d; border: 0; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+body.theme-nintendo .toast-body { color: #555; }
+body.theme-nintendo .toast-icon { background: #e60012; }
+body.theme-nintendo .os-menu { background: #f4f4f4; border-color: #ddd; color: #2d2d2d; }
+body.theme-nintendo .os-menu .pinned-header h3, body.theme-nintendo .os-menu .user-role, body.theme-nintendo .os-menu .power-btn { color: #2d2d2d; }
+body.theme-nintendo .os-menu .pinned-item span { color: #444; }
+body.theme-nintendo .os-menu .pinned-item:hover { background: #fff; box-shadow: 0 0 0 3px #00c3e3; }
+body.theme-nintendo .os-menu .start-search-bar { background: #fff; border-color: #ddd; color: #2d2d2d; }
+body.theme-nintendo .os-menu .start-search-bar input { color: #2d2d2d; }
+body.theme-nintendo #app-drawer { background: rgba(235,235,235,.97); }
+body.theme-nintendo .drawer-item span { color: #2d2d2d; }
+body.theme-nintendo .drawer-item img { background: #fff; border-radius: 6px; padding: 8px; box-shadow: 0 2px 6px rgba(0,0,0,.1); }
+body.theme-nintendo .drawer-item:hover img { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #00c3e3; }
+body.theme-nintendo .drawer-search-wrap { background: #fff; border-color: #ddd; }
+body.theme-nintendo .drawer-search-input { color: #2d2d2d; }
+
+/* Small screens: smaller tiles. */
+@media (max-height: 640px) {
+    body.theme-nintendo .ch-tile { width: 160px; height: 160px; }
+    body.theme-xbox .ch-tile:first-child { width: 180px; height: 180px; }
+    body.theme-xbox .ch-tile { width: 120px; height: 120px; }
+    body.theme-nintendo .ch-quick { bottom: 70px; }
+}

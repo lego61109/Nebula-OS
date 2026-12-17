@@ -499,6 +499,7 @@ window.updateSysSetting = function(key, value) {
     localStorage.setItem('nebula_sys_config', JSON.stringify(sysConfig));
     if(key === 'optBg') applySystemSettings();
     if(key === 'wpLoop') updateWallpaperLoop();
+    if(window.nebulaApplySettings) window.nebulaApplySettings(key);
 };
 
 var cloaks = {
@@ -629,7 +630,7 @@ function updateTaskbarClock() {
     let t = document.getElementById('tb-time'), d = document.getElementById('tb-date');
     if(!t || !d) return;
     let now = new Date();
-    t.textContent = now.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+    t.textContent = now.toLocaleTimeString([], {hour: sysConfig.clock24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !sysConfig.clock24});
     d.textContent = now.toLocaleDateString();
 }
 setInterval(updateTaskbarClock, 10000);
@@ -720,7 +721,7 @@ function panicNow() {
             w.addEventListener('beforeunload', function(ev) { ev.stopImmediatePropagation(); }, true);
         } catch(e) {}
     });
-    var url = 'https://www.google.com/';
+    var url = /^https?:\/\/[^\s]+$/i.test(sysConfig.panicUrl || '') ? sysConfig.panicUrl : 'https://www.google.com/';
     try { window.top.location.replace(url); } catch(e) { window.location.replace(url); }
 }
 function panicKeyDown(e) {
@@ -756,6 +757,8 @@ function showLockScreen() {
 
 function showNotification(title, msg, opt) {
     opt = opt || {};
+    // Do Not Disturb keeps pop-ups away unless the message is marked urgent.
+    if(sysConfig.dnd && !opt.urgent) return;
     let c = document.getElementById('toast-container');
     let t = document.createElement('div');
     t.className = 'toast-notification' + (opt.cls ? ' ' + opt.cls : '');
@@ -874,8 +877,8 @@ function updateClock() {
     let dArr = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
     let mArr = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
     
-    let h12 = n.getHours() % 12 || 12;
-    let ampm = n.getHours() < 12 ? 'AM' : 'PM';
+    let h12 = sysConfig.clock24 ? n.getHours().toString().padStart(2, '0') : (n.getHours() % 12 || 12);
+    let ampm = sysConfig.clock24 ? '' : (n.getHours() < 12 ? ' AM' : ' PM');
     let min = n.getMinutes().toString().padStart(2, '0');
     let dNum = n.getDate().toString().padStart(2, '0');
     let dName = dArr[n.getDay()];
@@ -889,7 +892,7 @@ function updateClock() {
     if(lDay) lDay.innerText = dName;
     if(hDay) hDay.innerText = dName;
     if(lDat) lDat.innerText = dNum + ' ' + mArr[n.getMonth()] + ', ' + yr + '.';
-    if(lTim) lTim.innerText = '- ' + h12 + ':' + min + ' ' + ampm + ' -';
+    if(lTim) lTim.innerText = '- ' + h12 + ':' + min + ampm + ' -';
 }
 setInterval(updateClock, 1000);
 
@@ -901,7 +904,7 @@ document.addEventListener('keypress', resetIdle);
 setInterval(function() {
     idleTime++;
     let scr = document.getElementById('lock-screen');
-    if(sysConfig.idleLock && idleTime >= 180 && !scr.classList.contains('active')) {
+    if(sysConfig.idleLock && idleTime >= (parseInt(sysConfig.idleMins, 10) || 3) * 60 && !scr.classList.contains('active')) {
         if(isMediaPlaying) {
             idleTime = 0; 
         } else {
@@ -1039,7 +1042,8 @@ function openWindow(id) {
                         .switch input { opacity: 0; width: 0; height: 0; }
                         .slider { position: absolute; cursor: pointer; inset: 0; background-color: #444; transition: .3s; border-radius: 34px; }
                         .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: #fff; transition: .3s; border-radius: 50%; }
-                        input:checked + .slider { background-color: #fff; }
+                        input:checked + .slider { background-color: var(--acc, #fff); }
+                        h3 { color: #888; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; margin: 22px 0 10px; }
                         input:checked + .slider:before { transform: translateX(20px); background-color: #000; }
                         input[type="text"], select { background: #222; color: #fff; border: 1px solid #444; padding: 6px; border-radius: 6px; }
                         input:focus, select:focus { border-color: #888; }
@@ -1047,13 +1051,61 @@ function openWindow(id) {
                 </head>
                 <body>
                     <h2>SETTINGS</h2>
+                    <h3>Look &amp; feel</h3>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>OS Style</b><small>Make the whole OS look like a game console home screen</small></div>
+                        <select id="sel-theme" onchange="window.parent.updateSysSetting('osTheme',this.value)">
+                            <option value="default">Nebula (default)</option>
+                            <option value="xbox">Xbox</option>
+                            <option value="playstation">PlayStation</option>
+                            <option value="nintendo">Nintendo</option>
+                        </select>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Display Size</b><small>Makes everything bigger or smaller</small></div>
+                        <select id="sel-scale" onchange="window.parent.updateSysSetting('uiScale',this.value)">
+                            <option value="0.8">80%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.25">125%</option>
+                        </select>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>24-Hour Clock</b><small>Shows 14:30 instead of 2:30 PM</small></div>
+                        <label class="switch"><input type="checkbox" id="chk-24" onchange="window.parent.updateSysSetting('clock24',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Snow Effect</b><small>Falling snow on the desktop</small></div>
+                        <label class="switch"><input type="checkbox" id="chk-snow" onchange="window.parent.updateSysSetting('noSnow',!this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Reduce Motion</b><small>Turns off animations (faster on slow PCs)</small></div>
+                        <label class="switch"><input type="checkbox" id="chk-motion" onchange="window.parent.updateSysSetting('reduceMotion',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>FPS Counter</b><small>The frames-per-second box in the corner</small></div>
+                        <label class="switch"><input type="checkbox" id="chk-fps" onchange="window.parent.updateSysSetting('hideFps',!this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <h3>Notifications</h3>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Do Not Disturb</b><small>Hides pop-up notifications</small></div>
+                        <label class="switch"><input type="checkbox" id="chk-dnd" onchange="window.parent.updateSysSetting('dnd',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Battery Alerts</b><small>Pop-ups when the battery gets low</small></div>
+                        <label class="switch"><input type="checkbox" id="chk-bat" onchange="window.parent.updateSysSetting('batAlerts',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <h3>System &amp; privacy</h3>
                     <div class="setting-card">
                         <div class="setting-text"><b>Optimized Background</b><small>Disables video background</small></div>
                         <label class="switch"><input type="checkbox" id="chk-bg" onchange="window.parent.updateSysSetting('optBg',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">
-                        <div class="setting-text"><b>Idle Lock Screen</b><small>Locks system when away for 3 minutes</small></div>
+                        <div class="setting-text"><b>Idle Lock Screen</b><small>Locks system when you are away</small></div>
                         <label class="switch"><input type="checkbox" id="chk-idle" onchange="window.parent.updateSysSetting('idleLock',this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Lock After</b><small>How long you can be away before it locks</small></div>
+                        <select id="sel-idle" onchange="window.parent.updateSysSetting('idleMins',this.value)">
+                            <option value="1">1 minute</option><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option>
+                        </select>
                     </div>
                     <div class="setting-card">
                         <div class="setting-text"><b>Redirect Confirmation</b><small>Helps Protect Against GoGuardian tracking!</small></div>
@@ -1073,6 +1125,14 @@ function openWindow(id) {
                         <div class="setting-text"><b>Panic Key</b><small>Instant site redirection shortcut</small></div>
                         <input type="text" id="panic-input" maxlength="1" style="width:40px; text-align:center; font-weight:bold; font-size:16px;" onkeydown="if(event.key.length===1){this.value=event.key;event.preventDefault();window.parent.updateSysSetting('panicKey',event.key);}">
                     </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Panic Site</b><small>Where the panic key sends you</small></div>
+                        <input type="text" id="panic-url" placeholder="https://www.google.com/" style="width:230px" onchange="var v=this.value.trim();if(v&&!/^https?:\\/\\//i.test(v))v='https://'+v;this.value=v;window.parent.updateSysSetting('panicUrl',v)">
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Reset Settings</b><small>Puts every setting on this page back to normal</small></div>
+                        <button id="btn-reset" style="background:#222;color:#fff;border:1px solid #555;padding:7px 14px;border-radius:6px;cursor:pointer;font-family:inherit;font-weight:700" onclick="if(confirm('Reset all settings?')){window.parent.resetSysSettings();location.reload();}">Reset</button>
+                    </div>
                     <script>
                         var prefs = window.parent.sysConfig;
                         document.getElementById('chk-bg').checked = prefs.optBg;
@@ -1080,6 +1140,18 @@ function openWindow(id) {
                         document.getElementById('chk-redir').checked = prefs.redirectConfirm;
                         document.getElementById('cloak-select').value = prefs.cloak || 'none';
                         document.getElementById('panic-input').value = prefs.panicKey;
+                        document.getElementById('sel-theme').value = prefs.osTheme || 'default';
+                        document.getElementById('sel-scale').value = prefs.uiScale || '1';
+                        document.getElementById('chk-24').checked = !!prefs.clock24;
+                        document.getElementById('chk-snow').checked = !prefs.noSnow;
+                        document.getElementById('chk-motion').checked = !!prefs.reduceMotion;
+                        document.getElementById('chk-fps').checked = !prefs.hideFps;
+                        document.getElementById('chk-dnd').checked = !!prefs.dnd;
+                        document.getElementById('chk-bat').checked = prefs.batAlerts !== false;
+                        document.getElementById('sel-idle').value = prefs.idleMins || '3';
+                        document.getElementById('panic-url').value = prefs.panicUrl || '';
+                        var acc = {xbox:'#107c10', playstation:'#0070d1', nintendo:'#e60012'}[prefs.osTheme];
+                        if(acc) document.documentElement.style.setProperty('--acc', acc);
                     <\/script>
                 </body>
                 </html>`;

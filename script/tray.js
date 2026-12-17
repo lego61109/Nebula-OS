@@ -235,6 +235,7 @@
     var lastStep = null, batFirst = true; // the step already announced, so each one shows once
     function batAlert(ev) {
         if (!battery || !window.showNotification) return;
+        if (window.sysConfig && sysConfig.batAlerts === false) return;
         var pct = Math.round(battery.level * 100);
         var hit = null;
         if (pct >= 100) hit = [100, 'YOU ARE READY', 'fa-battery-full', false];
@@ -324,7 +325,7 @@
         var c = document.getElementById('tbf-clock'), d = document.getElementById('tbf-fulldate');
         if (!c) return;
         var now = new Date();
-        c.textContent = now.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'});
+        c.textContent = now.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: !(window.sysConfig && sysConfig.clock24)});
         d.textContent = now.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
     }
     AFTER.cal = function () { tickCal(); clearInterval(calTimer); calTimer = setInterval(tickCal, 1000); };
