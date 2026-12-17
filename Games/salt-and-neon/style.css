@@ -166,3 +166,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--pink)}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #cprompt{margin:0 0 4px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:14px;padding:12px 18px;font-size:clamp(16px,1.9vw,19px)}#cprompt:empty{display:none}#cprompt b{color:var(--sun);font:700 16px "Barlow Condensed",sans-serif;margin-right:6px}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+#bars i{position:fixed;left:0;right:0;height:5.5vh;background:#000;pointer-events:none;transition:transform .6s;z-index:1}#bars i:first-child{top:0}#bars i:last-child{bottom:0}
+body:not(.playing) #bars i:first-child{transform:translateY(-100%)}body:not(.playing) #bars i:last-child{transform:translateY(100%)}
+#loc.small{top:calc(5.5vh + 8px)}

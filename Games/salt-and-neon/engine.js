@@ -1,6 +1,5 @@
 import { EPISODES, CAST, PROTAGS, resolveEnding, ENDINGS, CARDS, SEASON } from './story.js';
-import { Backdrop } from './render.js';
-import { portrait } from './portraits.js';
+import { World } from './world.js';
 import { Audio } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -18,7 +17,7 @@ const settings = Object.assign({ speed: 1, timers: 'normal', music: .6, sfx: .8,
 const meta = Object.assign({ unlocked: 0, endings: [], snaps: {} }, store.get('meta', {}));
 const saveMeta = () => store.set('meta', meta);
 
-const bd = new Backdrop($('bg'));
+const bd = new World($('bg'));
 const au = new Audio(); au.vol.music = settings.music; au.vol.sfx = settings.sfx;
 
 let S = null;          // live game state
@@ -43,8 +42,8 @@ $('logBtn').onclick = () => openLog();
 // --------------------------------------------------------------- UI helpers
 function screen(html, cls = '') { const s = $('screen'); s.className = cls; s.innerHTML = html; s.hidden = false; s.scrollTop = 0; return s; }
 function hideScreen() { $('screen').hidden = true; $('screen').innerHTML = ''; }
-function setHud(on) { $('hud').hidden = !on; }
-function clearStage() { $('loc').className = ''; $('dialog').hidden = true; $('choices').hidden = true; $('qte').hidden = true; $('puzzle').hidden = true; $('pL').className = 'por'; $('pR').className = 'por'; }
+function setHud(on) { $('hud').hidden = !on; document.body.classList.toggle('playing', on); }
+function clearStage() { $('loc').className = ''; $('dialog').hidden = true; $('choices').hidden = true; $('qte').hidden = true; $('puzzle').hidden = true; }
 
 function toast(html, col = '#fff') {
   if (!settings.toasts) return;
@@ -68,14 +67,16 @@ function applyFx(fx = {}, mult = 1, note) {
 }
 
 // --------------------------------------------------------------- portraits / dialog
-function showSpeaker(who) {
-  const c = CAST[who]; if (!c) return;
-  const isPro = PROTAGS.includes(who);
-  const side = isPro && who === S.pov ? 'pL' : 'pR';
-  const el = $(side);
-  if (el.dataset.who !== who) { el.innerHTML = portrait(who, c); el.dataset.who = who; el.style.setProperty('--c', c.col); }
-  el.className = 'por on talk';
-  const o = $(side === 'pL' ? 'pR' : 'pL'); if (o.dataset.who) o.className = 'por on dim';
+const REMOTE = /^\((radio|phone|text|earpiece)\)\s*/i;
+function showSpeaker(who, text) { bd.focus(who, REMOTE.test(text)); }
+function castOf(beats, out = new Set()) {
+  for (const b of beats) {
+    if (b.t === 'say' && !REMOTE.test(b.text)) out.add(b.who);
+    if (b.t === 'choice') b.opts.forEach(o => castOf(o.beats, out));
+    if (b.t === 'if') { castOf(b.then, out); castOf(b.els, out); }
+    if (b.t === 'qte') { castOf(b.ok || [], out); castOf(b.fail || [], out); }
+  }
+  return out;
 }
 
 async function typeLine(name, text, col, italic) {
@@ -139,16 +140,17 @@ const tScale = () => settings.timers === 'relaxed' ? 1.75 : settings.timers === 
 // --------------------------------------------------------------- beats
 async function run(beats) { for (const b of beats) await beat(b); }
 async function beat(b) {
+  if (b.t !== 'say') bd.talk(null);
   switch (b.t) {
-    case 'say': { const c = CAST[b.who]; showSpeaker(b.who); return line(c.name, b.text, c.col); }
-    case 'nar': $('pL').classList.add('dim'); $('pR').classList.add('dim'); return line('', b.text, null, true);
+    case 'say': { const c = CAST[b.who]; showSpeaker(b.who, b.text); const m = b.text.match(REMOTE); bd.talk(m ? null : b.who); const r = await line(m ? `${c.name} · ${m[1]}` : c.name, b.text.replace(REMOTE, ''), c.col); bd.talk(null); return r; }
+    case 'nar': bd.wide(); return line('', b.text, null, true);
     case 'choice': return choice(b);
     case 'qte': return qte(b);
     case 'puzzle': return puzzle(b);
     case 'if': return run(b.cond(S) ? b.then : b.els);
     case 'fx': applyFx(b.fx, 1, b.note); return sleep(200);
     case 'set': S.story[b.flag] = b.val; return;
-    case 'pov': S.pov = b.who; $('pL').dataset.who = ''; $('pR').dataset.who = ''; $('pL').className = 'por'; $('pR').className = 'por'; return;
+    case 'pov': S.pov = b.who; return;
   }
 }
 
@@ -159,7 +161,7 @@ async function choice(b) {
   $('dialog').hidden = true; box.hidden = false; box.classList.toggle('big', !!b.big);
   $('cprompt').innerHTML = last ? `${last.n ? `<b>${esc(last.n)}</b> ` : ''}${esc(last.t)}` : '';
   list.innerHTML = opts.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span>${esc(o.text)}</span></button>`).join('') ;
-  $('adv').hidden = true; au.duck(true); if (b.big) au.sfxPlay('heart');
+  $('adv').hidden = true; au.duck(true); if (b.big) { au.sfxPlay('heart'); bd.closeUp(S.pov); }
   const useTimer = settings.timers !== 'off';
   const bar = $('timer').firstElementChild; $('timer').hidden = !useTimer;
   const timer = useTimer ? timerBar(bar, b.time * tScale()) : new Promise(() => { });
@@ -185,7 +187,7 @@ async function qte(b) {
   const label = k => k === 'SPACE' ? 'SPACE' : k;
   const code = k => k === 'SPACE' ? 'Space' : 'Key' + k;
   box.innerHTML = `<div class="qp">${esc(b.prompt)}</div><div class="qkeys">${keys.map((k, i) => `<button class="qk${i === 0 ? ' cur' : ''}" data-i="${i}">${label(k)}</button>`).join('')}</div>${b.mash ? '<div class="mash"><i></i></div><div class="qh">Mash it!</div>' : ''}<div class="qt"><i></i></div>`;
-  au.duck(true); au.sfxPlay('whoosh'); bd.hit(.4);
+  au.duck(true); au.sfxPlay('whoosh'); bd.hit(.4); bd.qte(true);
   const timer = timerBar(box.querySelector('.qt i'), b.time * tScale());
   let idx = 0, count = 0;
   const ok = await new Promise(res => {
@@ -199,7 +201,7 @@ async function qte(b) {
     box.querySelectorAll('.qk').forEach(btn => btn.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); press(b.mash ? b.mash : keys[+btn.dataset.i] === keys[idx] ? keys[idx] : '?'); });
     timer.then(t => { if (t) res(false); });
   });
-  timer.stop(); keyHandler = null; au.duck(false);
+  timer.stop(); keyHandler = null; au.duck(false); bd.qte(false);
   box.classList.add(ok ? 'win' : 'lose'); au.sfxPlay(ok ? 'hit' : 'fail'); bd.hit(ok ? .5 : 1.2);
   box.insertAdjacentHTML('beforeend', `<div class="qr">${ok ? 'SUCCESS' : 'FAILED'}</div>`);
   await sleep(800); box.hidden = true; box.className = '';
@@ -301,8 +303,8 @@ async function playFrom(state) {
     while (S.sc < ep.scenes.length) {
       checkpoint();
       const sc = ep.scenes[S.sc];
-      S.pov = sc.pov || S.pov; clearStage(); $('pL').dataset.who = ''; $('pR').dataset.who = '';
-      bd.set(sc.bg); au.setMood(sc.mood); au.sfxPlay('whoosh');
+      S.pov = sc.pov || S.pov; clearStage();
+      bd.setScene(sc.bg, [S.pov, ...castOf(sc.beats)], S.pov); au.setMood(sc.mood); au.sfxPlay('whoosh');
       await showLoc(sc.loc);
       await run(sc.beats);
       S.sc++;
@@ -449,7 +451,15 @@ function endingsMenu() {
 }
 
 // --------------------------------------------------------------- boot
+function debugView() {
+  const q = new URLSearchParams(location.search); const v = q.get('view'); if (!v) return false;
+  $('press').remove(); bd.setScene(v, (q.get('cast') || 'WADE,MARISOL').split(','), (q.get('cast') || 'WADE').split(',')[0]);
+  const shot = q.get('shot'); setTimeout(() => { if (shot === 'wide') bd.wide(); else if (shot === 'close') bd.closeUp((q.get('cast') || 'WADE').split(',')[0]); else if (shot) bd.focus(shot); }, 200);
+  return true;
+}
 function boot() {
+  if (debugView()) return;
+  $('pressMsg').textContent = 'Press any key or tap to begin';
   const start = () => {
     removeEventListener('keydown', start); removeEventListener('pointerdown', start); au.start(); au.setMood('title'); $('press').remove();
     const save = store.get('save', null);
