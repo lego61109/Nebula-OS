@@ -766,7 +766,23 @@ function showNotification(title, msg, opt) {
 }
 
 var welcomeShown = false;
+// Sign-in is required. If script/accounts.js didn't load (a network hiccup or a filter),
+// the lock screen stays shut and loads it again instead of opening the desktop.
+function loadAccountsAgain() {
+    if(window.NebulaAccounts || loadAccountsAgain.busy) return;
+    loadAccountsAgain.busy = true;
+    showNotification('Loading sign-in', 'One moment, then click the lock screen again.', {icon: 'fa-user-lock', app: 'Accounts', time: 4000});
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/gh/lego61109/Nebula-OS@main/script/accounts.js?r=' + Date.now();
+    s.onload = function() { loadAccountsAgain.busy = false; if(window.nebulaShowSignIn) nebulaShowSignIn(); };
+    s.onerror = function() {
+        loadAccountsAgain.busy = false;
+        showNotification('Sign-in could not load', 'Check your internet, then click the lock screen to try again.', {icon: 'fa-triangle-exclamation', app: 'Accounts'});
+    };
+    document.head.appendChild(s);
+}
 window.unlockSystem = function() {
+    if(!window.NebulaAccounts) { loadAccountsAgain(); return; }
     let scr = document.getElementById('lock-screen');
     scr.classList.add('slide-up');
     setTimeout(function() {

@@ -106,7 +106,8 @@
     if (typeof realUnlock === 'function') {
         window.unlockSystem = function () {
             realUnlock.apply(this, arguments);
-            if (!localStorage.getItem(DONE_KEY)) setTimeout(window.startTutorial, 1200);
+            // Only when the desktop really opened (it stays locked while sign-in is still loading).
+            if (!localStorage.getItem(DONE_KEY) && window.NebulaAccounts) setTimeout(window.startTutorial, 1200);
         };
     }
 })();
