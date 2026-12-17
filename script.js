@@ -1015,7 +1015,7 @@ function openWindow(id) {
         win.className = 'window active header-visible';
         win.style.zIndex = ++highestZ;
         
-        let iframeStr = dat.internal ? '<iframe id="frame-' + id + '"></iframe>' : '<iframe id="frame-' + id + '" src="' + dat.path + '"' + (dat.allow ? ' allow="' + dat.allow + '" allowfullscreen' : '') + '></iframe>';
+        let iframeStr = dat.internal ? '<iframe id="frame-' + id + '"></iframe>' : '<iframe id="frame-' + id + '" src="' + dat.path + '"' + ' allow="' + (dat.allow ? dat.allow + '; ' : '') + 'gamepad *" allowfullscreen' + '></iframe>';
         
         win.innerHTML = '<div class="win-header" onmousedown="DragSystem.startWinDrag(event, \'' + id + '\')"><div class="win-title">' + dat.title + '</div><div class="win-controls"><div class="win-btn btn-min" onclick="minimizeWindow(\'' + id + '\')"></div><div class="win-btn btn-close" onclick="closeWindow(\'' + id + '\')"></div></div></div><div class="win-body">' + iframeStr + '</div>';
         
@@ -1082,6 +1082,17 @@ function openWindow(id) {
                     <div class="setting-card">
                         <div class="setting-text"><b>FPS Counter</b><small>The frames-per-second box in the corner</small></div>
                         <label class="switch"><input type="checkbox" id="chk-fps" onchange="window.parent.updateSysSetting('hideFps',!this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <h3>Controller</h3>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Controller Support</b><small>Use an Xbox, PlayStation or Switch controller: left stick moves a cursor, A clicks, B goes back, Home goes home</small></div>
+                        <label class="switch"><input type="checkbox" id="chk-pad" onchange="window.parent.updateSysSetting('padOff',!this.checked)"><span class="slider"></span></label>
+                    </div>
+                    <div class="setting-card">
+                        <div class="setting-text"><b>Cursor Speed</b><small>How fast the stick moves the controller cursor</small></div>
+                        <select id="sel-padspeed" onchange="window.parent.updateSysSetting('padSpeed',this.value)">
+                            <option value="0.6">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option><option value="2.2">Very fast</option>
+                        </select>
                     </div>
                     <h3>Notifications</h3>
                     <div class="setting-card">
@@ -1150,6 +1161,8 @@ function openWindow(id) {
                         document.getElementById('chk-bat').checked = prefs.batAlerts !== false;
                         document.getElementById('sel-idle').value = prefs.idleMins || '3';
                         document.getElementById('panic-url').value = prefs.panicUrl || '';
+                        document.getElementById('chk-pad').checked = prefs.padOff !== true;
+                        document.getElementById('sel-padspeed').value = prefs.padSpeed || '1';
                         var acc = {xbox:'#107c10', playstation:'#0070d1', nintendo:'#e60012'}[prefs.osTheme];
                         if(acc) document.documentElement.style.setProperty('--acc', acc);
                     <\/script>

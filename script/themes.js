@@ -34,7 +34,7 @@
 
     window.resetSysSettings = function () {
         var c = cfg();
-        ['osTheme', 'uiScale', 'clock24', 'noSnow', 'reduceMotion', 'hideFps', 'dnd', 'batAlerts', 'idleMins', 'panicUrl'].forEach(function (k) { delete c[k]; });
+        ['osTheme', 'uiScale', 'clock24', 'noSnow', 'reduceMotion', 'hideFps', 'dnd', 'batAlerts', 'idleMins', 'panicUrl', 'padOff', 'padSpeed'].forEach(function (k) { delete c[k]; });
         c.optBg = false; c.idleLock = false; c.redirectConfirm = false; c.panicKey = '`'; c.cloak = 'none';
         save();
         try { applySystemSettings(); } catch (e) {}
@@ -243,6 +243,12 @@
     });
 
     window.nebulaRebuildHome = function () { if (home) build(); };
+    // Used by the controller support (script/gamepad.js).
+    window.nebulaConsoleHome = {
+        visible: homeVisible,
+        move: function (d) { select(sel + d); var t = home && home.querySelectorAll('.ch-tile')[sel]; if (t && t.scrollIntoView) t.scrollIntoView({block: 'nearest', inline: 'nearest'}); },
+        open: openSel
+    };
     apply();
     // Apps from the Store and the account name can arrive a little later.
     setTimeout(function () { if (home) build(); }, 1500);
