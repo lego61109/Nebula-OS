@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ports</title>
+<style>
+    :root { --bg: #0d0f14; --panel: #161a22; --line: #262c38; --fg: #f1f3f7; --soft: #8b93a5; --acc: #ff8a1f; --acc2: #ffb14a; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #151923, var(--bg)); flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: .3px; }
+    .brand img { width: 34px; height: 34px; }
+    .brand small { font-size: 12px; font-weight: 600; color: var(--soft); letter-spacing: 0; }
+    .tabs { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+    .tabs button { border: 0; background: none; color: var(--soft); font: inherit; font-size: 13px; font-weight: 700; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
+    .tabs button.on { background: var(--acc); color: #1a1205; }
+    .tabs button:not(.on):hover { color: var(--fg); }
+    .search { margin-left: auto; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; height: 38px; width: 280px; }
+    .search:focus-within { border-color: var(--acc); }
+    .search input { flex: 1; background: none; border: 0; outline: 0; color: var(--fg); font: inherit; font-size: 14px; }
+    .search svg { width: 16px; height: 16px; stroke: var(--soft); }
+    main { flex: 1; overflow-y: auto; padding: 18px 24px 30px; }
+    .count { color: var(--soft); font-size: 13px; margin: 0 0 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; }
+    .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
+    .card:hover, .card:focus-visible { transform: translateY(-3px); border-color: var(--acc); box-shadow: 0 10px 26px rgba(0,0,0,.45); outline: 0; }
+    .cover { aspect-ratio: 1; background: #20252f center/cover no-repeat; position: relative; display: flex; align-items: center; justify-content: center; }
+    .cover b { font-size: 40px; font-weight: 800; color: rgba(255,255,255,.2); }
+    .cover .play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.35); opacity: 0; transition: opacity .15s; }
+    .card:hover .play { opacity: 1; }
+    .play i { width: 52px; height: 52px; border-radius: 50%; background: var(--acc); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+    .play i::before { content: ''; border-left: 16px solid #1a1205; border-top: 10px solid transparent; border-bottom: 10px solid transparent; margin-left: 4px; }
+    .tag { position: absolute; left: 8px; top: 8px; font-size: 10px; font-weight: 800; letter-spacing: .8px; padding: 3px 7px; border-radius: 5px; background: rgba(0,0,0,.65); color: var(--acc2); }
+    .fav { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .fav.on { color: #ff4d6d; }
+    .info { padding: 10px 12px 12px; }
+    .info h3 { margin: 0 0 4px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .info p { margin: 0; font-size: 12px; line-height: 1.35; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 32px; }
+    .empty { text-align: center; color: var(--soft); padding: 60px 0; }
+    /* Player */
+    #player { position: fixed; inset: 0; z-index: 10; background: #000; display: none; flex-direction: column; }
+    #player.open { display: flex; }
+    .pbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #11141b; border-bottom: 1px solid var(--line); }
+    .pbar button { border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+    .pbar button:hover { border-color: var(--acc); }
+    .pbar b { flex: 1; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #pframe { flex: 1; width: 100%; border: 0; background: #000; }
+    #pmsg { position: absolute; inset: 52px 0 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #000; color: var(--soft); text-align: center; padding: 20px; }
+    #pmsg.show { display: flex; }
+    #pmsg button { border: 0; background: var(--acc); color: #1a1205; font: inherit; font-weight: 800; padding: 10px 22px; border-radius: 8px; cursor: pointer; }
+    .credit { margin-top: 26px; font-size: 12px; color: var(--soft); text-align: center; }
+    .credit a { color: var(--acc2); }
+</style>
+</head>
+<body>
+<header>
+    <div class="brand"><img src="icon.svg" alt=""> Ports <small id="total"></small></div>
+    <div class="tabs" id="tabs">
+        <button data-t="all" class="on">All</button>
+        <button data-t="f">Flash</button>
+        <button data-t="w">Web &amp; ports</button>
+        <button data-t="fav">Favorites</button>
+        <button data-t="recent">Recent</button>
+    </div>
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search games" autocomplete="off"></label>
+</header>
+<main id="main">
+    <p class="count" id="count"></p>
+    <div class="grid" id="grid"></div>
+    <p class="credit">Games listed by <a href="https://ported2browser.sbs/collections/play-here/" target="_blank" rel="noopener">Ported2Browser</a> · they open through Nebula Proxy.</p>
+</main>
+<div id="player">
+    <div class="pbar">
+        <button id="pback">&#8592; Games</button>
+        <b id="ptitle"></b>
+        <button id="preload" title="Reload">&#8635; Reload</button>
+        <button id="pfull" title="Full screen">&#x26F6; Full screen</button>
+    </div>
+    <iframe id="pframe" allow="autoplay; fullscreen; gamepad; pointer-lock; clipboard-read; clipboard-write" allowfullscreen></iframe>
+    <div id="pmsg"><div>This game could not load through the proxy right now.</div><button id="pretry">Try again</button></div>
+</div>
+<script src="games.js"></script>
+<script>
+(function() {
+    var PROXY = new URL('../../../Proxy/start.svg', document.baseURI).href;
+    var GAMES = (window.PORTS_GAMES || []).map(function(g, i) { return {i: i, t: g[0], d: g[1], img: g[2], src: g[3], k: g[4]}; });
+    var $ = function(id) { return document.getElementById(id); };
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+    function load(k) { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch(e) { return []; } }
+    var favs = load('ports-favs'), recent = load('ports-recent');
+    var tab = 'all', current = null;
+    $('total').textContent = GAMES.length + ' games';
+
+    function list() {
+        var q = $('q').value.trim().toLowerCase(), out;
+        if(tab === 'fav') out = GAMES.filter(function(g) { return favs.indexOf(g.src) >= 0; });
+        else if(tab === 'recent') out = recent.map(function(s) { return GAMES.filter(function(g) { return g.src === s; })[0]; }).filter(Boolean);
+        else out = GAMES.filter(function(g) { return tab === 'all' || g.k === tab; });
+        if(q) out = out.filter(function(g) { return (g.t + ' ' + g.d).toLowerCase().indexOf(q) >= 0; });
+        return out;
+    }
+    function draw() {
+        var gs = list();
+        $('count').textContent = gs.length + (gs.length === 1 ? ' game' : ' games');
+        if(!gs.length) {
+            $('grid').innerHTML = '<div class="empty">' + (tab === 'fav' ? 'Tap the heart on a game to add it here.' : tab === 'recent' ? 'Games you play show up here.' : 'No games match your search.') + '</div>';
+            return;
+        }
+        $('grid').innerHTML = gs.map(function(g) {
+            var on = favs.indexOf(g.src) >= 0;
+            return '<div class="card" tabindex="0" data-i="' + g.i + '"><div class="cover" data-img="' + esc(g.img) + '"><b>' + esc(g.t.charAt(0)) + '</b>' +
+                '<span class="play"><i></i></span><span class="tag">' + (g.k === 'f' ? 'FLASH' : 'WEB') + '</span>' +
+                '<button class="fav' + (on ? ' on' : '') + '" data-fav="' + g.i + '" title="Favorite">' + (on ? '&#9829;' : '&#9825;') + '</button></div>' +
+                '<div class="info"><h3>' + esc(g.t) + '</h3><p>' + esc(g.d) + '</p></div></div>';
+        }).join('');
+        lazyCovers();
+    }
+    // Covers load as they scroll into view; a game with no cover keeps its letter.
+    var io = 'IntersectionObserver' in window ? new IntersectionObserver(function(es) {
+        es.forEach(function(e) { if(e.isIntersecting) { show(e.target); io.unobserve(e.target); } });
+    }, {root: $('main'), rootMargin: '300px'}) : null;
+    function show(el) {
+        var u = el.dataset.img;
+        if(!u) return;
+        var im = new Image();
+        im.onload = function() { el.style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")'; var b = el.querySelector('b'); if(b) b.remove(); };
+        im.src = u;
+    }
+    function lazyCovers() {
+        document.querySelectorAll('.cover[data-img]').forEach(function(el) { if(io) io.observe(el); else show(el); });
+    }
+
+    function play(g) {
+        current = g;
+        $('pmsg').classList.remove('show');
+        $('ptitle').textContent = g.t;
+        $('pframe').src = PROXY + '#play=' + encodeURIComponent(g.src);
+        $('player').classList.add('open');
+        recent = [g.src].concat(recent.filter(function(s) { return s !== g.src; })).slice(0, 30);
+        localStorage.setItem('ports-recent', JSON.stringify(recent));
+    }
+    function stop() {
+        $('player').classList.remove('open');
+        $('pframe').src = 'about:blank';
+        current = null;
+        if(tab === 'recent') draw();
+    }
+
+    $('grid').addEventListener('click', function(e) {
+        var f = e.target.closest('[data-fav]');
+        if(f) {
+            var g = GAMES[+f.dataset.fav], k = favs.indexOf(g.src);
+            if(k >= 0) favs.splice(k, 1); else favs.unshift(g.src);
+            localStorage.setItem('ports-favs', JSON.stringify(favs));
+            if(tab === 'fav') draw(); else { f.classList.toggle('on', k < 0); f.innerHTML = k < 0 ? '&#9829;' : '&#9825;'; }
+            return;
+        }
+        var c = e.target.closest('.card');
+        if(c) play(GAMES[+c.dataset.i]);
+    });
+    $('grid').addEventListener('keydown', function(e) {
+        var c = e.target.closest && e.target.closest('.card');
+        if(c && e.key === 'Enter') play(GAMES[+c.dataset.i]);
+    });
+    $('tabs').addEventListener('click', function(e) {
+        var b = e.target.closest('button');
+        if(!b) return;
+        tab = b.dataset.t;
+        document.querySelectorAll('#tabs button').forEach(function(x) { x.classList.toggle('on', x === b); });
+        $('main').scrollTop = 0;
+        draw();
+    });
+    var qt;
+    $('q').addEventListener('input', function() { clearTimeout(qt); qt = setTimeout(draw, 120); });
+    $('pback').onclick = stop;
+    $('preload').onclick = function() { if(current) play(current); };
+    $('pretry').onclick = function() { if(current) play(current); };
+    $('pfull').onclick = function() { var p = $('pframe'); (p.requestFullscreen || p.webkitRequestFullscreen || function() {}).call(p); };
+    window.addEventListener('message', function(e) {
+        if(e.data && e.data.npFailed && current && e.source === $('pframe').contentWindow) { $('pmsg').classList.add('show'); $('pframe').src = 'about:blank'; }
+    });
+    document.addEventListener('keydown', function(e) { if(e.key === 'Escape' && current && !document.fullscreenElement) stop(); });
+    draw();
+})();
+</script>
+</body>
+</html>
