@@ -533,27 +533,65 @@
         function list(obj) { return Object.keys(obj || {}).sort().map(function(id) { return toEv(id, obj[id]); }).filter(Boolean); }
         function b64(buf) { var u = new Uint8Array(buf), s = ''; for(var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
         // One live connection for everything: the open server or DM, and DMs in the background.
-        var es = null, subs = [], liveFrom = 0, statusFn = function() {};
+        // The free plan allows 100 live connections at once. Past that, Chat checks for new messages
+        // every few seconds instead (each check is over in a moment), and tries to go live again later.
+        var es = null, subs = [], liveFrom = 0, lastKey = '', statusFn = function() {};
+        var fails = 0, polling = null, retryLive = null;
+        function deliver(evs) {
+            evs.forEach(function(ev) {
+                if(ev.id > lastKey) lastKey = ev.id;
+                if(ev.time * 1000 > liveFrom) liveFrom = ev.time * 1000;
+                subs.forEach(function(f) { try { f(ev); } catch(err) {} });
+            });
+        }
+        function since() { var k = keyAt(liveFrom - 120000); return lastKey && lastKey > k ? lastKey : k; }
         function startStream() {
             if(es) { es.close(); es = null; }
             token().then(function(t) {
-                var src = new EventSource(url('/e', {orderBy: '"$key"', startAt: '"' + keyAt(liveFrom - 120000) + '"', limitToLast: 300}, t));
+                var src = new EventSource(url('/e', {orderBy: '"$key"', startAt: '"' + since() + '"', limitToLast: 300}, t)), opened = 0;
                 es = src;
-                src.onopen = function() { statusFn(true); };
+                src.onopen = function() { opened = Date.now(); };
                 function got(e) {
                     var d; try { d = JSON.parse(e.data); } catch(err) { return; }
+                    if(!opened) opened = Date.now();
+                    if(polling) stopPolling();
+                    fails = 0; statusFn(true, 'Live');
                     if(!d || !d.data) return;
-                    var evs = d.path === '/' ? list(d.data) : (/^\/[^\/]+$/.test(d.path) ? [toEv(d.path.slice(1), d.data)].filter(Boolean) : []);
-                    evs.forEach(function(ev) { if(ev.time * 1000 > liveFrom) liveFrom = ev.time * 1000; subs.forEach(function(f) { try { f(ev); } catch(err) {} }); });
+                    deliver(d.path === '/' ? list(d.data) : (/^\/[^\/]+$/.test(d.path) ? [toEv(d.path.slice(1), d.data)].filter(Boolean) : []));
                 }
                 src.addEventListener('put', got);
                 src.addEventListener('patch', got);
+                src.addEventListener('keep-alive', function() { if(!opened) opened = Date.now(); });
                 src.addEventListener('auth_revoked', function() { if(src === es) { token(true).then(startStream, retry); } });
                 src.addEventListener('cancel', function() { if(src === es) retry(); });
                 src.onerror = function() { if(src === es) retry(); };
-                function retry() { if(src !== es) return; src.close(); es = null; statusFn(false); setTimeout(function() { if(!es) startStream(); }, 3000); }
-            }).catch(function() { statusFn(false); setTimeout(startStream, 5000); });
+                function retry() {
+                    if(src !== es) return;
+                    src.close(); es = null;
+                    // Refused, or dropped within seconds: probably the connection limit. Check every few seconds.
+                    if(!opened || Date.now() - opened < 15000) fails++; else fails = 0;
+                    if(fails >= 2) { startPolling(); return; }
+                    statusFn(false, 'Reconnecting...');
+                    setTimeout(function() { if(!es && !polling) startStream(); }, 3000);
+                }
+            }).catch(function() { statusFn(false, 'Reconnecting...'); setTimeout(function() { if(!es && !polling) startStream(); }, 5000); });
         }
+        function poll() {
+            return call('GET', '/e', {orderBy: '"$key"', startAt: '"' + since() + '"', limitToLast: 300})
+                .then(function(obj) { statusFn(true, 'Live (busy: checking every few seconds)'); deliver(list(obj).filter(function(ev) { return ev.id > lastKey || !lastKey; })); })
+                .catch(function() { statusFn(false, 'Reconnecting...'); });
+        }
+        function startPolling() {
+            if(polling) return;
+            poll();
+            (function next() {
+                // Faster while Chat is being looked at, slower when it is in the background.
+                polling = setTimeout(function() { if(!polling) return; poll().then(next); }, document.hidden ? 20000 : 5000);
+            })();
+            // Try to go live again every few minutes; a spot may have opened.
+            retryLive = setInterval(function() { if(!es) { fails = 1; startStream(); } }, 3 * 60000);
+        }
+        function stopPolling() { clearTimeout(polling); polling = null; clearInterval(retryLive); retryLive = null; }
         return {
             keyAt: keyAt,
             // Newest messages of some topics, oldest first.
@@ -582,7 +620,7 @@
                     return u.buffer;
                 });
             },
-            listen: function(fn) { subs.push(fn); if(!es) { liveFrom = liveFrom || Date.now(); startStream(); } },
+            listen: function(fn) { subs.push(fn); if(!es && !polling) { liveFrom = liveFrom || Date.now(); startStream(); } },
             onStatus: function(fn) { statusFn = fn; },
             // Now and then, delete messages older than 8 days (not kept-for-good ones) and their pictures.
             cleanup: function() {
@@ -1986,7 +2024,7 @@
         if(gen !== loadGen) return;
         if(!liveOn) {
             liveOn = true;
-            Net.onStatus(function(on) { setStatus(on, on ? 'Live' : 'Reconnecting...'); });
+            Net.onStatus(function(on, msg) { setStatus(on, msg || (on ? 'Live' : 'Reconnecting...')); });
             Net.listen(function(ev) {
                 if(view && data && topicList().indexOf(ev.topic) !== -1) handle(ev, loadGen);
                 bgEvent(ev);
