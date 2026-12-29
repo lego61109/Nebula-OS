@@ -2,22 +2,42 @@
   "rules": {
     "e": {
       ".read": "auth != null && ((query.orderByChild == 'tp' && query.equalTo != null && query.limitToLast != null && query.limitToLast <= 500) || (query.orderByKey == true && query.startAt != null && query.limitToLast != null && query.limitToLast <= 300) || (query.orderByKey == true && query.endAt != null && query.limitToFirst != null && query.limitToFirst <= 200))",
-      ".indexOn": ["tp"],
+      ".indexOn": [
+        "tp"
+      ],
       "$id": {
         ".write": "auth != null && (newData.exists() ? !data.exists() : (data.child('k').val() != 1 && data.child('t').val() < now - 691200000))",
         ".validate": "newData.hasChildren(['tp', 'm', 't'])",
-        "tp": { ".validate": "newData.isString() && newData.val().length <= 80" },
-        "m": { ".validate": "newData.isString() && newData.val().length <= 6000" },
-        "t": { ".validate": "newData.val() == now" },
-        "k": { ".validate": "newData.val() == 1" },
+        "tp": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "m": {
+          ".validate": "newData.isString() && newData.val().length <= 6000"
+        },
+        "t": {
+          ".validate": "newData.val() == now"
+        },
+        "k": {
+          ".validate": "newData.val() == 1"
+        },
         "a": {
           ".validate": "newData.hasChildren(['f', 'ty'])",
-          "f": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "ty": { ".validate": "newData.isString() && newData.val().length <= 60" },
-          "s": { ".validate": "newData.isNumber()" },
-          "$other": { ".validate": false }
+          "f": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "ty": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "s": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
         },
-        "$other": { ".validate": false }
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "f": {
@@ -25,9 +45,71 @@
         ".read": "auth != null",
         ".write": "auth != null && (newData.exists() ? !data.exists() : data.child('t').val() < now - 259200000)",
         ".validate": "newData.hasChildren(['d', 't'])",
-        "d": { ".validate": "newData.isString() && newData.val().length <= 1500000" },
-        "t": { ".validate": "newData.val() == now" },
-        "$other": { ".validate": false }
+        "d": {
+          ".validate": "newData.isString() && newData.val().length <= 1500000"
+        },
+        "t": {
+          ".validate": "newData.val() == now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "names": {
+      "$user": {
+        ".read": true,
+        ".write": "auth != null && auth.provider == 'password' && ((!data.exists() && newData.val() == auth.uid) || (data.val() == auth.uid && !newData.exists()))",
+        ".validate": "$user.matches(/^[a-z0-9_-]{3,20}$/) && newData.isString()"
+      }
+    },
+    "rec": {
+      "$user": {
+        ".read": true,
+        ".write": "auth != null && root.child('names').child($user).val() == auth.uid",
+        ".validate": "newData.hasChildren(['cs', 'ci', 'cc', 'pi', 'pc'])",
+        "$f": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        }
+      }
+    },
+    "u": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid && auth.provider == 'password'",
+        "d": {
+          ".validate": "newData.isString() && newData.val().length <= 3000000"
+        },
+        "p": {
+          ".validate": "newData.hasChildren(['n', 'c'])",
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "c": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "pic": {
+            ".validate": "newData.isString() && newData.val().length <= 60000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "t": {
+          ".validate": "newData.val() == now"
+        },
+        "v": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "kw": {
+          ".validate": "newData.hasChildren(['s', 'iv', 'c'])",
+          "$f": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }

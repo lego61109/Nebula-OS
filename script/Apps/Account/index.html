@@ -106,7 +106,22 @@
         <div class="msg" id="mCode"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cloudcard">
+        <h2>Username <span class="st" id="stCloud"></span></h2>
+        <div id="cloudOn" class="hidden">
+            <p class="help">Sign in as <b id="cUser"></b> with your password on any computer. Your desktop, apps and settings are saved online and come with you. <span id="cSync"></span></p>
+            <div class="row"><button class="ghost" id="syncNow">Save now</button></div>
+        </div>
+        <div id="cloudOff" class="hidden">
+            <p class="help">Right now this account only works in this browser. Pick a username to sign in on any computer; your desktop, apps and settings will be saved online and come with you. You get a new recovery code.</p>
+            <div class="row"><input type="text" id="cu" placeholder="Username (3 to 20 letters or numbers)" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
+            <div class="row"><input type="password" id="cp1" placeholder="Password (6 or more)" maxlength="64" autocomplete="new-password"><input type="password" id="cp2" placeholder="Type it again" maxlength="64" autocomplete="new-password"></div>
+            <div class="row"><button id="goCloud">Add username</button></div>
+        </div>
+        <div class="msg" id="mCloud"></div>
+    </div>
+
+    <div class="card" id="xfercard">
         <h2>Use on another browser</h2>
         <p class="help">Accounts are saved only in this browser. To sign in somewhere else (another computer, browser or Chrome profile), make a transfer code here. Then on the other browser click <b>Sign in</b> on the lock screen and paste it, or open the file. It brings your desktop, apps and settings as they are now.</p>
         <div class="row"><button class="ghost" id="mkXfer">Make transfer code</button></div>
@@ -119,7 +134,7 @@
 
     <div class="card">
         <h2>Delete account</h2>
-        <p class="help">Deletes this account and everything saved in it (desktop, apps, chat). This cannot be undone.</p>
+        <p class="help">Deletes this account and everything saved in it (desktop, apps, chat), including its username and online copy. This cannot be undone.</p>
         <div class="row"><input type="text" id="delName" placeholder="Type your account name to confirm"><button class="danger" id="del">Delete account</button></div>
         <div class="msg" id="mDel"></div>
     </div>
@@ -170,7 +185,7 @@
                 $('sw').appendChild(b);
             });
             $('nm').textContent = i.name;
-            $('sub').textContent = 'Saved in this browser (move it with a transfer code)' + (i.made ? ' · made ' + new Date(i.made).toLocaleDateString() : '');
+            $('sub').textContent = (i.user ? '@' + i.user + ' · works on any computer' : 'Saved in this browser (move it with a transfer code)') + (i.made ? ' · made ' + new Date(i.made).toLocaleDateString() : '');
             if(document.activeElement !== $('name')) $('name').value = i.name;
             $('stPw').textContent = i.hasPassword ? 'On' : 'Off';
             $('stPw').className = 'st' + (i.hasPassword ? ' on' : ' warn');
@@ -179,6 +194,16 @@
             $('stCode').textContent = !i.hasPassword ? 'Not needed' : i.hasCode ? 'On' : 'None';
             $('stCode').className = 'st' + (i.hasCode ? ' on' : i.hasPassword ? ' warn' : '');
             $('newCode').disabled = !i.hasPassword;
+            $('rmPw').classList.toggle('hidden', !i.hasPassword || !!i.user);
+            $('stCloud').textContent = i.user ? 'On' : 'Off';
+            $('stCloud').className = 'st' + (i.user ? ' on' : '');
+            $('cloudOn').classList.toggle('hidden', !i.user);
+            $('cloudOff').classList.toggle('hidden', !!i.user);
+            $('xfercard').classList.toggle('hidden', !!i.user);
+            if(i.user) {
+                $('cUser').textContent = i.user;
+                $('cSync').textContent = i.syncT ? 'Last saved ' + new Date(i.syncT).toLocaleString() + '.' : '';
+            }
         });
     }
 
@@ -247,7 +272,7 @@
 
     $('savePw').onclick = function() {
         var p = $('np').value, p2 = $('np2').value, b = this;
-        if(p.length < 4) return say('mPw', 'Use at least 4 characters.', 'bad');
+        if(p.length < (info && info.user ? 6 : 4)) return say('mPw', 'Use at least ' + (info && info.user ? 6 : 4) + ' characters.', 'bad');
         if(p !== p2) return say('mPw', 'The two passwords are different.', 'bad');
         busy(b, true); say('mPw', 'Saving…');
         call('password', { old: old(), password: p }).then(function(r) {
@@ -290,6 +315,26 @@
         a.href = URL.createObjectURL(new Blob([$('xferCode').value], { type: 'text/plain' }));
         a.download = 'nebula-account-' + ((info && info.name) || 'transfer').replace(/[^a-z0-9]+/gi, '-') + '.txt';
         document.body.appendChild(a); a.click(); a.remove();
+    };
+
+    $('goCloud').onclick = function() {
+        var u = $('cu').value.trim().toLowerCase(), p = $('cp1').value, b = this;
+        if(!/^[a-z0-9_-]{3,20}$/.test(u)) return say('mCloud', 'A username is 3 to 20 letters, numbers, - or _ (no spaces).', 'bad');
+        if(p.length < 6) return say('mCloud', 'Use at least 6 characters for the password.', 'bad');
+        if(p !== $('cp2').value) return say('mCloud', 'The two passwords are different.', 'bad');
+        busy(b, true); say('mCloud', 'Saving…');
+        call('goCloud', { old: old(), user: u, password: p }).then(function(r) {
+            busy(b, false);
+            if(!res('mCloud')(r)) return;
+            $('cp1').value = $('cp2').value = $('old').value = '';
+            showCode(r.code);
+            say('mCloud', 'Done! Sign in as ' + r.user + ' on any computer. Your new recovery code is below; the old one no longer works.', 'good');
+            return draw();
+        }).catch(function(e) { busy(b, false); err('mCloud')(e); });
+    };
+    $('syncNow').onclick = function() {
+        var b = this; busy(b, true); say('mCloud', 'Saving…');
+        call('syncNow').then(function(r) { busy(b, false); if(res('mCloud', 'Saved.')(r)) return draw(); }).catch(function(e) { busy(b, false); err('mCloud')(e); });
     };
 
     $('del').onclick = function() {
