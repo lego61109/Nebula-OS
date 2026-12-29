@@ -668,6 +668,9 @@
     function hashColor(s) { var h = 0; s = String(s || ''); for(var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return 'hsl(' + (h % 360) + ',55%,48%)'; }
     function isColor(c) { return /^#[0-9a-f]{6}$/i.test(c || ''); }
     function avColor(p) { return p && isColor(p.c) ? p.c : hashColor(p ? p.uid : ''); }
+    // A profile picture in Chat: a tiny JPEG (made from the Nebula account picture) sent with messages.
+    function isAv(a) { return typeof a === 'string' && a.length <= 1800 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(a); }
+    function avBg(p) { return p && isAv(p.av) ? 'url(&quot;' + p.av + '&quot;) center / cover no-repeat, ' + avColor(p) : avColor(p); }
     function clock(t) { return new Date(t * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); }
     function stamp(t) { var d = new Date(t * 1000), now = new Date(); return (d.toDateString() === now.toDateString() ? 'Today' : 'Yesterday') + ' at ' + clock(t); }
     function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function() { t.classList.remove('on'); }, 2600); }
@@ -1056,8 +1059,9 @@
             name: typeof m.n === 'string' ? clean(m.n.slice(0, 20)) || 'Guest' : prev.name || 'Guest',
             c: typeof m.c === 'string' ? m.c : prev.c || '', nt: m.n ? !!m.nt : !!prev.nt, g: typeof m.g === 'string' ? m.g : prev.g || '',
             ab: typeof m.ab === 'string' ? clean(m.ab.slice(0, 190)) : prev.ab || '', st: typeof m.st === 'string' ? clean(m.st.slice(0, 60)) : prev.st || '',
+            av: m.n ? (isAv(m.av) ? m.av : m.av === 0 ? '' : prev.av || '') : prev.av || '',
             dk: typeof m.dk === 'string' && m.dk.length < 100 ? m.dk : prev.dk || null};
-        if(cur.kind === 'dm' && uid === cur.dm.uid && m.n) updateDm(uid, {name: data.members[uid].name, c: data.members[uid].c, nt: data.members[uid].nt});
+        if(cur.kind === 'dm' && uid === cur.dm.uid && m.n) updateDm(uid, {name: data.members[uid].name, c: data.members[uid].c, nt: data.members[uid].nt, av: data.members[uid].av});
     }
     function person(uid) {
         if(uid === myId) return myProfile();
@@ -1065,7 +1069,7 @@
         if(p) return p;
         var n = cfg && cfg.members.d.names[uid];
         var d = dms.filter(function(x) { return x.uid === uid; })[0];
-        return {uid: uid, name: n || (d && d.name) || 'Unknown', c: d && d.c, nt: d && d.nt, dk: d && d.dk};
+        return {uid: uid, name: n || (d && d.name) || 'Unknown', c: d && d.c, av: d && d.av, nt: d && d.nt, dk: d && d.dk};
     }
 
     function applyEdit(m, uid) {
@@ -1201,7 +1205,7 @@
         head.classList.add('static'); $('srvarrow').style.display = 'none';
         $('srvname').textContent = 'Direct Messages';
         box.innerHTML = '<div class="cat"><span>Direct messages</span></div>' + (dms.length ? dms.map(function(d, i) {
-            return '<div class="ch' + (cur.kind === 'dm' && cur.dm.uid === d.uid ? ' on' : '') + (d.unread ? ' unread' : '') + '" data-i="' + i + '">' + avHtml({uid: d.uid, name: d.name, c: d.c, nt: d.nt}, 'sm') + '<span class="nm2">' + esc(d.name) + '</span>' + (d.unread ? '<span class="badge">' + d.unread + '</span>' : '') + '<span class="x" title="Close DM">&times;</span></div>';
+            return '<div class="ch' + (cur.kind === 'dm' && cur.dm.uid === d.uid ? ' on' : '') + (d.unread ? ' unread' : '') + '" data-i="' + i + '">' + avHtml({uid: d.uid, name: d.name, c: d.c, av: d.av, nt: d.nt}, 'sm') + '<span class="nm2">' + esc(d.name) + '</span>' + (d.unread ? '<span class="badge">' + d.unread + '</span>' : '') + '<span class="x" title="Close DM">&times;</span></div>';
         }).join('') : '<div class="empty-side">No DMs yet. Click someone\'s name in a server and press <b>Message</b>.</div>');
         box.querySelectorAll('.ch').forEach(function(el) {
             var d = dms[+el.dataset.i];
@@ -1222,8 +1226,8 @@
         return '<span class="' + (tagCls || 'nm') + (grad ? ' grad' : '') + '"' + st.replace(' class-grad', '') + '>' + esc(p.name) + '</span>' +
             (isOwner(p.uid) ? '<span class="crown" title="Server Owner">&#128081;</span>' : '') + (p.nt ? '<span class="nb" title="Nebula Nitro">N</span>' : '');
     }
-    function avHtml(p, cls) { return '<div class="av ' + (cls || '') + (p.nt ? ' nitro' : '') + '" style="background:' + avColor(p) + '">' + esc((p.name || '?').charAt(0).toUpperCase()) + '</div>'; }
-    function myProfile() { return {uid: myId, name: me || 'Guest', c: profile.color, nt: nitro, g: profile.grad, ab: profile.about, st: profile.status, dk: ident ? ident.dk : null}; }
+    function avHtml(p, cls) { return '<div class="av ' + (cls || '') + (p.nt ? ' nitro' : '') + '" style="background:' + avBg(p) + '">' + (isAv(p.av) ? '' : esc((p.name || '?').charAt(0).toUpperCase())) + '</div>'; }
+    function myProfile() { return {uid: myId, name: me || 'Guest', c: myColor(), av: acct ? acct.av : '', nt: nitro, g: profile.grad, ab: profile.about, st: profile.status, dk: ident ? ident.dk : null}; }
 
     var memTimer = null;
     function scheduleMembers() { clearTimeout(memTimer); memTimer = setTimeout(renderMembers, 120); }
@@ -1232,7 +1236,7 @@
         box.classList.toggle('hidden-panel', !settings.members || cur.kind === 'home');
         if(cur.kind === 'home') { box.innerHTML = ''; return; }
         if(cur.kind === 'dm') {
-            var p = Object.assign({uid: cur.dm.uid, name: cur.dm.name, c: cur.dm.c, nt: cur.dm.nt}, data && data.members[cur.dm.uid] || {});
+            var p = Object.assign({uid: cur.dm.uid, name: cur.dm.name, c: cur.dm.c, av: cur.dm.av, nt: cur.dm.nt}, data && data.members[cur.dm.uid] || {});
             box.innerHTML = '<div class="peer"><div class="banner" style="background:' + avColor(p) + '"></div>' + avHtml(p, 'lg') + '<h3>' + nameHtml(p) + '</h3>' +
                 (p.st ? '<div class="about">' + esc(p.st) + '</div>' : '') + '<div class="lbl">About me</div><div class="about">' + esc(p.ab || 'Nothing here yet.') + '</div>' +
                 '<div class="lbl">Privacy</div><div class="about">&#128274; Only you and ' + esc(p.name) + ' can read this DM.</div></div>';
@@ -1267,7 +1271,7 @@
     // ---------- Rendering: messages ----------
     function welcome() {
         if(cur.kind === 'dm') {
-            var p = {uid: cur.dm.uid, name: cur.dm.name, c: cur.dm.c, nt: cur.dm.nt};
+            var p = {uid: cur.dm.uid, name: cur.dm.name, c: cur.dm.c, av: cur.dm.av, nt: cur.dm.nt};
             return '<div class="welcome">' + avHtml(p, 'lg') + '<h2 style="margin-top:8px">' + esc(cur.dm.name) + '</h2><p>This is the beginning of your direct message history with <b>' + esc(cur.dm.name) + '</b>.</p><span class="lock">&#128274; End-to-end encrypted: only the two of you can read it.</span></div>';
         }
         if(cur.ch.indexOf('tk-') === 0) {
@@ -1808,12 +1812,12 @@
     function setStatus(on, msg) { $('status').classList.toggle('on', on); $('stxt').textContent = msg; }
 
     // ---------- DM list and the background listener ----------
-    function saveDms() { save('cord2_dms', dms.map(function(d) { return {uid: d.uid, name: d.name, dk: d.dk, c: d.c, nt: d.nt, unread: d.unread || 0, inv: d.inv || 0}; })); }
+    function saveDms() { save('cord2_dms', dms.map(function(d) { return {uid: d.uid, name: d.name, dk: d.dk, c: d.c, av: isAv(d.av) ? d.av : '', nt: d.nt, unread: d.unread || 0, inv: d.inv || 0}; })); }
     function updateDm(uid, patch) { var ch = false; dms.forEach(function(d) { if(d.uid === uid) { Object.keys(patch).forEach(function(k) { if(d[k] !== patch[k]) { d[k] = patch[k]; ch = true; } }); } }); if(ch) saveDms(); }
     function startDm(p) {
         if(!p.dk) return;
         var d = dms.filter(function(x) { return x.uid === p.uid; })[0];
-        if(!d) { d = {uid: p.uid, name: p.name, dk: p.dk, c: p.c, nt: p.nt, unread: 0}; dms.unshift(d); saveDms(); restartBg(); }
+        if(!d) { d = {uid: p.uid, name: p.name, dk: p.dk, c: p.c, av: isAv(p.av) ? p.av : '', nt: p.nt, unread: 0}; dms.unshift(d); saveDms(); restartBg(); }
         openDm(d);
     }
     function closeDm(uid) {
@@ -1846,7 +1850,7 @@
                 if(settings.dms === 'nobody' || isBlocked(uid)) return;
                 var have = dms.filter(function(d) { return d.uid === uid; })[0];
                 if(have) { if(have.dk !== m.dk) { have.dk = m.dk; saveDms(); restartBg(); } return; }
-                dms.unshift({uid: uid, name: clean(String(m.n || 'Guest').slice(0, 20)), dk: m.dk, c: m.c, nt: !!m.nt, unread: 0});
+                dms.unshift({uid: uid, name: clean(String(m.n || 'Guest').slice(0, 20)), dk: m.dk, c: m.c, av: isAv(m.av) ? m.av : '', nt: !!m.nt, unread: 0});
                 saveDms(); restartBg(); renderRail(); if(cur.kind !== 'srv') renderChannels();
             });
             return;
@@ -1890,7 +1894,10 @@
     }
     function basePayload(extra) {
         var p = {n: me, dk: ident.dk};
-        if(profile.color) p.c = profile.color;
+        if(myColor()) p.c = myColor();
+        // The picture is about 1 KB: leave it off long messages and pictures so they stay under ntfy's limit.
+        var room = !blobSending && new TextEncoder().encode(String(extra && extra.t || '')).length < 1200;
+        if(acct && acct.av && room) p.av = acct.av; else if(acct && !acct.av) p.av = 0;
         if(profile.about) p.ab = profile.about;
         if(profile.status) p.st = profile.status;
         if(nitro) { p.nt = 1; if(profile.grad && profile.grad !== 'none') p.g = profile.grad; }
@@ -2098,7 +2105,9 @@
         if(!cooldown()) return;
         var blob = picked, rp = replyTo ? replyTo.id : null, ch = cur.ch, gen = loadGen, dm = cur.kind === 'dm' ? cur.dm : null;
         text.disabled = true;
+        blobSending = !!blob;
         var p = basePayload({t: clean(t.slice(0, maxLen()))});
+        blobSending = false;
         if(rp) p.rp = rp;
         postView(ch, p, blob).then(function(ev) {
             text.value = ''; updateCount();
@@ -2548,17 +2557,79 @@
     function saveName() {
         var n = $('nameinput').value.trim().replace(/\s+/g, ' '), err = validName(n);
         if(err) { $('nameerr').textContent = err; return; }
-        me = n; localStorage.setItem('cord_name', me);
-        $('namebox').classList.remove('open');
-        showMe(); renderMembers(); text.focus();
+        setName(n).then(function(e) {
+            if(e) { $('nameerr').textContent = e; return; }
+            $('namebox').classList.remove('open');
+            showMe(); renderMembers(); text.focus();
+        });
     }
+    // ---------- Nebula account: Chat uses its name, color and picture ----------
+    var acct = null, acctPending = {}, acctSeq = 0, blobSending = false;
+    function myColor() { return profile.color || (acct && isColor(acct.color) ? acct.color : ''); }
+    function osCall(method, arg) {
+        return new Promise(function(ok) {
+            if(window.parent === window) return ok(null);
+            var id = 'a' + (++acctSeq);
+            acctPending[id] = ok;
+            window.parent.postMessage({nebula: 'call', api: 'chat', method: method, arg: arg, id: id}, '*');
+            setTimeout(function() { if(acctPending[id]) { delete acctPending[id]; ok(null); } }, 2500);
+        });
+    }
+    window.addEventListener('message', function(e) {
+        var m = e.data;
+        if(e.source !== window.parent || !m) return;
+        if(m.nebula === 'reply' && acctPending[m.id]) { acctPending[m.id](m.result); delete acctPending[m.id]; }
+        else if(m.nebula === 'account-changed') syncAccount();
+    });
+    function miniPic(src) {
+        return new Promise(function(ok) {
+            if(!src) return ok('');
+            var img = new Image();
+            img.onload = function() {
+                var c = document.createElement('canvas'); c.width = c.height = 40;
+                var g = c.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, 40, 40); g.drawImage(img, 0, 0, 40, 40);
+                var q = 0.7, out = c.toDataURL('image/jpeg', q);
+                while(out.length > 1800 && q > 0.2) { q -= 0.15; out = c.toDataURL('image/jpeg', q); }
+                ok(isAv(out) ? out : '');
+            };
+            img.onerror = function() { ok(''); };
+            img.src = src;
+        });
+    }
+    function syncAccount() {
+        return osCall('who').then(function(w) {
+            if(!w || !w.name) { acct = null; return; }
+            var picKey = w.pic ? w.pic.length + w.pic.slice(-32) : '';
+            var reuse = acct && acct.picKey === picKey ? Promise.resolve(acct.av) : miniPic(w.pic);
+            return reuse.then(function(av) {
+                acct = {name: w.name, color: w.color, av: av, picKey: picKey};
+                var n = clean(w.name.trim().slice(0, 20));
+                if(n && n !== me) { me = n; localStorage.setItem('cord_name', me); }
+                if($('namebox').classList.contains('open') && me) $('namebox').classList.remove('open');
+                showMe(); renderMembers();
+                if($('settings').classList.contains('open') && (page === 'account' || page === 'profile')) renderSettings();
+            });
+        });
+    }
+    // Renaming in Chat renames the Nebula account too.
+    function setName(n) {
+        if(!acct) { me = n; localStorage.setItem('cord_name', me); return Promise.resolve(''); }
+        return osCall('rename', {name: n}).then(function(r) {
+            if(!r) return 'Nebula-OS did not answer. Try again.';
+            if(r.ok === false || r.error) return r.message || r.error || 'Could not rename.';
+            me = r.name || n; localStorage.setItem('cord_name', me); acct.name = me;
+            return '';
+        });
+    }
+    window.addEventListener('focus', function() { syncAccount(); });
+
     function showMe() {
         var p = myProfile();
         $('mename').innerHTML = nameHtml(p, 'nm-me');
         $('mestatus').textContent = profile.status || (nitro ? 'Nebula Nitro' : 'Online');
         var av = $('meav');
-        av.firstChild.nodeValue = (me || '?').charAt(0).toUpperCase();
-        av.style.background = avColor(p);
+        av.firstChild.nodeValue = isAv(p.av) ? '' : (me || '?').charAt(0).toUpperCase();
+        av.style.background = avBg(p).replace(/&quot;/g, '"');
         av.classList.toggle('nitro', nitro);
     }
     $('namesave').onclick = saveName;
@@ -2603,7 +2674,9 @@
                 '<div class="note">This replaces the account in this browser. Old DMs in this browser may stop opening.</div>';
         } else if(page === 'profile') {
             h = '<h1>Profile</h1><div class="preview">' + avHtml(p, 'lg') + '<div><div class="nmp">' + nameHtml(p, 'nm-me') + '</div><div class="note">' + esc(profile.status || 'No status') + '</div></div></div>' +
-                '<h4>Avatar color</h4><div class="swatches">' + [''].concat(COLORS).map(function(c) { return '<div class="sw' + (profile.color === c ? ' on' : '') + '" data-c="' + c + '" title="' + (c || 'Automatic') + '" style="background:' + (c || 'conic-gradient(#ed4245,#f0b232,#23a55a,#00a8fc,#7c5cff,#ed4245)') + '"></div>'; }).join('') + '</div>' +
+                '<h4>Profile picture</h4><div class="note">' + (acct ? 'Chat uses your Nebula account\'s name and picture.' : 'Sign in to Nebula-OS to use a profile picture.') + '</div>' +
+                (acct ? '<div class="row" style="max-width:260px"><button class="btn" id="s-pfp">Change in Account</button></div>' : '') +
+                '<h4>Avatar color</h4><div class="swatches">' + [''].concat(COLORS).map(function(c) { return '<div class="sw' + (profile.color === c ? ' on' : '') + '" data-c="' + c + '" title="' + (c || (acct ? 'Nebula account color' : 'Automatic')) + '" style="background:' + (c || 'conic-gradient(#ed4245,#f0b232,#23a55a,#00a8fc,#7c5cff,#ed4245)') + '"></div>'; }).join('') + '</div>' +
                 '<h4>Name style ' + (nitro ? '' : '<span class="nb">N</span> Nitro') + '</h4><div class="swatches">' + Object.keys(NAME_GRADIENTS).map(function(g) { return '<div class="sw' + (profile.grad === g ? ' on' : '') + (nitro || g === 'none' ? '' : ' locked') + '" data-g="' + g + '" title="' + g + '" style="background:' + (NAME_GRADIENTS[g] || '#80848e') + '"></div>'; }).join('') + '</div>' +
                 '<div class="note">In servers, a colored role shows instead of your name style.</div>' +
                 '<h4>Custom status</h4><input type="text" id="s-status" maxlength="60" placeholder="What are you up to?" value="' + esc(profile.status) + '">' +
@@ -2645,7 +2718,7 @@
             $('s-namesave').onclick = function() {
                 var n = $('s-name').value.trim().replace(/\s+/g, ' '), err = validName(n);
                 $('s-nameerr').textContent = err; if(err) return;
-                me = n; localStorage.setItem('cord_name', me); showMe(); renderSettings(); toast('Nickname saved');
+                setName(n).then(function(e) { if(e) { $('s-nameerr').textContent = e; return; } showMe(); renderSettings(); toast(acct ? 'Name saved (your Nebula account was renamed too)' : 'Nickname saved'); });
             };
             $('s-export').onclick = function() {
                 if(!confirm('Your account key lets anyone use your account and own your servers. Only copy it to keep it somewhere safe. Copy it now?')) return;
@@ -2661,6 +2734,7 @@
             };
         }
         if(page === 'profile') {
+            if($('s-pfp')) $('s-pfp').onclick = function() { osCall('openAccount'); };
             box.querySelectorAll('.sw[data-c]').forEach(function(s) { s.onclick = function() { profile.color = s.dataset.c; saveProfile(); renderSettings(); }; });
             box.querySelectorAll('.sw[data-g]').forEach(function(s) { s.onclick = function() { if(s.classList.contains('locked')) { page = 'nitro'; renderSettings(); return; } profile.grad = s.dataset.g; saveProfile(); renderSettings(); }; });
             $('s-profsave').onclick = function() {
@@ -2723,8 +2797,8 @@
         var nv = load('cord_nitro', null);
         if(!nitro && nv && nv.code) checkNitroCode(nv.code).then(function(ok) { if(ok) { nitro = true; showMe(); setHeader(); } });
         showMe();
-        if(!me) askName();
         restartBg();
+        syncAccount().then(function() { if(!me) askName(); });
         openServer(MAIN);
     }).catch(function(e) { $('boot').textContent = 'Chat could not start: ' + (e && e.message || e); });
 })();

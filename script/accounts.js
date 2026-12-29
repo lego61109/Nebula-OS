@@ -522,6 +522,12 @@
             return fn(x.r, x.a);
         });
     }
+    // Tell open apps (Chat) that the name or picture changed.
+    function changed() {
+        try { document.dispatchEvent(new CustomEvent('nebula-account-changed')); } catch (e) {}
+        var f = document.getElementById('frame-chat');
+        if (f && f.contentWindow) f.contentWindow.postMessage({nebula: 'account-changed'}, '*');
+    }
     var API = {
         info: function () {
             var a = me().a; if (!a) return null;
@@ -533,8 +539,8 @@
             var x = me(); if (!x.a) return fail('Not signed in.');
             if (!n) return fail('Type a name.');
             if (/^guest$/i.test(n) || x.r.list.some(function (y) { return y.id !== x.a.id && y.name.toLowerCase() === n.toLowerCase(); })) return fail('That name is taken.');
-            x.a.name = n; saveReg(x.r); drawStartUser();
-            return {ok: true};
+            x.a.name = n; saveReg(x.r); drawStartUser(); changed();
+            return {ok: true, name: n};
         },
         // {pic: data URL} sets the profile picture, {pic: null} removes it; {color} picks the
         // background color shown behind the first letter when there is no picture.
@@ -551,7 +557,7 @@
             }
             try { saveReg(x.r); } catch (e) { return fail('This browser\'s storage is full, so the picture could not be saved.'); }
             drawStartUser();
-            try { document.dispatchEvent(new CustomEvent('nebula-account-changed')); } catch (e) {}
+            changed();
             return {ok: true};
         },
         // {old, password} sets or changes it; {old, remove: true} removes it. A new password without a
@@ -601,7 +607,15 @@
             });
         }
     };
-    if (window.APP_BRIDGE) window.APP_BRIDGE.account = API;
+    if (window.APP_BRIDGE) {
+        window.APP_BRIDGE.account = API;
+        // Chat only gets the name, color and picture, can rename, and can open the Account app.
+        window.APP_BRIDGE.chat = {
+            who: function () { var a = me().a; return a ? {name: a.name, color: a.color, pic: okPic(a.pic)} : null; },
+            rename: API.rename,
+            openAccount: function () { setTimeout(openAccountApp, 0); return {ok: true}; }
+        };
+    }
     window.NebulaAccounts = API;
 
     // ---------- start-up ----------
