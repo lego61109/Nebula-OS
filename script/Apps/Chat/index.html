@@ -463,7 +463,8 @@
     // Chat: servers, channels, roles, DMs and Nebula Nitro, with no server of our own.
     //
     // * Messages go through ntfy.sh, a free public message service. Each channel is one ntfy
-    //   topic; ntfy keeps messages ~12 hours and pictures ~3 hours.
+    //   topic; ntfy keeps messages ~12 hours and pictures ~3 hours. Chat keeps messages for a week
+    //   (read-only channels for good) by saving them and re-posting them; see "Keeping messages".
     // * Every browser has a signing key (ECDSA). Everything it sends is signed, and a person's
     //   ID is made from their key, so nobody can post, edit, delete or react as someone else.
     // * A server's owner is a key. The server's name, picture, channels, roles and who has
@@ -779,7 +780,8 @@
     var cur = {kind: 'srv', srv: MAIN, dm: null, ch: 'general'};
     var data = null, view = null;
     function newData() { return {msgs: {}, order: {}, seen: {}, unread: {}, members: {}, pins: {}, lastId: null, lastPost: {},
-        tickets: {}, claims: {acc: {}, roles: {}, dks: {}}, rate: {}, lastText: {}, firstSeen: {}, raidUntil: 0, autoMute: {}, loadedAt: now()}; }
+        tickets: {}, claims: {acc: {}, roles: {}, dks: {}}, rate: {}, lastText: {}, firstSeen: {}, raidUntil: 0, autoMute: {}, loadedAt: now(),
+        arcs: {}, copy: {}, pend: {}, opTime: {}}; }
     function ensureCh(ch) { if(!data.order[ch]) { data.order[ch] = []; data.unread[ch] = 0; } }
     function chOfTopic(t) { for(var c in view.topics) if(view.topics[c] === t) return c; return null; }
 
@@ -816,29 +818,31 @@
     }
 
     function apply(ev, m, uid) {
+        if(!ev.arc) noteCopy(ev.id, ev.time);
         if(data.seen[ev.id]) return;
         data.seen[ev.id] = true;
-        data.lastId = ev.id;
+        if(!ev.arc) data.lastId = ev.id;          // kept copies have their first id, which ntfy may not know any more
         if(view.cfgTopic && ev.topic === view.cfgTopic) return m.x === 'claim' ? applyClaim(ev, m, uid) : applyDoc(ev, m, uid);
         if(view.tixTopic && ev.topic === view.tixTopic) return applyTicket(ev, m, uid);
         var ch = chOfTopic(ev.topic);
         if(!ch) return;
         ensureCh(ch);
+        if(m.x === 'arc') return applyArc(ev, m, ch);
         noteMember(uid, m, ev.time);
         if(!(uid in data.firstSeen)) data.firstSeen[uid] = ev.time;
         if(isBanned(uid)) return;
-        if(m.x === 'edit') return applyEdit(m, uid);
-        if(m.x === 'del') return applyDel(m, uid);
-        if(m.x === 'react') return applyReact(m, uid);
-        if(m.x === 'pin') return applyPin(m, uid, ch);
+        if(m.x === 'edit' || m.x === 'del' || m.x === 'react' || m.x === 'pin') return applyOp(ev, m, uid, ch);
         if(m.x) return;
         if(typeof m.n !== 'string' || (typeof m.t !== 'string' && !ev.attachment)) return;
         var ticket = ch.indexOf('tk-') === 0, bot = !!m.bot && (ticket || isStaff(uid));
         // Server rules: everyone's browser applies them, so breaking them in your own copy does nothing.
         if(cur.kind === 'srv' && !ticket && !bot) {
             var c = chanById(ch), p = permsOf(uid);
-            if(timedOut(uid, ev.time)) return;
+            if(!ev.arc && timedOut(uid, ev.time)) return;
             if(c && c.ro ? !p.announce : !p.send) return;
+        }
+        // Slowmode and AutoMod already ran when a kept message was first sent.
+        if(cur.kind === 'srv' && !ticket && !bot && !ev.arc) {
             if(c && c.slow && !p.bypass_slow && data.lastPost[ch + uid] && ev.time - data.lastPost[ch + uid] < c.slow - 1) return;
             var why = automod(uid, m, ev, ch);
             if(why) { autoBlocked(why, uid, ev, ch); return; }
@@ -853,14 +857,154 @@
         };
         if(!o.t && !o.att && !o.panel) return;
         data.msgs[o.id] = o;
-        data.order[ch].push(o.id);
+        // Kept messages can arrive after newer ones: put them in time order.
+        var ord = data.order[ch], lastO = ord.length ? data.msgs[ord[ord.length - 1]] : null, late = !!(lastO && lastO.time > o.time);
+        if(late) { var j = ord.length; while(j > 0 && ((data.msgs[ord[j - 1]] || {}).time || 0) > o.time) j--; ord.splice(j, 0, o.id); }
+        else ord.push(o.id);
+        if(o.t || o.panel) archive(ch, o.id, ev, m);   // pictures run out on ntfy after 3 hours, so only text is kept
+        if(data.pend[o.id]) {                          // edits, reactions or a delete that came before the message
+            var ops = data.pend[o.id]; delete data.pend[o.id];
+            ops.sort(function(a, b) { return a.ev.time - b.ev.time; }).forEach(function(x) { runOp(x.ev, x.m, x.uid, x.ch); });
+            if(!data.msgs[o.id]) return;
+        }
         if(isBlocked(uid)) return;
         var topic = view.topics[ch];
-        if(ch === cur.ch) { appendMsg(o); if(o.time > (lastSeen[topic] || 0)) { lastSeen[topic] = o.time; save('cord2_seen', lastSeen); } }
+        if(ch === cur.ch) { if(late) rerenderSoon(); else appendMsg(o); if(o.time > (lastSeen[topic] || 0)) { lastSeen[topic] = o.time; save('cord2_seen', lastSeen); } }
         else if(o.time > (lastSeen[topic] || 0) && uid !== myId) { data.unread[ch]++; renderChannels(); if(ticket && o.time > now() - 30) sound(); }
         if(uid !== myId && (mentions(o.t) || o.everyone) && o.time > now() - 30) sound();
         scheduleMembers();
     }
+    // ---------- Keeping messages for a week (and read-only channels for good) ----------
+    // ntfy.sh drops messages after 12 hours. So every browser keeps a copy of what it saw (7 days;
+    // read-only channels like #announcements forever), and whoever has Chat open re-posts messages
+    // that are about to run out, packed together. Each kept message is still signed by the person who
+    // wrote it, so nobody can change it. Edits, deletes, reactions and pins are kept the same way.
+    var WEEK = 7 * 86400, ARC_KEEP = 200, ARC_BYTES = 150000;
+    function noteCopy(id, t) { if(id && (data.copy[id] || 0) < t) data.copy[id] = t; }
+    function forever(ch) { var c = cur.kind === 'srv' && chanById(ch); return !!(c && c.ro); }
+    function arcOf(topic) {
+        if(data.arcs[topic]) return data.arcs[topic];
+        var A = data.arcs[topic] = {};
+        load('cord3_arc_' + topic, []).forEach(function(x) { if(x && x[3] && typeof x[3] === 'object') A[x[0]] = {i: x[1], tm: x[2], m: x[3]}; });
+        return A;
+    }
+    var arcDirty = {}, arcTimer = null;
+    function archive(ch, key, ev, m) {
+        var topic = view.topics[ch]; if(!topic) return;
+        arcOf(topic)[key] = {i: ev.id, tm: ev.time, m: m};
+        arcDirty[topic] = ch;
+        clearTimeout(arcTimer); arcTimer = setTimeout(saveArcs, 2000);
+    }
+    function dropArc(ch, id) {
+        var topic = view.topics[ch], A = topic && data.arcs[topic]; if(!A) return;
+        Object.keys(A).forEach(function(k) { if(k === id || k === 'e:' + id || k === 'p:' + id || k.indexOf('r:' + id + ':') === 0) delete A[k]; });
+        arcDirty[topic] = ch;
+        clearTimeout(arcTimer); arcTimer = setTimeout(saveArcs, 2000);
+    }
+    function saveArcs() {
+        if(!data) return;
+        Object.keys(arcDirty).forEach(function(topic) {
+            var ch = arcDirty[topic], A = data.arcs[topic]; if(!A) return;
+            var limit = forever(ch) ? 0 : now() - WEEK;
+            var list = Object.keys(A).filter(function(k) { return A[k].tm >= limit; }).map(function(k) { return [k, A[k].i, A[k].tm, A[k].m]; })
+                .sort(function(a, b) { return b[2] - a[2]; }).slice(0, ARC_KEEP * 2);
+            var msgs = 0;
+            list = list.filter(function(x) { return x[0].indexOf(':') !== -1 || ++msgs <= ARC_KEEP; });
+            var raw = JSON.stringify(list);
+            while(raw.length > ARC_BYTES && list.length > 10) { list = list.slice(0, Math.floor(list.length * 0.8)); raw = JSON.stringify(list); }
+            try { localStorage.setItem('cord3_arc_' + topic, raw); } catch(e) {}
+        });
+        arcDirty = {};
+    }
+    var rerenderTimer = null;
+    function rerenderSoon() { clearTimeout(rerenderTimer); rerenderTimer = setTimeout(function() { if(data) renderLog(true); }, 150); }
+    // Edits, deletes, reactions and pins: wait for their message if it isn't here yet.
+    function opKey(m, uid) { return m.x === 'react' ? 'r:' + m.id + ':' + uid + ':' + m.e : m.x.charAt(0) + ':' + m.id; }
+    function applyOp(ev, m, uid, ch) {
+        if(typeof m.id !== 'string') return;
+        if(!data.msgs[m.id]) { var n = 0; for(var k in data.pend) if(++n > 3000) return; (data.pend[m.id] = data.pend[m.id] || []).push({ev: ev, m: m, uid: uid, ch: ch}); return; }
+        runOp(ev, m, uid, ch);
+    }
+    function runOp(ev, m, uid, ch) {
+        var o = data.msgs[m.id]; if(!o) return;
+        var key = opKey(m, uid);
+        if((data.opTime[key] || 0) > ev.time) return;    // a newer one already came
+        data.opTime[key] = ev.time;
+        if(m.x === 'edit') { if(o.uid !== uid) return; applyEdit(m, uid); }
+        else if(m.x === 'del') { applyDel(m, uid); if(data.msgs[m.id]) return; dropArc(ch, m.id); archive(ch, key, ev, m); return; }
+        else if(m.x === 'react') { if(!can(uid, 'react')) return; applyReact(m, uid); }
+        else { if(!can(uid, 'manage_messages')) return; applyPin(m, uid, ch); }
+        if(!data.msgs[m.id]) { dropArc(ch, m.id); return; }
+        archive(ch, key, ev, m);
+    }
+    // A pack of kept messages someone re-posted.
+    function applyArc(ev, m, ch) {
+        if(!Array.isArray(m.a) || m.a.length > 60) return;
+        var limit = forever(ch) ? 0 : now() - WEEK - 3600;
+        var items = m.a.filter(function(it) {
+            return it && typeof it.i === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(it.i) && typeof it.tm === 'number' && it.tm <= ev.time + 60 && it.tm >= limit &&
+                it.m && typeof it.m === 'object' && it.m.x !== 'arc';
+        });
+        items.forEach(function(it) { noteCopy(it.i, ev.time); });
+        items = items.filter(function(it) { return !data.seen[it.i]; }).sort(function(a, b) { return a.tm - b.tm; });
+        if(!items.length) return;
+        var gen = loadGen;
+        return Promise.all(items.map(function(it) { return verify(it.m); })).then(function(uids) {
+            var q = Promise.resolve();
+            uids.forEach(function(u, n) { if(u) q = q.then(function() { if(gen === loadGen) return apply({event: 'message', id: items[n].i, time: items[n].tm, topic: ev.topic, arc: true}, items[n].m, u); }); });
+            return q;
+        });
+    }
+    // Show what this browser kept, before asking ntfy for the last 12 hours.
+    function replayLocal(gen) {
+        var items = [];
+        Object.keys(view.topics).forEach(function(ch) {
+            var topic = view.topics[ch], A = arcOf(topic), limit = forever(ch) ? 0 : now() - WEEK;
+            Object.keys(A).forEach(function(k) { if(A[k].tm >= limit) items.push({topic: topic, x: A[k]}); });
+        });
+        if(!items.length) return queue;
+        items.sort(function(a, b) { return a.x.tm - b.x.tm; });
+        var checked = Promise.all(items.map(function(it) { return verify(it.x.m); }));
+        queue = queue.then(function() { return checked; }).then(function(uids) {
+            var q = Promise.resolve();
+            uids.forEach(function(u, n) { if(u) q = q.then(function() { if(gen === loadGen) return apply({event: 'message', id: items[n].x.i, time: items[n].x.tm, topic: items[n].topic, arc: true}, items[n].x.m, u); }); });
+            return q;
+        }).catch(function(e) { console.warn(e); });
+        return queue;
+    }
+    // Re-post kept messages whose newest copy on ntfy is over 6 hours old. A random wait first, so
+    // when several people have Chat open, usually only one of them does it.
+    function keepMessagesAlive(gen) {
+        function run() {
+            if(gen !== loadGen || !data || !view) return;
+            var jobs = [], enc = new TextEncoder();
+            Object.keys(view.topics).forEach(function(ch) {
+                var topic = view.topics[ch], A = data.arcs[topic]; if(!A) return;
+                var limit = forever(ch) ? 0 : now() - WEEK, max = view.keys[topic] ? 2100 : 3000, pack = [], size = 0;
+                Object.keys(A).map(function(k) { return A[k]; })
+                    .filter(function(x) { return x.tm >= limit && (data.copy[x.i] || 0) < now() - REPOST_AFTER; })
+                    .sort(function(a, b) { return a.tm - b.tm; })
+                    .forEach(function(x) {
+                        var it = {i: x.i, tm: x.tm, m: x.m}, n = enc.encode(JSON.stringify(it)).length + 1;
+                        if(n > max) return;
+                        if(size + n > max || pack.length >= 40) { jobs.push({ch: ch, items: pack}); pack = []; size = 0; }
+                        pack.push(it); size += n;
+                    });
+                if(pack.length) jobs.push({ch: ch, items: pack});
+            });
+            jobs.slice(0, 20).forEach(function(j, n) {
+                setTimeout(function() {
+                    if(gen !== loadGen || !view.topics[j.ch]) return;
+                    var items = j.items.filter(function(it) { return (data.copy[it.i] || 0) < now() - REPOST_AFTER; });
+                    if(!items.length) return;
+                    postView(j.ch, {x: 'arc', a: items}).then(function(ev) { items.forEach(function(it) { noteCopy(it.i, ev.time); }); return handle(ev, gen); }).catch(function() {});
+                }, n * 3000);
+            });
+            setTimeout(run, 20 * 60 * 1000);
+        }
+        setTimeout(run, 15000 + Math.random() * 60000);
+    }
+
     // ---------- AutoMod / anti-raid (runs the same way in everyone's browser) ----------
     var wordsRev = -1, wordsRe = null;
     function badWord(t) {
@@ -1654,12 +1798,13 @@
             });
         }).then(function(evs) {
             if(gen !== loadGen) return;
-            return handleAll(evs || [], gen);
+            return replayLocal(gen).then(function() { if(gen === loadGen) return handleAll(evs || [], gen); });
         }).then(function() {
             if(gen !== loadGen) return;
             renderLog(); markRead(); renderMembers(); renderChannels();
             listen(gen);
             keepRecordsAlive(gen);
+            keepMessagesAlive(gen);
             if(isOwner(myId)) scheduleFold();
             ensureLinkChannel().then(function() { scheduleLinkBot(gen); });
             checkKicked();
@@ -1731,11 +1876,12 @@
             renderRail(); renderChannels(); renderMembers(); setHeader();
             log.innerHTML = welcome() + '<div class="sys">Loading messages...</div>';
             setStatus(false, 'Connecting...');
-            fetchHistory([c.topic]).catch(function() { return []; }).then(function(evs) {
+            var hist = fetchHistory([c.topic]).catch(function() { return []; });
+            replayLocal(gen).then(function() { return hist; }).then(function(evs) {
                 if(gen !== loadGen) return;
                 evs.forEach(function(ev) { handle(ev, gen); });
                 return queue;
-            }).then(function() { if(gen !== loadGen) return; renderLog(); markRead(); renderMembers(); listen(gen); });
+            }).then(function() { if(gen !== loadGen) return; renderLog(); markRead(); renderMembers(); listen(gen); keepMessagesAlive(gen); });
         }).catch(function() { toast('Could not open that DM.'); });
     }
 
@@ -1778,11 +1924,11 @@
             if(cur.ch.indexOf('tk-') === 0) { var tk = data.tickets[cur.ch.slice(3)] || {name: ''}; c = {name: 'ticket-' + tk.name.toLowerCase(), topic: 'Private support ticket (end-to-end encrypted)', tk: true}; }
             $('tophash').innerHTML = c.tk ? '&#127915;' : c.ro ? '&#128226;' : '#'; $('chname').textContent = c.name; $('chtopic').textContent = c.topic || '';
             text.placeholder = 'Message #' + c.name;
-            $('notice').textContent = 'Messages are public to anyone in this server and disappear after 12 hours (pictures after 3). Never share your real name, school, address, photos of yourself or passwords.';
+            $('notice').textContent = 'Messages are public to anyone in this server. They are kept for 7 days (announcements for good) while people use Chat; pictures disappear after 3 hours. Never share your real name, school, address, photos of yourself or passwords.';
         } else if(cur.kind === 'dm') {
             $('tophash').textContent = '@'; $('chname').textContent = cur.dm.name; $('chtopic').textContent = 'End-to-end encrypted';
             text.placeholder = 'Message @' + cur.dm.name;
-            $('notice').textContent = 'Only you and ' + cur.dm.name + ' can read this. DMs disappear after 12 hours (pictures after 3). Never share your real name, school, address or passwords, even in DMs.';
+            $('notice').textContent = 'Only you and ' + cur.dm.name + ' can read this. DMs are kept for 7 days (pictures disappear after 3 hours). Never share your real name, school, address or passwords, even in DMs.';
         } else {
             $('tophash').textContent = '@'; $('chname').textContent = 'Direct Messages'; $('chtopic').textContent = '';
         }
@@ -1897,7 +2043,11 @@
         if(myColor()) p.c = myColor();
         // The picture is about 1 KB: leave it off long messages and pictures so they stay under ntfy's limit.
         var room = !blobSending && new TextEncoder().encode(String(extra && extra.t || '')).length < 1200;
-        if(acct && acct.av && room) p.av = acct.av; else if(acct && !acct.av) p.av = 0;
+        // Send it once every 3 hours in each server or DM: people keep the last picture they saw.
+        var where = cur.kind === 'dm' ? 'dm-' + cur.dm.uid : cur.srv ? cur.srv.id : '', sent = avSent[where];
+        if(acct && acct.av && room && (!sent || sent.k !== acct.picKey || sent.t < now() - 3 * 3600)) {
+            p.av = acct.av; avSent[where] = {k: acct.picKey, t: now()}; save('cord3_avsent', avSent);
+        } else if(acct && !acct.av) p.av = 0;
         if(profile.about) p.ab = profile.about;
         if(profile.status) p.st = profile.status;
         if(nitro) { p.nt = 1; if(profile.grad && profile.grad !== 'none') p.g = profile.grad; }
@@ -2564,7 +2714,7 @@
         });
     }
     // ---------- Nebula account: Chat uses its name, color and picture ----------
-    var acct = null, acctPending = {}, acctSeq = 0, blobSending = false;
+    var acct = null, acctPending = {}, acctSeq = 0, blobSending = false, avSent = load('cord3_avsent', {});
     function myColor() { return profile.color || (acct && isColor(acct.color) ? acct.color : ''); }
     function osCall(method, arg) {
         return new Promise(function(ok) {
