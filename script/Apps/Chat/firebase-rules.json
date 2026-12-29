@@ -1,0 +1,34 @@
+{
+  "rules": {
+    "e": {
+      ".read": "auth != null && ((query.orderByChild == 'tp' && query.equalTo != null && query.limitToLast != null && query.limitToLast <= 500) || (query.orderByKey == true && query.startAt != null && query.limitToLast != null && query.limitToLast <= 300) || (query.orderByKey == true && query.endAt != null && query.limitToFirst != null && query.limitToFirst <= 200))",
+      ".indexOn": ["tp"],
+      "$id": {
+        ".write": "auth != null && (newData.exists() ? !data.exists() : (data.child('k').val() != 1 && data.child('t').val() < now - 691200000))",
+        ".validate": "newData.hasChildren(['tp', 'm', 't'])",
+        "tp": { ".validate": "newData.isString() && newData.val().length <= 80" },
+        "m": { ".validate": "newData.isString() && newData.val().length <= 6000" },
+        "t": { ".validate": "newData.val() == now" },
+        "k": { ".validate": "newData.val() == 1" },
+        "a": {
+          ".validate": "newData.hasChildren(['f', 'ty'])",
+          "f": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "ty": { ".validate": "newData.isString() && newData.val().length <= 60" },
+          "s": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+    "f": {
+      "$id": {
+        ".read": "auth != null",
+        ".write": "auth != null && (newData.exists() ? !data.exists() : data.child('t').val() < now - 259200000)",
+        ".validate": "newData.hasChildren(['d', 't'])",
+        "d": { ".validate": "newData.isString() && newData.val().length <= 1500000" },
+        "t": { ".validate": "newData.val() == now" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

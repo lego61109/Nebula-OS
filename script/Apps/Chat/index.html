@@ -462,18 +462,139 @@
     // =====================================================================================
     // Chat: servers, channels, roles, DMs and Nebula Nitro, with no server of our own.
     //
-    // * Messages go through ntfy.sh, a free public message service. Each channel is one ntfy
-    //   topic; ntfy keeps messages ~12 hours and pictures ~3 hours. Chat keeps messages for a week
-    //   (read-only channels for good) by saving them and re-posting them; see "Keeping messages".
+    // * Messages are stored in a Firebase Realtime Database (free plan), reached through its web
+    //   API (see Net below). Each channel is a "topic". Messages and pictures are kept for 7 days;
+    //   read-only channels (like #announcements) and server records are kept for good.
     // * Every browser has a signing key (ECDSA). Everything it sends is signed, and a person's
     //   ID is made from their key, so nobody can post, edit, delete or react as someone else.
     // * A server's owner is a key. The server's name, picture, channels, roles and who has
     //   which role are signed records that only the owner's key can make. Bans and timeouts
-    //   can also be signed by members whose roles allow it. Every member's browser re-posts the
-    //   newest records now and then, so they outlive ntfy's 12 hours as long as people visit.
+    //   can also be signed by members whose roles allow it. Records are kept for good.
     // * DMs are end-to-end encrypted (ECDH + AES-GCM): only the two people can read them.
     // =====================================================================================
-    var SERVER = 'https://ntfy.sh/';
+    // ---------- Net: the Firebase Realtime Database ----------
+    // Firebase web config: public on purpose; the database's security rules (firebase-rules.json
+    // next to this file) protect the data. Anyone signs in anonymously and gets a short-lived token.
+    var FB = {apiKey: 'AIzaSyA9XVZnAIfsQOOoFlRKy-tj4-9Cj39DEXo', db: 'https://nebula-chat-6ad9d-default-rtdb.firebaseio.com'};
+    var KEEP_DAYS = 7;
+    var Net = (function() {
+        var PUSH = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+        // Firebase keys start with their time, so a time can be turned into a key to search from.
+        function keyAt(ms) { var k = ''; for(var i = 0; i < 8; i++) { k = PUSH.charAt(ms % 64) + k; ms = Math.floor(ms / 64); } return k; }
+        var tok = null, tokUntil = 0, tokP = null;
+        function saved() { try { return JSON.parse(localStorage.getItem('cord3_fbauth')) || {}; } catch(e) { return {}; } }
+        function token(fresh) {
+            if(!fresh && tok && Date.now() < tokUntil - 120000) return Promise.resolve(tok);
+            if(tokP) return tokP;
+            var rt = saved().rt;
+            var p = rt ? fetch('https://securetoken.googleapis.com/v1/token?key=' + FB.apiKey, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(rt)})
+                .then(function(r) { if(!r.ok) throw new Error('refresh'); return r.json(); })
+                .then(function(j) { return {id: j.id_token, rt: j.refresh_token, exp: +j.expires_in}; }) : Promise.reject(new Error('none'));
+            // No saved sign-in, or it was cleaned up: sign in again (anonymously).
+            p = p.catch(function() {
+                return fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + FB.apiKey, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{"returnSecureToken":true}'})
+                    .then(function(r) { if(!r.ok) throw new Error(r.status === 400 ? 'Too many new sign-ins from this network. Try again in a few minutes.' : 'Could not sign in to the chat server.'); return r.json(); })
+                    .then(function(j) { return {id: j.idToken, rt: j.refreshToken, exp: +j.expiresIn}; });
+            });
+            tokP = p.then(function(t) {
+                tok = t.id; tokUntil = Date.now() + (t.exp || 3600) * 1000;
+                try { localStorage.setItem('cord3_fbauth', JSON.stringify({rt: t.rt})); } catch(e) {}
+                tokP = null; return tok;
+            }, function(e) { tokP = null; throw e; });
+            return tokP;
+        }
+        function url(path, q, t) {
+            var u = FB.db + path + '.json?auth=' + encodeURIComponent(t);
+            Object.keys(q || {}).forEach(function(k) { u += '&' + k + '=' + encodeURIComponent(q[k]); });
+            return u;
+        }
+        function netErr() { var e = new Error('Could not reach the chat server. Check your internet, or wait a minute and try again.'); e.net = true; return e; }
+        // A request with the token; signs in again once if the token was refused.
+        function call(method, path, q, body) {
+            function go(fresh) {
+                return token(fresh).then(function(t) {
+                    var o = {method: method};
+                    if(body !== undefined) { o.body = JSON.stringify(body); o.headers = {'Content-Type': 'application/json'}; }
+                    return fetch(url(path, q, t), o).catch(function() { throw netErr(); });
+                });
+            }
+            return go(false).then(function(r) { return r.status === 401 ? go(true) : r; }).then(function(r) {
+                if(r.status === 401 || r.status === 403) throw new Error('The chat server refused that.');
+                if(!r.ok) throw new Error('Chat server error (HTTP ' + r.status + ').');
+                return r.json();
+            });
+        }
+        function toEv(id, n) {
+            if(!n || typeof n.m !== 'string' || typeof n.tp !== 'string') return null;
+            var ev = {id: id, time: Math.floor((+n.t || 0) / 1000), event: 'message', topic: n.tp, message: n.m};
+            if(n.a && typeof n.a.f === 'string') ev.attachment = {url: 'fb:' + n.a.f, type: String(n.a.ty || ''), name: 'picture', size: +n.a.s || 0};
+            return ev;
+        }
+        function list(obj) { return Object.keys(obj || {}).sort().map(function(id) { return toEv(id, obj[id]); }).filter(Boolean); }
+        function b64(buf) { var u = new Uint8Array(buf), s = ''; for(var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+        // One live connection for everything: the open server or DM, and DMs in the background.
+        var es = null, subs = [], liveFrom = 0, statusFn = function() {};
+        function startStream() {
+            if(es) { es.close(); es = null; }
+            token().then(function(t) {
+                var src = new EventSource(url('/e', {orderBy: '"$key"', startAt: '"' + keyAt(liveFrom - 120000) + '"', limitToLast: 300}, t));
+                es = src;
+                src.onopen = function() { statusFn(true); };
+                function got(e) {
+                    var d; try { d = JSON.parse(e.data); } catch(err) { return; }
+                    if(!d || !d.data) return;
+                    var evs = d.path === '/' ? list(d.data) : (/^\/[^\/]+$/.test(d.path) ? [toEv(d.path.slice(1), d.data)].filter(Boolean) : []);
+                    evs.forEach(function(ev) { if(ev.time * 1000 > liveFrom) liveFrom = ev.time * 1000; subs.forEach(function(f) { try { f(ev); } catch(err) {} }); });
+                }
+                src.addEventListener('put', got);
+                src.addEventListener('patch', got);
+                src.addEventListener('auth_revoked', function() { if(src === es) { token(true).then(startStream, retry); } });
+                src.addEventListener('cancel', function() { if(src === es) retry(); });
+                src.onerror = function() { if(src === es) retry(); };
+                function retry() { if(src !== es) return; src.close(); es = null; statusFn(false); setTimeout(function() { if(!es) startStream(); }, 3000); }
+            }).catch(function() { statusFn(false); setTimeout(startStream, 5000); });
+        }
+        return {
+            keyAt: keyAt,
+            // Newest messages of some topics, oldest first.
+            history: function(topics, max) {
+                return Promise.all(topics.map(function(tp) {
+                    return call('GET', '/e', {orderBy: '"tp"', equalTo: JSON.stringify(tp), limitToLast: max || 400}).then(list);
+                })).then(function(r) { return [].concat.apply([], r).sort(function(a, b) { return a.time - b.time || (a.id < b.id ? -1 : 1); }); });
+            },
+            post: function(topic, body, blob, forever) {
+                var node = {tp: topic, m: body, t: {'.sv': 'timestamp'}};
+                if(forever) node.k = 1;
+                var file = blob ? blob.arrayBuffer().then(function(b) {
+                    if(b.byteLength > 1100000) throw new Error('That picture is too big.');
+                    return call('POST', '/f', null, {d: b64(b), t: {'.sv': 'timestamp'}}).then(function(r) { node.a = {f: r.name, ty: blob.type || 'application/octet-stream', s: b.byteLength}; });
+                }) : Promise.resolve();
+                return file.then(function() { return call('POST', '/e', null, node); }).then(function(r) {
+                    var ev = toEv(r.name, {tp: topic, m: body, t: Date.now(), a: node.a});
+                    return ev;
+                });
+            },
+            file: function(id) {
+                return call('GET', '/f/' + id + '/d').then(function(d) {
+                    if(typeof d !== 'string') throw new Error('gone');
+                    var bin = atob(d), u = new Uint8Array(bin.length);
+                    for(var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+                    return u.buffer;
+                });
+            },
+            listen: function(fn) { subs.push(fn); if(!es) { liveFrom = liveFrom || Date.now(); startStream(); } },
+            onStatus: function(fn) { statusFn = fn; },
+            // Now and then, delete messages older than 8 days (not kept-for-good ones) and their pictures.
+            cleanup: function() {
+                return call('GET', '/e', {orderBy: '"$key"', endAt: '"' + keyAt(Date.now() - 8 * 86400000 - 3600000) + '"', limitToFirst: 200}).then(function(obj) {
+                    var del = {}, files = {}, n = 0;
+                    Object.keys(obj || {}).forEach(function(id) { var x = obj[id]; if(x && x.k !== 1) { del[id] = null; n++; if(x.a && x.a.f) files[x.a.f] = null; } });
+                    if(!n) return;
+                    return call('PATCH', '/e', null, del).then(function() { if(Object.keys(files).length) return call('PATCH', '/f', null, files); });
+                }).catch(function() {});
+            }
+        };
+    })();
     var PREFIX = 'nebula-cord2-';
     // The main "Nebula" server. Its owner is whoever holds the matching owner key
     // (paste it in User Settings > My Account > Account key).
@@ -821,7 +942,7 @@
         if(!ev.arc) noteCopy(ev.id, ev.time);
         if(data.seen[ev.id]) return;
         data.seen[ev.id] = true;
-        if(!ev.arc) data.lastId = ev.id;          // kept copies have their first id, which ntfy may not know any more
+        if(!ev.arc) data.lastId = ev.id;          // for saved copies, that comes from the database
         if(view.cfgTopic && ev.topic === view.cfgTopic) return m.x === 'claim' ? applyClaim(ev, m, uid) : applyDoc(ev, m, uid);
         if(view.tixTopic && ev.topic === view.tixTopic) return applyTicket(ev, m, uid);
         var ch = chOfTopic(ev.topic);
@@ -853,7 +974,7 @@
             panel: bot && m.panel && m.panel.k === 'ticket' ? {ti: clean(String(m.panel.ti || 'Support').slice(0, 60)), de: clean(String(m.panel.de || '').slice(0, 300))} : null,
             t: clean(String(m.t || '').slice(0, RECV_LEN)),
             everyone: /(^|\s)@everyone(\s|$)/.test(m.t || '') && can(uid, 'mention_everyone'),
-            att: ev.attachment && (ev.attachment.topic = ev.topic) && /^https:\/\//.test(ev.attachment.url || '') && (cur.kind !== 'srv' || ticket || can(uid, 'pics')) && (view.keys[ev.topic] || /^image\//.test(ev.attachment.type || '')) ? ev.attachment : null
+            att: ev.attachment && (ev.attachment.topic = ev.topic) && /^fb:[\w-]+$/.test(ev.attachment.url || '') && (cur.kind !== 'srv' || ticket || can(uid, 'pics')) && (view.keys[ev.topic] || /^image\//.test(ev.attachment.type || '')) ? ev.attachment : null
         };
         if(!o.t && !o.att && !o.panel) return;
         data.msgs[o.id] = o;
@@ -861,7 +982,7 @@
         var ord = data.order[ch], lastO = ord.length ? data.msgs[ord[ord.length - 1]] : null, late = !!(lastO && lastO.time > o.time);
         if(late) { var j = ord.length; while(j > 0 && ((data.msgs[ord[j - 1]] || {}).time || 0) > o.time) j--; ord.splice(j, 0, o.id); }
         else ord.push(o.id);
-        if(o.t || o.panel) archive(ch, o.id, ev, m);   // pictures run out on ntfy after 3 hours, so only text is kept
+        if(o.t || o.panel) archive(ch, o.id, ev, m);   // this browser's own copy keeps text only
         if(data.pend[o.id]) {                          // edits, reactions or a delete that came before the message
             var ops = data.pend[o.id]; delete data.pend[o.id];
             ops.sort(function(a, b) { return a.ev.time - b.ev.time; }).forEach(function(x) { runOp(x.ev, x.m, x.uid, x.ch); });
@@ -875,10 +996,8 @@
         scheduleMembers();
     }
     // ---------- Keeping messages for a week (and read-only channels for good) ----------
-    // ntfy.sh drops messages after 12 hours. So every browser keeps a copy of what it saw (7 days;
-    // read-only channels like #announcements forever), and whoever has Chat open re-posts messages
-    // that are about to run out, packed together. Each kept message is still signed by the person who
-    // wrote it, so nobody can change it. Edits, deletes, reactions and pins are kept the same way.
+    // This browser also keeps its own copy of what it saw (7 days; read-only channels for good), so
+    // Chat shows them straight away on open. Edits, deletes, reactions and pins are kept the same way.
     var relayPause = 0, ARC_REPOST = 9 * 3600, WEEK = 7 * 86400, ARC_KEEP = 200, ARC_BYTES = 150000;
     function noteCopy(id, t) { if(id && (data.copy[id] || 0) < t) data.copy[id] = t; }
     function forever(ch) { var c = cur.kind === 'srv' && chanById(ch); return !!(c && c.ro); }
@@ -955,7 +1074,7 @@
             return q;
         });
     }
-    // Show what this browser kept, before asking ntfy for the last 12 hours.
+    // Show what this browser kept, before the database answers.
     function replayLocal(gen) {
         var items = [];
         Object.keys(view.topics).forEach(function(ch) {
@@ -972,41 +1091,10 @@
         }).catch(function(e) { console.warn(e); });
         return queue;
     }
-    // Re-post kept messages whose newest copy on ntfy is over 6 hours old. A random wait first, so
-    // when several people have Chat open, usually only one of them does it.
+    // The database keeps messages itself, so nothing is re-posted. Now and then a browser deletes
+    // messages older than 8 days so the free database doesn't fill up.
     function keepMessagesAlive(gen) {
-        function run() {
-            if(gen !== loadGen || !data || !view) return;
-            var jobs = [], enc = new TextEncoder();
-            Object.keys(view.topics).forEach(function(ch) {
-                var topic = view.topics[ch], A = data.arcs[topic]; if(!A) return;
-                var limit = forever(ch) ? 0 : now() - WEEK, max = view.keys[topic] ? 2100 : 3000, pack = [], size = 0;
-                Object.keys(A).map(function(k) { return A[k]; })
-                    .filter(function(x) { return x.tm >= limit && (data.copy[x.i] || 0) < now() - ARC_REPOST; })
-                    .sort(function(a, b) { return a.tm - b.tm; })
-                    .forEach(function(x) {
-                        var it = {i: x.i, tm: x.tm, m: x.m}, n = enc.encode(JSON.stringify(it)).length + 1;
-                        if(n > max) return;
-                        if(size + n > max || pack.length >= 40) { jobs.push({ch: ch, items: pack}); pack = []; size = 0; }
-                        pack.push(it); size += n;
-                    });
-                if(pack.length) jobs.push({ch: ch, items: pack});
-            });
-            // Few at a time: everyone on a school network shares one address, and ntfy.sh limits each address.
-            if(Date.now() < relayPause) jobs = [];
-            jobs.slice(0, 3).forEach(function(j, n) {
-                setTimeout(function() {
-                    if(gen !== loadGen || !view.topics[j.ch] || Date.now() < relayPause) return;
-                    var items = j.items.filter(function(it) { return (data.copy[it.i] || 0) < now() - ARC_REPOST; });
-                    if(!items.length) return;
-                    postView(j.ch, {x: 'arc', a: items}).then(function(ev) { items.forEach(function(it) { noteCopy(it.i, ev.time); }); return handle(ev, gen); })
-                        .catch(function() { relayPause = Date.now() + 30 * 60 * 1000; });
-                }, n * 20000);
-            });
-            setTimeout(run, 60 * 60 * 1000);
-        }
-        // Only people who keep Chat open a while do it, after a long random wait.
-        setTimeout(run, 3 * 60000 + Math.random() * 5 * 60000);
+        if(Math.random() < 0.15) setTimeout(function() { if(gen === loadGen) Net.cleanup(); }, 60000 + Math.random() * 120000);
     }
 
     // ---------- AutoMod / anti-raid (runs the same way in everyone's browser) ----------
@@ -1188,7 +1276,7 @@
                 view.keys[topic] = key; view.topics[t.ch] = topic; t.mine = true; ensureCh(t.ch);
                 if(!cfgBusy) {
                     renderChannels();
-                    if(es) listen(loadGen);
+                    listen(loadGen);
                     if(uid !== myId && ev.time > now() - 60) { toast('New support ticket from ' + t.name); sound(); }
                 }
             }).catch(function() {});
@@ -1412,7 +1500,7 @@
                 var q = p.uid === myId ? myProfile() : p;
                 return '<div class="mem' + (p.time && p.time > now() - 3600 ? '' : ' off') + '" data-uid="' + esc(p.uid) + '">' + avHtml(q, 'sm') + '<b>' + nameHtml(q) + '</b></div>';
             }).join('');
-        }).join('') + '<div class="note" style="font-size:11px;color:var(--faint);padding:12px 8px">People who talked here in the last 12 hours, plus people with roles. Faded: not seen in the last hour.</div>';
+        }).join('') + '<div class="note" style="font-size:11px;color:var(--faint);padding:12px 8px">People who talked here in the last 7 days, plus people with roles. Faded: not seen in the last hour.</div>';
         box.querySelectorAll('.mem').forEach(function(el) { el.onclick = function() { showProfile(el.dataset.uid, el); }; });
     }
 
@@ -1502,17 +1590,15 @@
     function addPicture(d, att, own) {
         var box = document.createElement('div'), body = d.querySelector('.b'), rx = d.querySelector('.rx');
         function gone() { box.className = 'pic gone'; box.textContent = 'Picture expired'; }
-        if(att.expires && att.expires * 1000 < Date.now()) { gone(); body.insertBefore(box, rx); return; }
+
         box.className = 'pic' + (own || !settings.blur ? '' : ' hide');
         box.innerHTML = '<img alt="Picture" referrerpolicy="no-referrer"><div class="cover">Click to show picture</div>';
         var img = box.querySelector('img'), url = att.url;
         img.onerror = gone;
         img.onload = function() { if(atBottom()) log.scrollTop = log.scrollHeight; };
         var key = view.keys[att.topic];
-        if(key) {
-            fetch(att.url).then(function(r) { if(!r.ok) throw 0; return r.arrayBuffer(); }).then(function(b) { return decrypt(key, b); })
-                .then(function(b) { url = URL.createObjectURL(new Blob([b], {type: 'image/jpeg'})); img.src = url; }).catch(gone);
-        } else img.src = url;
+        Net.file(String(att.url).slice(3)).then(function(b) { return key ? decrypt(key, b) : b; })
+            .then(function(b) { url = URL.createObjectURL(new Blob([b], {type: 'image/jpeg'})); img.src = url; }).catch(gone);
         box.onclick = function() {
             if(box.classList.contains('gone')) return;
             if(box.classList.contains('hide')) box.classList.remove('hide'); else window.open(url, '_blank', 'noopener');
@@ -1738,10 +1824,15 @@
 
     // ---------- Opening servers, channels and DMs ----------
     var es = null, loadGen = 0;
+    // Messages from the database: everything kept (7 days; read-only channels and records for good).
     function fetchHistory(topics) {
-        var ctl = window.AbortController ? new AbortController() : null, timer = ctl && setTimeout(function() { ctl.abort(); }, 15000);
-        return fetch(SERVER + topics.join(',') + '/json?poll=1&since=12h', ctl ? {signal: ctl.signal} : {}).finally(function() { clearTimeout(timer); }).then(function(r) { if(!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-            .then(function(t) { return t.split('\n').filter(function(l) { return l.trim(); }).map(function(l) { try { return JSON.parse(l); } catch(e) { return null; } }).filter(Boolean); });
+        var limit = now() - KEEP_DAYS * 86400;
+        return Net.history(topics).then(function(evs) { return evs.filter(function(ev) { return ev.time >= limit || keptForGood(ev.topic); }); });
+    }
+    function keptForGood(topic) {
+        if(!view || cur.kind !== 'srv') return false;
+        if(topic === view.cfgTopic) return true;
+        return chanList().some(function(c) { return c.ro && chanTopic(c.id) === topic; });
     }
     function chanTopic(ch) { return PREFIX + cur.srv.id + '-c-' + ch; }
     function topicList() { return Object.keys(view.topics).map(function(c) { return view.topics[c]; }).concat(view.cfgTopic ? [view.cfgTopic, view.tixTopic] : []); }
@@ -1771,17 +1862,17 @@
         function topicsOf(list) { return list.map(function(c) { return chanTopic(c.id); }); }
         sha(srv.owner).then(function(h) {
             ownerUid = h.slice(0, 16);
-            // Saved records first (checked again), so we know the channels before ntfy answers.
+            // Saved records first (checked again), so we know the channels before the database answers.
             var cached = load('cord2_cfg_' + srv.id, {});
             return Promise.all(DOC_TYPES.map(function(t) { return cached[t] ? verify(cached[t]) : null; })).then(function(uids) {
                 DOC_TYPES.forEach(function(t, i) { if(uids[i]) applyDoc({time: 0}, cached[t], uids[i]); });
             });
         }).then(function() {
             if(gen !== loadGen) return;
-            // Ask ntfy for the records, the tickets and the channels all at once instead of one after another.
+            // Ask the database for the records, the tickets and the channels all at once instead of one after another.
             var guess = topicsOf(chanList());
             early = {topics: guess, evs: fetchHistory(guess).catch(function() { return null; })};
-            var cfgEvs = fetchHistory([view.cfgTopic]).catch(function() { toast('Could not reach ntfy.sh. Your network might block it.'); return []; });
+            var cfgEvs = fetchHistory([view.cfgTopic]).catch(function() { toast('Could not reach the chat server. Your network might block it.'); return []; });
             var tixEvs = fetchHistory([view.tixTopic]).catch(function() { return []; });
             return cfgEvs.then(function(evs) { if(gen === loadGen) return handleAll(sortCfg(evs), gen); })
                 .then(function() { return tixEvs; })
@@ -1830,9 +1921,9 @@
         view.topics = want;
         myTickets().forEach(function(t) { want[t.ch] = view.topics[t.ch]; });
         if(!want[cur.ch]) { cur.ch = pickChannel(); renderLog(); }
-        if(changed && es) listen(loadGen);
+        if(changed) listen(loadGen);
     }
-    // Re-post the newest server records now and then so they don't run out on ntfy.sh.
+    // Records are kept for good; re-post one only if the database doesn't have it (this browser saved it).
     function keepRecordsAlive(gen) {
         var delay = 5000 + Math.random() * 40000;
         setTimeout(function() {
@@ -1845,8 +1936,8 @@
             }
             DOC_TYPES.forEach(function(t, i) {
                 var d = cfg[t];
-                if(d.raw && (!d.seenAt || d.seenAt < now() - REPOST_AFTER)) {
-                    setTimeout(function() { if(gen === loadGen && (!d.seenAt || d.seenAt < now() - REPOST_AFTER)) post(view.cfgTopic, d.raw).then(function(ev) { d.seenAt = ev.time; }).catch(function() {}); }, i * 1500);
+                if(d.raw && !d.seenAt) {
+                    setTimeout(function() { if(gen === loadGen && !d.seenAt) post(view.cfgTopic, d.raw).then(function(ev) { d.seenAt = ev.time; }).catch(function() {}); }, i * 1500);
                 }
             });
         }, delay);
@@ -1889,21 +1980,19 @@
         }).catch(function() { toast('Could not open that DM.'); });
     }
 
-    // Live messages. If the connection drops, reconnect from the last message we have.
-    function listen(gen, since) {
+    // Live messages: one connection (Net.listen) feeds the open server or DM and the DMs in the background.
+    var liveOn = false;
+    function listen(gen) {
         if(gen !== loadGen) return;
-        if(es) es.close();
-        since = data.lastId || since || String(now() - 10);
-        es = new EventSource(SERVER + topicList().join(',') + '/sse?since=' + encodeURIComponent(since));
-        var mine = es;
-        es.onopen = function() { setStatus(true, 'Live'); };
-        es.onmessage = function(e) { try { handle(JSON.parse(e.data), gen); } catch(err) {} };
-        es.onerror = function() {
-            if(mine !== es) return;
-            mine.close();
-            setStatus(false, 'Reconnecting...');
-            setTimeout(function() { if(mine === es) listen(gen, since); }, 1500);
-        };
+        if(!liveOn) {
+            liveOn = true;
+            Net.onStatus(function(on) { setStatus(on, on ? 'Live' : 'Reconnecting...'); });
+            Net.listen(function(ev) {
+                if(view && data && topicList().indexOf(ev.topic) !== -1) handle(ev, loadGen);
+                bgEvent(ev);
+            });
+        }
+        setStatus(true, 'Live');
     }
 
     function openChannel(ch) {
@@ -1928,11 +2017,11 @@
             if(cur.ch.indexOf('tk-') === 0) { var tk = data.tickets[cur.ch.slice(3)] || {name: ''}; c = {name: 'ticket-' + tk.name.toLowerCase(), topic: 'Private support ticket (end-to-end encrypted)', tk: true}; }
             $('tophash').innerHTML = c.tk ? '&#127915;' : c.ro ? '&#128226;' : '#'; $('chname').textContent = c.name; $('chtopic').textContent = c.topic || '';
             text.placeholder = 'Message #' + c.name;
-            $('notice').textContent = 'Messages are public to anyone in this server. They are kept for 7 days (announcements for good) while people use Chat; pictures disappear after 3 hours. Never share your real name, school, address, photos of yourself or passwords.';
+            $('notice').textContent = 'Messages are public to anyone in this server. Messages and pictures are kept for 7 days (announcements for good). Never share your real name, school, address, photos of yourself or passwords.';
         } else if(cur.kind === 'dm') {
             $('tophash').textContent = '@'; $('chname').textContent = cur.dm.name; $('chtopic').textContent = 'End-to-end encrypted';
             text.placeholder = 'Message @' + cur.dm.name;
-            $('notice').textContent = 'Only you and ' + cur.dm.name + ' can read this. DMs are kept for 7 days (pictures disappear after 3 hours). Never share your real name, school, address or passwords, even in DMs.';
+            $('notice').textContent = 'Only you and ' + cur.dm.name + ' can read this. DMs and pictures are kept for 7 days. Never share your real name, school, address or passwords, even in DMs.';
         } else {
             $('tophash').textContent = '@'; $('chname').textContent = 'Direct Messages'; $('chtopic').textContent = '';
         }
@@ -1979,18 +2068,17 @@
         return inboxOf(d.dk).then(function(inbox) { return sign(basePayload({x: 'dm'})).then(function(p) { return post(inbox, p); }); })
             .then(function() { d.inv = Date.now(); saveDms(); }).catch(function() {});
     }
-    var bg = null, bgSeen = {}, bgTopics = {};
+    var bgSeen = {}, bgTopics = {};
+    // DM requests and new DMs while another server or DM is open (from the same live connection).
     function restartBg() {
-        if(bg) { bg.close(); bg = null; }
         Promise.all([inboxOf(ident.dk)].concat(dms.map(function(d) { return dmCrypto(d.dk).then(function(c) { bgTopics[c.topic] = {d: d, key: c.key}; return c.topic; }); }))).then(function(list) {
             bgTopics.__inbox = list[0];
-            var mine = bg = new EventSource(SERVER + list.join(',') + '/sse?since=12h');
-            bg.onmessage = function(e) { try { bgEvent(JSON.parse(e.data)); } catch(err) {} };
-            bg.onerror = function() { if(mine !== bg) return; mine.close(); setTimeout(function() { if(mine === bg) restartBg(); }, 3000); };
+            Net.history(list, 30).then(function(evs) { evs.forEach(bgEvent); }).catch(function() {});
+            listen(loadGen);
         }).catch(function() {});
     }
     function bgEvent(ev) {
-        if(!ev || ev.event !== 'message' || bgSeen[ev.id]) return;
+        if(!ev || ev.event !== 'message' || bgSeen[ev.id] || (ev.topic !== bgTopics.__inbox && !bgTopics[ev.topic])) return;
         bgSeen[ev.id] = true;
         var m;
         try { m = JSON.parse(ev.message); } catch(e) { return; }
@@ -2030,40 +2118,15 @@
         return true;
     }
     function post(topic, payload, blob, enc) {
-        var url = SERVER + topic, opts = {method: 'POST'}, body = JSON.stringify(payload);
-        // ntfy turns anything over 4096 bytes into a file, so keep messages under that.
-        if(new TextEncoder().encode(body).length > 3990) return Promise.reject(new Error('That is too long to send.'));
-        if(blob) { url += '?filename=picture' + (enc ? '.bin' : '.jpg') + '&message=' + encodeURIComponent(body); opts.body = new Blob([blob]); }
-        else opts.body = body;
-        // "Failed to fetch" means the request never got an answer (a network filter, a dropped
-        // connection, or ntfy.sh being busy). Try again once, then publish with a plain GET link,
-        // which some school filters let through when they stop POSTs.
-        function netErr() { var e = new Error('Could not reach the chat server (ntfy.sh). Check your internet, or wait a minute and try again.'); e.net = true; return e; }
-        return fetch(url, opts).catch(function() {
-            return new Promise(function(ok) { setTimeout(ok, 1200); }).then(function() { return fetch(url, opts); });
-        }).catch(function() {
-            if(blob) throw netErr();
-            return fetch(SERVER + topic + '/publish?message=' + encodeURIComponent(body)).catch(function() { throw netErr(); });
-        }).catch(function(e) {
-            relayPause = Date.now() + 2 * 3600 * 1000;      // no re-posting while sending is refused
-            // Reading still works? Then ntfy.sh is refusing posts from this network: its daily
-            // message limit is shared by everyone on the same Wi-Fi (one internet address).
-            return fetch(SERVER + topic + '/json?poll=1&since=1s').then(function(r) {
-                if(!r.ok) throw e;
-                var l = new Error('ntfy.sh (the free chat server) has hit its daily message limit for this network. Everyone on the same Wi-Fi shares it, so it resets within a day. Chat still shows new messages.');
-                l.net = true; throw l;
-            }, function() { throw e; });
-        }).then(function(r) {
-            if(r.status === 429) throw new Error('Too many messages from this network. Wait a minute.');
-            if(r.status === 413) throw new Error('That picture is too big.');
-            if(!r.ok) throw new Error('Could not send (HTTP ' + r.status + ').');
-            return r.json();
-        });
+        var body = JSON.stringify(payload);
+        if(new TextEncoder().encode(body).length > 5800) return Promise.reject(new Error('That is too long to send.'));
+        var b = blob ? new Blob([blob], {type: enc ? 'application/octet-stream' : 'image/jpeg'}) : null;
+        return Net.post(topic, body, b, keptForGood(topic));
     }
     function basePayload(extra) {
         var p = {n: me, dk: ident.dk};
         if(myColor()) p.c = myColor();
-        // The picture is about 1 KB: leave it off long messages and pictures so they stay under ntfy's limit.
+        // The picture is about 1 KB: leave it off long messages and pictures to keep them small.
         var room = !blobSending && new TextEncoder().encode(String(extra && extra.t || '')).length < 1200;
         // Send it once every 3 hours in each server or DM: people keep the last picture they saw.
         var where = cur.kind === 'dm' ? 'dm-' + cur.dm.uid : cur.srv ? cur.srv.id : '', sent = avSent[where];
@@ -2157,7 +2220,7 @@
             return;
         }
         var f = findUser(arg);
-        if(!f) { ephemeral('I can\'t find that person. Try: /' + cmd.c + ' ' + cmd.a + '  (they must have talked here in the last 12 hours)'); return; }
+        if(!f) { ephemeral('I can\'t find that person. Try: /' + cmd.c + ' ' + cmd.a + '  (they must have talked here in the last 7 days)'); return; }
         var p = f.p, words = f.rest ? f.rest.split(/\s+/) : [];
         if(cmd.c === 'warnings') {
             var list = (cfg.mod.d.warns || {})[p.uid] || [];
@@ -2566,7 +2629,7 @@
             Object.keys(md2.roles).forEach(function(u) { if(!all[u]) all[u] = md2.names[u] || 'Member'; });
             if(me) all[myId] = me;
             var ids = Object.keys(all).filter(function(u) { return u !== ownerUid; });
-            h = '<h1>Members</h1>' + ro + '<div class="note">Everyone who talked here in the last 12 hours, plus everyone with a role.' + (owner ? ' Tick roles to give or take them.' : '') + '</div>' +
+            h = '<h1>Members</h1>' + ro + '<div class="note">Everyone who talked here in the last 7 days, plus everyone with a role.' + (owner ? ' Tick roles to give or take them.' : '') + '</div>' +
                 '<div class="mrow"><div class="who">' + avHtml(person(ownerUid), 'sm') + '<b>' + esc(person(ownerUid).name) + '</b><span class="crown">&#128081;</span></div><div class="rs"><span class="note">Owner</span></div></div>' +
                 ids.map(function(u) {
                     var pp = person(u); pp.name = all[u];
