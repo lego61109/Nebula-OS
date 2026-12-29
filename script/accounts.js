@@ -19,8 +19,12 @@
     function current() { var r = reg(); return r.active ? byId(r, r.active) : null; }
     function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
     function initial(n) { return esc((n || '?').trim().charAt(0).toUpperCase() || '?'); }
+    // A profile picture is a small JPEG/PNG/WebP data URL; anything else is ignored.
+    var PIC_MAX = 60000;
+    function okPic(p) { return typeof p === 'string' && p.length <= PIC_MAX && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p) ? p : null; }
+    function picBg(a) { var p = a && okPic(a.pic); return p ? 'url("' + p + '") center / cover no-repeat, ' + a.color : (a ? a.color : ''); }
     function avatar(a, cls) {
-        return a ? '<div class="acc-av ' + (cls || '') + '" style="background:' + a.color + '">' + initial(a.name) + '</div>'
+        return a ? '<div class="acc-av ' + (cls || '') + '" style=\'background:' + picBg(a) + '\'>' + (okPic(a.pic) ? '' : initial(a.name)) + '</div>'
                  : '<div class="acc-av ' + (cls || '') + ' guest"><i class="fas fa-user"></i></div>';
     }
 
@@ -120,7 +124,7 @@
     function makeTransfer(a, pw) {
         var data = pack(), skipped = [];
         Object.keys(data).forEach(function (k) { if (String(data[k] || '').length > XFER_SKIP) { skipped.push(k); delete data[k]; } });
-        var acct = {id: a.id, name: a.name, color: a.color, salt: a.salt, hash: a.hash, rsalt: a.rsalt || null, rhash: a.rhash || null, made: a.made};
+        var acct = {id: a.id, name: a.name, color: a.color, pic: okPic(a.pic), salt: a.salt, hash: a.hash, rsalt: a.rsalt || null, rhash: a.rhash || null, made: a.made};
         var head = {v: 1, a: acct, z: window.CompressionStream ? 1 : 0};
         return zip(new TextEncoder().encode(JSON.stringify(data))).then(function (body) {
             if (!a.hash) return body;
@@ -373,7 +377,7 @@
         if (r.list.length >= MAX) return msg('This browser already has ' + MAX + ' accounts.', true);
         var name = a.name, n = 2;
         while (/^guest$/i.test(name) || r.list.some(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })) name = a.name.slice(0, 17) + ' ' + (n++);
-        var acct = {id: a.id, name: name, color: a.color || COLORS[0], salt: a.salt || null, hash: a.hash || null, rsalt: a.rsalt || null, rhash: a.rhash || null, made: a.made || Date.now(), counted: true};
+        var acct = {id: a.id, name: name, color: a.color || COLORS[0], pic: okPic(a.pic), salt: a.salt || null, hash: a.hash || null, rsalt: a.rsalt || null, rhash: a.rhash || null, made: a.made || Date.now(), counted: true};
         try { localStorage.setItem(BOX + a.id, JSON.stringify(data)); }
         catch (e) { localStorage.removeItem(BOX + a.id); return msg('This browser\'s storage is full, so the account could not be added.', true); }
         r.list.push(acct); saveReg(r);
@@ -455,7 +459,7 @@
         var a = current();
         var av = document.querySelector('#start-menu .user-avatar');
         var nm = document.querySelector('#start-menu .user-role');
-        if (av) { av.innerHTML = a ? initial(a.name) : '<i class="fas fa-user"></i>'; av.style.background = a ? a.color : ''; av.classList.add('acc-sm-av'); }
+        if (av) { av.innerHTML = a ? (okPic(a.pic) ? '' : initial(a.name)) : '<i class="fas fa-user"></i>'; av.style.background = a ? picBg(a) : ''; av.classList.add('acc-sm-av'); }
         if (nm) nm.textContent = a ? a.name : 'Guest';
         var up = document.querySelector('#start-menu .user-profile');
         if (up && !up.__acc) { up.__acc = true; up.style.cursor = 'pointer'; up.title = 'Account'; up.onclick = function (e) { e.stopPropagation(); openPower(true); }; }
@@ -521,7 +525,7 @@
     var API = {
         info: function () {
             var a = me().a; if (!a) return null;
-            return {name: a.name, color: a.color, made: a.made, hasPassword: !!a.hash, hasCode: !!a.rhash,
+            return {name: a.name, color: a.color, pic: okPic(a.pic), colors: COLORS, made: a.made, hasPassword: !!a.hash, hasCode: !!a.rhash,
                     count: reg().list.length};
         },
         rename: function (arg) {
@@ -530,6 +534,24 @@
             if (!n) return fail('Type a name.');
             if (/^guest$/i.test(n) || x.r.list.some(function (y) { return y.id !== x.a.id && y.name.toLowerCase() === n.toLowerCase(); })) return fail('That name is taken.');
             x.a.name = n; saveReg(x.r); drawStartUser();
+            return {ok: true};
+        },
+        // {pic: data URL} sets the profile picture, {pic: null} removes it; {color} picks the
+        // background color shown behind the first letter when there is no picture.
+        picture: function (arg) {
+            var x = me(); if (!x.a) return fail('Not signed in.');
+            arg = arg || {};
+            if ('color' in arg) {
+                if (COLORS.indexOf(arg.color) < 0) return fail('Pick one of the colors.');
+                x.a.color = arg.color;
+            }
+            if ('pic' in arg) {
+                if (arg.pic && !okPic(arg.pic)) return fail('That picture could not be used. Try a smaller JPG or PNG.');
+                if (arg.pic) x.a.pic = arg.pic; else delete x.a.pic;
+            }
+            try { saveReg(x.r); } catch (e) { return fail('This browser\'s storage is full, so the picture could not be saved.'); }
+            drawStartUser();
+            try { document.dispatchEvent(new CustomEvent('nebula-account-changed')); } catch (e) {}
             return {ok: true};
         },
         // {old, password} sets or changes it; {old, remove: true} removes it. A new password without a
@@ -559,7 +581,7 @@
             });
         },
         // For the sign-up counter (online.js): the signed-in account's id, its look, and whether it was counted yet.
-        who: function () { var a = me().a; return a ? {id: a.id, name: a.name, color: a.color, counted: !!a.counted} : null; },
+        who: function () { var a = me().a; return a ? {id: a.id, name: a.name, color: a.color, pic: okPic(a.pic), counted: !!a.counted} : null; },
         markCounted: function () { var x = me(); if (x.a && !x.a.counted) { x.a.counted = true; saveReg(x.r); } return {ok: true}; },
         lock: function () { setTimeout(window.nebulaLock, 50); return {ok: true}; },
         signOut: function () { setTimeout(function () { nebulaLock(); setTimeout(function () { showPanel(); }, 50); }, 50); return {ok: true}; },

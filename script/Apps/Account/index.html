@@ -40,6 +40,17 @@
     .needpw .pw { display: block; }
     .hidden { display: none !important; }
     #xferCode { width: 100%; height: 90px; resize: none; background: #0b0b10; border: 1px dashed #4a4a58; border-radius: 10px; color: var(--text); padding: 10px 12px; font-family: Consolas, "Courier New", monospace; font-size: 12px; word-break: break-all; outline: none; }
+    .av.pic { font-size: 0; }
+    #av { cursor: pointer; position: relative; }
+    #av::after { content: "Change"; position: absolute; inset: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s; }
+    #av:hover::after { opacity: 1; }
+    .pfp { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+    .pfp .av { width: 96px; height: 96px; font-size: 40px; }
+    .pfp .side { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 220px; }
+    .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sw { width: 28px; height: 28px; border-radius: 50%; padding: 0; border: 2px solid transparent; outline: none; }
+    .sw.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+    .pfp.drag .av { box-shadow: 0 0 0 3px var(--accent); }
     #out { text-align: center; color: var(--muted); padding: 60px 20px; }
 </style>
 </head>
@@ -58,6 +69,20 @@
         <h2>Your current password</h2>
         <p class="help">Changes below need your current password.</p>
         <input type="password" id="old" placeholder="Current password" autocomplete="current-password" maxlength="64">
+    </div>
+
+    <div class="card">
+        <h2>Profile picture</h2>
+        <div class="pfp" id="pfp">
+            <div class="av" id="pav"></div>
+            <div class="side">
+                <div class="row"><button id="pick">Upload picture</button><button class="ghost hidden" id="rmPic">Remove picture</button></div>
+                <p class="help">JPG, PNG, GIF or WebP. You can also drag a picture here or paste one. It is cropped to a circle.</p>
+                <div class="swatches" id="sw"></div>
+            </div>
+        </div>
+        <input type="file" id="file" accept="image/*" hidden>
+        <div class="msg" id="mPic"></div>
     </div>
 
     <div class="card">
@@ -129,8 +154,21 @@
             if(!i) { $('app').hidden = true; document.body.innerHTML = '<div id="out">Sign in to manage your account.</div>'; return; }
             $('app').hidden = false;
             document.body.classList.toggle('needpw', i.hasPassword);
-            $('av').textContent = (i.name || '?').charAt(0).toUpperCase();
-            $('av').style.background = i.color;
+            ['av', 'pav'].forEach(function(k) {
+                var e = $(k);
+                e.textContent = i.pic ? '' : (i.name || '?').charAt(0).toUpperCase();
+                e.style.background = i.pic ? 'url("' + i.pic + '") center / cover no-repeat, ' + i.color : i.color;
+                e.classList.toggle('pic', !!i.pic);
+            });
+            $('rmPic').classList.toggle('hidden', !i.pic);
+            $('sw').innerHTML = '';
+            (i.colors || []).forEach(function(c) {
+                var b = document.createElement('button');
+                b.className = 'sw' + (c === i.color ? ' on' : '');
+                b.style.background = c; b.title = i.pic ? 'Color (shown when there is no picture)' : 'Color';
+                b.onclick = function() { call('picture', { color: c }).then(res('mPic')).then(draw).catch(err('mPic')); };
+                $('sw').appendChild(b);
+            });
             $('nm').textContent = i.name;
             $('sub').textContent = 'Saved in this browser (move it with a transfer code)' + (i.made ? ' · made ' + new Date(i.made).toLocaleDateString() : '');
             if(document.activeElement !== $('name')) $('name').value = i.name;
@@ -162,6 +200,46 @@
             return true;
         };
     }
+
+    // ---- profile picture: crop to a square and shrink it to 160px so it fits in storage ----
+    function shrink(file) {
+        return new Promise(function(ok, bad) {
+            if(!file || !/^image\//.test(file.type)) return bad(new Error('That is not a picture.'));
+            if(file.size > 25 * 1024 * 1024) return bad(new Error('That picture is too big (over 25 MB).'));
+            var url = URL.createObjectURL(file), img = new Image();
+            img.onload = function() {
+                URL.revokeObjectURL(url);
+                var S = 160, c = document.createElement('canvas'); c.width = c.height = S;
+                var g = c.getContext('2d'), w = img.naturalWidth, h = img.naturalHeight, m = Math.min(w, h);
+                if(!m) return bad(new Error('That picture could not be read.'));
+                g.fillStyle = '#222'; g.fillRect(0, 0, S, S);
+                g.imageSmoothingQuality = 'high';
+                g.drawImage(img, (w - m) / 2, (h - m) / 2, m, m, 0, 0, S, S);
+                var q = 0.88, out = c.toDataURL('image/jpeg', q);
+                while(out.length > 55000 && q > 0.3) { q -= 0.15; out = c.toDataURL('image/jpeg', q); }
+                ok(out);
+            };
+            img.onerror = function() { URL.revokeObjectURL(url); bad(new Error('That picture could not be read.')); };
+            img.src = url;
+        });
+    }
+    function usePic(file) {
+        say('mPic', 'Saving…');
+        shrink(file).then(function(pic) { return call('picture', { pic: pic }); })
+            .then(res('mPic', 'Profile picture saved.')).then(draw).catch(err('mPic'));
+    }
+    $('pick').onclick = $('av').onclick = $('pav').onclick = function() { $('file').value = ''; $('file').click(); };
+    $('file').onchange = function() { if(this.files[0]) usePic(this.files[0]); };
+    $('rmPic').onclick = function() { call('picture', { pic: null }).then(res('mPic', 'Picture removed.')).then(draw).catch(err('mPic')); };
+    var pf = $('pfp');
+    pf.addEventListener('dragover', function(e) { e.preventDefault(); pf.classList.add('drag'); });
+    pf.addEventListener('dragleave', function() { pf.classList.remove('drag'); });
+    pf.addEventListener('drop', function(e) { e.preventDefault(); pf.classList.remove('drag'); var f = e.dataTransfer.files[0]; if(f) usePic(f); });
+    document.addEventListener('paste', function(e) {
+        if(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+        var it = [].slice.call((e.clipboardData && e.clipboardData.items) || []).filter(function(x) { return /^image\//.test(x.type); })[0];
+        if(it) usePic(it.getAsFile());
+    });
 
     $('saveName').onclick = function() {
         call('rename', { name: $('name').value }).then(res('mName', 'Saved.')).then(draw).catch(err('mName'));

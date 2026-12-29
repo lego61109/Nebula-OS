@@ -303,10 +303,12 @@
         try { who = window.NebulaAccounts && NebulaAccounts.who(); } catch (e) {}
         var nm = who ? who.name : 'Guest';
         var ne = home.querySelector('.ch-name'), av = home.querySelector('.ch-av');
-        if (ne && ne.textContent !== nm) {
+        var look = nm + '|' + (who ? who.color + '|' + (who.pic || '').length + (who.pic || '').slice(-24) : '');
+        if (ne && av && home.__look !== look) {
+            home.__look = look;
             ne.textContent = nm;
-            av.textContent = nm.charAt(0).toUpperCase();
-            av.style.background = (who && who.color) || '';
+            av.textContent = who && who.pic ? '' : nm.charAt(0).toUpperCase();
+            av.style.background = who && who.pic ? 'url("' + who.pic + '") center / cover no-repeat' : ((who && who.color) || '');
         }
         var br = home.querySelector('.ch-brand');
         if (br) br.textContent = STYLES[cfg().osTheme] ? 'Nebula OS \u00b7 ' + STYLES[cfg().osTheme] + ' style' : '';
