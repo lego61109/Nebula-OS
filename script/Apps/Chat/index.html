@@ -879,7 +879,7 @@
     // read-only channels like #announcements forever), and whoever has Chat open re-posts messages
     // that are about to run out, packed together. Each kept message is still signed by the person who
     // wrote it, so nobody can change it. Edits, deletes, reactions and pins are kept the same way.
-    var relayPause = 0, WEEK = 7 * 86400, ARC_KEEP = 200, ARC_BYTES = 150000;
+    var relayPause = 0, ARC_REPOST = 9 * 3600, WEEK = 7 * 86400, ARC_KEEP = 200, ARC_BYTES = 150000;
     function noteCopy(id, t) { if(id && (data.copy[id] || 0) < t) data.copy[id] = t; }
     function forever(ch) { var c = cur.kind === 'srv' && chanById(ch); return !!(c && c.ro); }
     function arcOf(topic) {
@@ -982,7 +982,7 @@
                 var topic = view.topics[ch], A = data.arcs[topic]; if(!A) return;
                 var limit = forever(ch) ? 0 : now() - WEEK, max = view.keys[topic] ? 2100 : 3000, pack = [], size = 0;
                 Object.keys(A).map(function(k) { return A[k]; })
-                    .filter(function(x) { return x.tm >= limit && (data.copy[x.i] || 0) < now() - REPOST_AFTER; })
+                    .filter(function(x) { return x.tm >= limit && (data.copy[x.i] || 0) < now() - ARC_REPOST; })
                     .sort(function(a, b) { return a.tm - b.tm; })
                     .forEach(function(x) {
                         var it = {i: x.i, tm: x.tm, m: x.m}, n = enc.encode(JSON.stringify(it)).length + 1;
@@ -994,18 +994,19 @@
             });
             // Few at a time: everyone on a school network shares one address, and ntfy.sh limits each address.
             if(Date.now() < relayPause) jobs = [];
-            jobs.slice(0, 6).forEach(function(j, n) {
+            jobs.slice(0, 3).forEach(function(j, n) {
                 setTimeout(function() {
                     if(gen !== loadGen || !view.topics[j.ch] || Date.now() < relayPause) return;
-                    var items = j.items.filter(function(it) { return (data.copy[it.i] || 0) < now() - REPOST_AFTER; });
+                    var items = j.items.filter(function(it) { return (data.copy[it.i] || 0) < now() - ARC_REPOST; });
                     if(!items.length) return;
                     postView(j.ch, {x: 'arc', a: items}).then(function(ev) { items.forEach(function(it) { noteCopy(it.i, ev.time); }); return handle(ev, gen); })
                         .catch(function() { relayPause = Date.now() + 30 * 60 * 1000; });
-                }, n * 6000);
+                }, n * 20000);
             });
-            setTimeout(run, 20 * 60 * 1000);
+            setTimeout(run, 60 * 60 * 1000);
         }
-        setTimeout(run, 45000 + Math.random() * 120000);
+        // Only people who keep Chat open a while do it, after a long random wait.
+        setTimeout(run, 3 * 60000 + Math.random() * 5 * 60000);
     }
 
     // ---------- AutoMod / anti-raid (runs the same way in everyone's browser) ----------
@@ -2043,6 +2044,15 @@
         }).catch(function() {
             if(blob) throw netErr();
             return fetch(SERVER + topic + '/publish?message=' + encodeURIComponent(body)).catch(function() { throw netErr(); });
+        }).catch(function(e) {
+            relayPause = Date.now() + 2 * 3600 * 1000;      // no re-posting while sending is refused
+            // Reading still works? Then ntfy.sh is refusing posts from this network: its daily
+            // message limit is shared by everyone on the same Wi-Fi (one internet address).
+            return fetch(SERVER + topic + '/json?poll=1&since=1s').then(function(r) {
+                if(!r.ok) throw e;
+                var l = new Error('ntfy.sh (the free chat server) has hit its daily message limit for this network. Everyone on the same Wi-Fi shares it, so it resets within a day. Chat still shows new messages.');
+                l.net = true; throw l;
+            }, function() { throw e; });
         }).then(function(r) {
             if(r.status === 429) throw new Error('Too many messages from this network. Wait a minute.');
             if(r.status === 413) throw new Error('That picture is too big.');
