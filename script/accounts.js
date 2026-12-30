@@ -327,6 +327,70 @@
         });
     }
 
+
+    // ---------- Premium and Nitro keys (one use each, kept on the account) ----------
+    // The owner (ADMIN_UIDS, also named in the database rules) makes keys in the Account app; they
+    // are stored at keys/<id>. A signed-in username account redeems one: the key is marked as used
+    // by that account and the perk is saved at perks/<uid>, so it works on any computer it signs
+    // into. The database rules make sure each key is used once and only by the account it names.
+    var ADMIN_UIDS = [];   // the owner's account id(s): filled in once the owner has a username account
+    var KEY_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var KEY_KIND = {premium: {p: 'p', pre: 'PREM', id: 'P', name: 'Nebula Premium'}, nitro: {p: 'n', pre: 'NITRO', id: 'N', name: 'Nebula Nitro'}};
+    // "PREM-ABCD-EFGH-JKLM" -> {id: "PABCDEFGHJKLM", perk: "premium"}; null if it is not one of these keys.
+    function keyId(code) {
+        var c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        var m = /^(PREM|NITRO)([A-Z0-9]{12})$/.exec(c);
+        if (!m) return null;
+        var perk = m[1] === 'PREM' ? 'premium' : 'nitro';
+        return {id: KEY_KIND[perk].id + m[2], perk: perk};
+    }
+    function keyCode(id) {
+        var perk = id.charAt(0) === 'P' ? 'premium' : 'nitro';
+        return KEY_KIND[perk].pre + '-' + id.slice(1).match(/.{4}/g).join('-');
+    }
+    function isAdmin(a) { return !!(a && a.cloud && ADMIN_UIDS.indexOf(a.cloud.uid) !== -1); }
+    function perksOf(a) { return (a && a.cloud && a.cloud.perks) || {}; }
+    // Fetch the signed-in account's perks and remember them (so they also work offline).
+    function loadPerks() {
+        var a = current();
+        if (!a || !a.cloud) return Promise.resolve({});
+        return fbToken(a).then(function (tok) { return dbCall('GET', '/perks/' + a.cloud.uid, undefined, tok); }).then(function (p) {
+            var got = {premium: !!(p && p.premium), nitro: !!(p && p.nitro)};
+            var r = reg(), a2 = byId(r, a.id);
+            if (a2 && a2.cloud && JSON.stringify(a2.cloud.perks || {}) !== JSON.stringify(got)) {
+                a2.cloud.perks = got; saveReg(r); perksChanged();
+            }
+            return got;
+        }).catch(function () { return perksOf(a); });
+    }
+    function perksChanged() {
+        try { document.dispatchEvent(new CustomEvent('nebula-premium')); } catch (e) {}
+        changed();
+    }
+    // Redeem a key on the signed-in account. Resolves to {ok, perk} or {ok: false, message}.
+    function redeemKey(code) {
+        var k = keyId(code), a = current();
+        if (!k) return Promise.resolve(fail('That is not a valid key.'));
+        if (!a || !a.cloud) return Promise.resolve(fail('Sign in with a username account first (Account app > Username), then use the key.'));
+        if (perksOf(a)[k.perk]) return Promise.resolve(fail('This account already has ' + KEY_KIND[k.perk].name + '.'));
+        var upd = {};
+        upd['keys/' + k.id + '/u'] = a.cloud.uid;
+        upd['keys/' + k.id + '/un'] = a.cloud.u;
+        upd['keys/' + k.id + '/ut'] = {'.sv': 'timestamp'};
+        upd['perks/' + a.cloud.uid + '/' + k.perk] = k.id;
+        return fbToken(a).then(function (tok) { return dbCall('PATCH', '/', upd, tok); }).then(function () {
+            return loadPerks().then(function () { return {ok: true, perk: k.perk}; });
+        }, function (e) {
+            if (/refused/.test(e.message)) return fail('That key is not valid, or it was already used.');
+            return fail(e.message);
+        });
+    }
+    function randomKeyBody() {
+        var u = new Uint8Array(12); crypto.getRandomValues(u);
+        var b = ''; for (var i = 0; i < 12; i++) b += KEY_ABC[u[i] % 32];
+        return b;
+    }
+
     // ---------- the sign-in panel on the lock screen ----------
     var panel = null, chosen = null, busy = false, fails = 0, waitUntil = 0;
     var realUnlock = window.unlockSystem;
@@ -506,7 +570,7 @@
         drawStartUser();
         try { localStorage.setItem('nebula_last_active', String(Date.now())); } catch (e) {}
         var a = current();
-        if (a && a.cloud) { startSync(); setTimeout(function () { cloudPush(false).catch(function () {}); }, 3000); }
+        if (a && a.cloud) { startSync(); setTimeout(function () { cloudPush(false).catch(function () {}); }, 3000); loadPerks(); }
         if (a && window.showNotification) setTimeout(function () { showNotification('Welcome back, ' + esc(a.name) + '!', 'You are signed in.', {app: 'Accounts', icon: 'fa-user'}); }, 700);
         if (a && !a.cloud && window.showNotification) setTimeout(function () { showNotification('Add a username', 'This account only works in this browser. Open the Account app and add a username to sign in on any computer.', {app: 'Accounts', icon: 'fa-at', time: 15000}); }, 2500);
         else if (a && a.hash && !a.rhash && !a.cloud && window.showNotification) setTimeout(function () { showNotification('Make a recovery code', 'Make one in the Account app, so you can reset a forgotten password.', {app: 'Accounts', icon: 'fa-key', time: 12000}); }, 2500);
@@ -838,6 +902,37 @@
                 });
             });
         },
+        // Premium and Nitro on this account: {premium, nitro, admin}.
+        perks: function () { var a = me().a, p = perksOf(a); return {premium: !!p.premium, nitro: !!p.nitro, admin: isAdmin(a), cloud: !!(a && a.cloud)}; },
+        redeemKey: function (arg) { return redeemKey(arg && arg.code); },
+        // Owner only (the database refuses everyone else): make, list and delete keys.
+        makeKey: function (arg) {
+            var a = me().a, kind = KEY_KIND[arg && arg.perk];
+            if (!isAdmin(a)) return Promise.resolve(fail('Only the owner can make keys.'));
+            if (!kind) return Promise.resolve(fail('Pick Premium or Nitro.'));
+            var id = kind.id + randomKeyBody(), note = String(arg.note || '').slice(0, 40);
+            var rec = {k: kind.p, m: {'.sv': 'timestamp'}}; if (note) rec.note = note;
+            return fbToken(a).then(function (tok) { return dbCall('PUT', '/keys/' + id, rec, tok); })
+                .then(function () { return {ok: true, code: keyCode(id)}; }, function (e) { return fail(e.message); });
+        },
+        listKeys: function () {
+            var a = me().a;
+            if (!isAdmin(a)) return Promise.resolve(fail('Only the owner can see keys.'));
+            return fbToken(a).then(function (tok) { return dbCall('GET', '/keys', undefined, tok); }).then(function (o) {
+                var list = Object.keys(o || {}).map(function (id) {
+                    var x = o[id] || {};
+                    return {code: keyCode(id), perk: x.k === 'p' ? 'premium' : 'nitro', made: +x.m || 0, note: x.note || '', used: !!x.u, by: x.un || '', usedAt: +x.ut || 0};
+                }).sort(function (p, q) { return q.made - p.made; });
+                return {ok: true, keys: list};
+            }, function (e) { return fail(e.message); });
+        },
+        deleteKey: function (arg) {
+            var a = me().a, k = keyId(arg && arg.code);
+            if (!isAdmin(a)) return Promise.resolve(fail('Only the owner can delete keys.'));
+            if (!k) return Promise.resolve(fail('That is not a key.'));
+            return fbToken(a).then(function (tok) { return dbCall('DELETE', '/keys/' + k.id, undefined, tok); })
+                .then(function () { return {ok: true}; }, function (e) { return fail(e.message); });
+        },
         // Save to the cloud now.
         syncNow: function () {
             var a = me().a; if (!a || !a.cloud) return Promise.resolve(fail('This account has no username.'));
@@ -875,7 +970,12 @@
         window.APP_BRIDGE.account = API;
         // Chat only gets the name, color and picture, can rename, and can open the Account app.
         window.APP_BRIDGE.chat = {
-            who: function () { var a = me().a; return a ? {name: a.name, color: a.color, pic: okPic(a.pic)} : null; },
+            who: function () { var a = me().a; return a ? {name: a.name, color: a.color, pic: okPic(a.pic), nitro: !!perksOf(a).nitro, cloud: !!a.cloud} : null; },
+            redeemNitro: function (arg) {
+                var k = keyId(arg && arg.code);
+                if (!k || k.perk !== 'nitro') return Promise.resolve(fail('That is not a Nitro key.'));
+                return redeemKey(arg.code);
+            },
             rename: API.rename,
             openAccount: function () { setTimeout(openAccountApp, 0); return {ok: true}; }
         };
@@ -896,7 +996,7 @@
     sessionStorage.removeItem('nebula_signed_in');
     document.addEventListener('DOMContentLoaded', function () {
         drawStartUser();
-        var ca = current(); if (ca && ca.cloud) startSync();
+        var ca = current(); if (ca && ca.cloud) { startSync(); setTimeout(loadPerks, 2000); }
         var r = reg();
         if (just && just === (r.active || 'guest')) { setTimeout(function () { realUnlock.apply(window); afterIn(); }, 400); return; }
         // Used within the lock time (or locking is off): go straight back to the desktop.

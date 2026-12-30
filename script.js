@@ -41,14 +41,12 @@ var _SYSTEM_PATHS = ["C:/Windows/System32/kernel32.dll", "/var/www/html/nebula-o
 // Free users get a few wallpapers and 30-second song previews.
 //
 // How a sale works: the buyer scans the QR code (Cash App $Jdvl23, $5), then sends the
-// payment screenshot on Discord, and you send them an unlock code. Cash App cannot tell
-// this page that a payment went through, so the code is what unlocks Premium.
+// payment screenshot and their username on Discord, and you send them a key. Cash App cannot
+// tell this page that a payment went through, so the key is what unlocks Premium.
 //
-// To make a new unlock code, pick a code (for example NEBULA-ABCD-1234) and run:
-//   node -e "console.log(require('crypto').createHash('sha256').update('NEBULA-ABCD-1234').digest('hex'))"
-// then add the printed hash to PREMIUM_CODE_HASHES below. Only the hash is stored here,
-// so the codes themselves are not readable in the page source.
-// Note: everything runs in the browser, so someone who edits the page can get around it.
+// Keys are made by the owner in the Account app (Keys card). Each key works once and unlocks
+// Premium on the username account that uses it (see script/accounts.js).
+// Older shared codes: browsers that already used one keep Premium; they can't be used again.
 var PREMIUM_CODE_HASHES = [
     'cf1f7d55a41e5e8736e09e9eb329cbbf9238b80d11d0f2ad4ec6201848ed9f94'
 ];
@@ -76,27 +74,26 @@ var NebulaPremium = (function() {
 
     function isPremium() {
         try {
+            // A Premium key redeemed on the signed-in account (works on any computer)...
+            if(window.NebulaAccounts && NebulaAccounts.perks && NebulaAccounts.perks().premium) return true;
+            // ...or an older unlock code used in this browser.
             var v = JSON.parse(localStorage.getItem(KEY) || 'null');
             return !!(v && PREMIUM_CODE_HASHES.indexOf(v.h) !== -1);
         } catch(e) { return false; }
     }
 
-    function sha256(text) {
-        if(!window.crypto || !crypto.subtle) return Promise.reject(new Error('no crypto'));
-        return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function(buf) {
-            return Array.from(new Uint8Array(buf)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
-        });
-    }
-
+    // Resolves to true, false (not valid) or a message to show.
     function redeem(code) {
         code = String(code || '').trim().toUpperCase();
         if(!code) return Promise.resolve(false);
-        return sha256(code).then(function(h) {
-            if(PREMIUM_CODE_HASHES.indexOf(h) === -1) return false;
-            localStorage.setItem(KEY, JSON.stringify({h: h, t: Date.now()}));
-            document.dispatchEvent(new CustomEvent('nebula-premium'));
-            return true;
-        });
+        // New one-use keys: PREM-XXXX-XXXX-XXXX, kept on the account.
+        if(/^PREM/.test(code.replace(/[^A-Z0-9]/g, ''))) {
+            if(!window.NebulaAccounts || !NebulaAccounts.redeemKey) return Promise.resolve('Sign in first, then use the key.');
+            return NebulaAccounts.redeemKey({code: code}).then(function(r) { return r && r.ok ? true : (r && r.message) || false; });
+        }
+        // Older shared codes still work where they were already used (see isPremium), but can't be
+        // used again: every new buyer gets their own one-use key.
+        return Promise.resolve(false);
     }
 
     var box = null;
@@ -114,11 +111,11 @@ var NebulaPremium = (function() {
                     '<ol class="pw-steps">' +
                         '<li>Scan the QR code with your phone camera, or <a href="' + PREMIUM_PAY_URL + '" target="_blank" rel="noopener">open Cash App</a>.</li>' +
                         '<li>Send <b>' + PREMIUM_PRICE + '</b> to <b>' + PREMIUM_CASHTAG + '</b>.</li>' +
-                        '<li>Send your payment screenshot on <a href="' + PREMIUM_DISCORD + '" target="_blank" rel="noopener">Discord</a> to get your unlock code.</li>' +
-                        '<li>Type the code below.</li>' +
+                        '<li>Send your payment screenshot and your Nebula username on <a href="' + PREMIUM_DISCORD + '" target="_blank" rel="noopener">Discord</a> to get your key.</li>' +
+                        '<li>Type the key below. It unlocks Premium on your account, on any computer.</li>' +
                     '</ol>' +
                 '</div>' +
-                '<form class="pw-form"><input id="pw-code" type="text" placeholder="NEBULA-XXXX-XXXX" autocomplete="off" spellcheck="false" aria-label="Unlock code"><button type="submit">Unlock</button></form>' +
+                '<form class="pw-form"><input id="pw-code" type="text" placeholder="PREM-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" aria-label="Unlock key"><button type="submit">Unlock</button></form>' +
                 '<div class="pw-msg" id="pw-msg" aria-live="polite"></div>' +
             '</div>';
         document.body.appendChild(box);
@@ -130,7 +127,7 @@ var NebulaPremium = (function() {
             msg.className = 'pw-msg';
             msg.textContent = 'Checking...';
             redeem(document.getElementById('pw-code').value).then(function(ok) {
-                if(ok) {
+                if(ok === true) {
                     msg.classList.add('ok');
                     msg.textContent = 'Premium unlocked. Enjoy!';
                     var then = box._then;
@@ -138,7 +135,7 @@ var NebulaPremium = (function() {
                     setTimeout(function() { hide(); if(then) then(); }, 900);
                 } else {
                     msg.classList.add('bad');
-                    msg.textContent = 'That code is not valid.';
+                    msg.textContent = typeof ok === 'string' ? ok : 'That code is not valid.';
                 }
             }).catch(function() {
                 msg.classList.add('bad');

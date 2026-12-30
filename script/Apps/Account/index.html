@@ -50,6 +50,16 @@
     .sw { width: 28px; height: 28px; border-radius: 50%; padding: 0; border: 2px solid transparent; outline: none; }
     .sw.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
     .pfp.drag .av { box-shadow: 0 0 0 3px var(--accent); }
+    .keys { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+    .key { display: flex; align-items: center; gap: 10px; background: #0f0f14; border: 1px solid #2a2a33; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+    .key code { font-family: Consolas, "Courier New", monospace; font-size: 13px; user-select: all; }
+    .key .kind { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #2a2a33; }
+    .key .kind.p { background: rgba(0,214,50,.18); color: #3be36a; }
+    .key .kind.n { background: rgba(124,92,255,.22); color: #b9a8ff; }
+    .key .who { flex: 1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .key .who.used { color: var(--text); }
+    .key button { padding: 5px 10px; font-size: 12px; }
+    select { background: #0f0f14; border: 1px solid #33333d; color: var(--text); padding: 10px 12px; border-radius: 8px; font: inherit; font-size: 14px; }
     #out { text-align: center; color: var(--muted); padding: 60px 20px; }
 </style>
 </head>
@@ -103,6 +113,23 @@
         <div class="row"><button class="ghost" id="newCode">Make a new recovery code</button></div>
         <div id="codeBox"></div>
         <div class="msg" id="mCode"></div>
+    </div>
+
+    <div class="card" id="perkcard">
+        <h2>Premium &amp; Nitro <span class="st" id="stPerk"></span></h2>
+        <p class="help" id="perkHelp"></p>
+        <div class="row" id="perkRow"><input type="text" id="perkKey" placeholder="PREM-XXXX-XXXX-XXXX or NITRO-XXXX-XXXX-XXXX" maxlength="24" autocomplete="off" spellcheck="false"><button id="perkGo">Use key</button></div>
+        <div class="msg" id="mPerk"></div>
+    </div>
+
+    <div class="card hidden" id="keycard">
+        <h2>Keys <span class="st on">Owner</span></h2>
+        <p class="help">Make a key for each buyer. A key works once: it unlocks Premium or Nitro on the username account that uses it, on any computer. Only you can see this.</p>
+        <div class="row"><select id="kKind"><option value="premium">Nebula Premium</option><option value="nitro">Nebula Nitro</option></select><input type="text" id="kNote" placeholder="Note (who it's for, optional)" maxlength="40"><button id="kMake">Make key</button></div>
+        <div id="kOut"></div>
+        <div class="msg" id="mKey"></div>
+        <div class="row"><b style="font-size:14px">All keys</b><span class="msg" id="kCount" style="flex:1"></span><button class="ghost" id="kRefresh">Refresh</button></div>
+        <div class="keys" id="kList"></div>
     </div>
 
     <div class="card" id="cloudcard">
@@ -187,6 +214,7 @@
             $('stCloud').className = 'st' + (i.user ? ' on' : '');
             $('cloudOn').classList.toggle('hidden', !i.user);
             $('cloudOff').classList.toggle('hidden', !!i.user);
+            drawPerks();
             if(i.user) {
                 $('cUser').textContent = i.user;
                 $('cSync').textContent = i.syncT ? 'Last saved ' + new Date(i.syncT).toLocaleString() + '.' : '';
@@ -279,6 +307,83 @@
         var b = this; busy(b, true); say('mCode', 'Making a code…');
         call('newCode', { old: old() }).then(function(r) { busy(b, false); if(res('mCode')(r)) { showCode(r.code); return draw(); } }).catch(function(e) { busy(b, false); err('mCode')(e); });
     };
+
+    // ---- Premium & Nitro ----
+    function drawPerks() {
+        return call('perks').then(function(p) {
+            if(!p) return;
+            var have = [p.premium && 'Premium', p.nitro && 'Nitro'].filter(Boolean);
+            $('stPerk').textContent = have.length ? have.join(' + ') : 'None';
+            $('stPerk').className = 'st' + (have.length ? ' on' : '');
+            $('perkHelp').textContent = !p.cloud ? 'Keys are kept on username accounts. Add a username below first, then use your key here.'
+                : (p.premium && p.nitro) ? 'You have Nebula Premium and Nebula Nitro on this account, on any computer you sign into. Thanks!'
+                : 'Got a key? Type it here. It unlocks ' + (p.premium ? 'Nitro' : p.nitro ? 'Premium' : 'Premium or Nitro') + ' on this account, on any computer.';
+            $('perkRow').classList.toggle('hidden', !p.cloud || (p.premium && p.nitro));
+            $('keycard').classList.toggle('hidden', !p.admin);
+            if(p.admin && !drawPerks.listed) { drawPerks.listed = true; listKeys(); }
+        });
+    }
+    $('perkGo').onclick = function() {
+        var b = this, k = $('perkKey').value.trim();
+        if(!k) return say('mPerk', 'Type your key.', 'bad');
+        busy(b, true); say('mPerk', 'Checking…');
+        call('redeemKey', { code: k }).then(function(r) {
+            busy(b, false);
+            if(!res('mPerk')(r)) return;
+            $('perkKey').value = '';
+            say('mPerk', (r.perk === 'nitro' ? 'Nebula Nitro' : 'Nebula Premium') + ' is now on your account. Enjoy!', 'good');
+            return drawPerks();
+        }).catch(function(e) { busy(b, false); err('mPerk')(e); });
+    };
+    $('perkKey').onkeydown = function(e) { if(e.key === 'Enter') $('perkGo').click(); };
+
+    // ---- Keys (owner only) ----
+    function copyBtn(b, text) {
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function() { b.textContent = 'Copied!'; setTimeout(function() { b.textContent = 'Copy'; }, 1500); }, function() { b.textContent = 'Select it'; });
+    }
+    function listKeys() {
+        $('kCount').textContent = 'Loading…';
+        return call('listKeys').then(function(r) {
+            if(!r || r.ok === false) { $('kCount').textContent = (r && r.message) || 'Could not load keys.'; return; }
+            var unused = r.keys.filter(function(k) { return !k.used; }).length;
+            $('kCount').textContent = r.keys.length + ' made, ' + unused + ' not used yet';
+            var box = $('kList'); box.innerHTML = '';
+            r.keys.forEach(function(k) {
+                var row = document.createElement('div'); row.className = 'key';
+                row.innerHTML = '<span class="kind ' + (k.perk === 'nitro' ? 'n' : 'p') + '"></span><code></code><span class="who"></span>';
+                row.querySelector('.kind').textContent = k.perk === 'nitro' ? 'Nitro' : 'Premium';
+                row.querySelector('code').textContent = k.code;
+                var who = row.querySelector('.who');
+                who.textContent = (k.used ? 'Used by @' + (k.by || '?') + (k.usedAt ? ' · ' + new Date(k.usedAt).toLocaleDateString() : '') : 'Not used') + (k.note ? ' · ' + k.note : '');
+                who.classList.toggle('used', k.used);
+                if(!k.used) {
+                    var c = document.createElement('button'); c.className = 'ghost'; c.textContent = 'Copy';
+                    c.onclick = function() { copyBtn(c, k.code); };
+                    var d = document.createElement('button'); d.className = 'danger'; d.textContent = 'Delete';
+                    d.onclick = function() {
+                        if(!confirm('Delete ' + k.code + '? It will stop working.')) return;
+                        call('deleteKey', { code: k.code }).then(function(x) { if(res('mKey', 'Deleted.')(x)) listKeys(); });
+                    };
+                    row.appendChild(c); row.appendChild(d);
+                }
+                box.appendChild(row);
+            });
+        }).catch(function(e) { $('kCount').textContent = e.message; });
+    }
+    $('kMake').onclick = function() {
+        var b = this; busy(b, true); say('mKey', 'Making…');
+        call('makeKey', { perk: $('kKind').value, note: $('kNote').value.trim() }).then(function(r) {
+            busy(b, false);
+            if(!res('mKey')(r)) return;
+            $('kNote').value = '';
+            $('kOut').innerHTML = '<div class="code"><code></code><button class="ghost" id="kCopy">Copy</button></div>';
+            $('kOut').querySelector('code').textContent = r.code;
+            $('kCopy').onclick = function() { copyBtn(this, r.code); };
+            say('mKey', 'Send this key to the buyer. It works once.', 'good');
+            listKeys();
+        }).catch(function(e) { busy(b, false); err('mKey')(e); });
+    };
+    $('kRefresh').onclick = listKeys;
 
     $('goCloud').onclick = function() {
         var u = $('cu').value.trim().toLowerCase(), p = $('cp1').value, b = this;

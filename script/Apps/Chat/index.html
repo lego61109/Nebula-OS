@@ -801,12 +801,8 @@
     function decrypt(key, bytes) { bytes = new Uint8Array(bytes); return crypto.subtle.decrypt({name: 'AES-GCM', iv: bytes.slice(0, 12)}, key, bytes.slice(12)); }
     function inboxOf(dk) { return sha('inbox:' + dk).then(function(h) { return PREFIX + 'inbox-' + h.slice(0, 32); }); }
 
-    // Nitro codes the main server's owner makes in Server Settings > Keys. They are signed with
-    // the owner key, so new codes work without changing this file.
-    function makeNitroCode() {
-        var n = b64u(crypto.getRandomValues(new Uint8Array(6)));
-        return crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, ident.sign, new TextEncoder().encode('nebula-nitro:' + n)).then(function(s) { return 'NITRO-' + n + '-' + b64u(s); });
-    }
+    // Older Nitro codes signed with the owner key: browsers that already used one keep Nitro.
+    // New Nitro keys are made in the Account app and kept on the Nebula account.
     function checkNitroCode(code) {
         var m = /^NITRO-([A-Za-z0-9_-]{8})-([A-Za-z0-9_-]{86})$/.exec(String(code || '').trim());
         if(!m) return Promise.resolve(false);
@@ -2709,7 +2705,7 @@
                     var r = roleList().filter(function(x) { return x.id === k.r; })[0];
                     return '<div class="keyrow">' + (mine[k.h] ? '<code>' + esc(mine[k.h]) + '</code>' : '<code>(made on another device)</code>') + '<span>' + esc(r ? r.name : 'deleted role') + ' &middot; used ' + (k.n || 0) + '/' + (k.u || 1) + '</span><button class="btn alt sm" data-revoke="' + i + '">Revoke</button></div>';
                 }).join('') : '<div class="note">No keys yet.</div>') +
-                (cur.srv.main ? '<h4>Nebula Nitro codes</h4><div class="note">Nitro codes signed with your owner key. Anyone can redeem one in User Settings &rarr; Nebula Nitro. Each code can be reused, so give each buyer their own.</div><div class="row" style="max-width:260px"><button class="btn" id="k-nitro">Make a Nitro code</button></div><div id="k-nout"></div>' : '');
+                (cur.srv.main ? '<h4>Nebula Nitro keys</h4><div class="note">Nitro keys are now made in the <b>Account</b> app (Keys card). Each key works once and stays on the buyer\'s account.</div>' : '');
         } else if(spage === 'invites') {
             h = '<h1>Invites</h1><div class="note">Anyone with this code can join and read this server\'s channels.</div><div class="code" style="margin-top:12px"><input type="text" readonly id="ss-inv" value="' + esc(inviteOf(cur.srv)) + '"><button class="btn" id="ss-copy">Copy</button></div>';
         }
@@ -2832,7 +2828,6 @@
                 var kd = JSON.parse(JSON.stringify(cfg.keys.d)); kd.list.splice(+el.dataset.revoke, 1);
                 publishDoc('keys', kd).then(function() { renderServerSettings(); toast('Key revoked'); }).catch(function() {});
             }; });
-            if($('k-nitro')) $('k-nitro').onclick = function() { makeNitroCode().then(function(c) { showCode('k-nout', c); }); };
         }
         if(spage === 'invites') $('ss-copy').onclick = function() { var i = $('ss-inv'); i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function() { toast('Copied'); }, function() { document.execCommand('copy'); toast('Copied'); }); };
     }
@@ -2852,13 +2847,13 @@
     // ---------- Nebula account: Chat uses its name, color and picture ----------
     var acct = null, acctPending = {}, acctSeq = 0, blobSending = false, avBlocked = false, avSent = load('cord3_avsent', {});
     function myColor() { return profile.color || (acct && isColor(acct.color) ? acct.color : ''); }
-    function osCall(method, arg) {
+    function osCall(method, arg, wait) {
         return new Promise(function(ok) {
             if(window.parent === window) return ok(null);
             var id = 'a' + (++acctSeq);
             acctPending[id] = ok;
             window.parent.postMessage({nebula: 'call', api: 'chat', method: method, arg: arg, id: id}, '*');
-            setTimeout(function() { if(acctPending[id]) { delete acctPending[id]; ok(null); } }, 2500);
+            setTimeout(function() { if(acctPending[id]) { delete acctPending[id]; ok(null); } }, wait || 2500);
         });
     }
     window.addEventListener('message', function(e) {
@@ -2888,7 +2883,9 @@
             var picKey = w.pic ? w.pic.length + w.pic.slice(-32) : '';
             var reuse = acct && acct.picKey === picKey ? Promise.resolve(acct.av) : miniPic(w.pic);
             return reuse.then(function(av) {
-                acct = {name: w.name, color: w.color, av: av, picKey: picKey};
+                acct = {name: w.name, color: w.color, av: av, picKey: picKey, cloud: !!w.cloud};
+                // Nitro from a key redeemed on the Nebula account (works on any computer).
+                if(w.nitro && !nitro) { nitro = true; setHeader(); }
                 var n = clean(w.name.trim().slice(0, 20));
                 if(n && n !== me) { me = n; localStorage.setItem('cord_name', me); }
                 if($('namebox').classList.contains('open') && me) $('namebox').classList.remove('open');
@@ -2996,8 +2993,8 @@
                 (nitro ? '<div class="have"><b>&#10024; You have Nebula Nitro.</b> Thanks for supporting Nebula! Pick a name style in <a href="#" id="s-goprof" style="color:#8ab4ff">Profile</a>.</div>' :
                 '<div class="buy"><a class="qr" href="' + NITRO_PAY_URL + '" target="_blank" rel="noopener"><img src="' + NITRO_QR + '" alt="QR code to pay ' + NITRO_PRICE + ' to ' + NITRO_CASHTAG + ' on Cash App"></a>' +
                     '<ol><li>Scan the QR code with your phone, or <a href="' + NITRO_PAY_URL + '" target="_blank" rel="noopener">open Cash App</a>.</li><li>Send <b>' + NITRO_PRICE + '</b> to <b>' + NITRO_CASHTAG + '</b> with the note <b>Nitro</b>.</li>' +
-                    '<li>Send your payment screenshot on <a href="' + NITRO_DISCORD + '" target="_blank" rel="noopener">Discord</a> to get your Nitro code.</li><li>Type the code below.</li></ol></div>' +
-                '<h4>Nitro code</h4><div class="code"><input type="text" id="s-code" placeholder="NITRO-XXXX-XXXX" autocomplete="off" spellcheck="false" ><button class="btn" id="s-redeem">Redeem</button></div><div class="err" id="s-codeerr"></div>');
+                    '<li>Send your payment screenshot on <a href="' + NITRO_DISCORD + '" target="_blank" rel="noopener">Discord</a> with your Nebula username to get your Nitro key.</li><li>Type the key below. Nitro stays on your account, on any computer.</li></ol></div>' +
+                '<h4>Nitro key</h4><div class="code"><input type="text" id="s-code" placeholder="NITRO-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" ><button class="btn" id="s-redeem">Redeem</button></div><div class="err" id="s-codeerr"></div>');
         }
         box.innerHTML = h;
         if(page === 'account') {
@@ -3053,13 +3050,15 @@
         if(page === 'nitro') {
             if(nitro) $('s-goprof').onclick = function(e) { e.preventDefault(); page = 'profile'; renderSettings(); };
             else {
+                // One-use Nitro keys (NITRO-XXXX-XXXX-XXXX) are kept on the Nebula account.
                 var redeem = function() {
-                    var raw = $('s-code').value.trim(), code = raw.toUpperCase();
-                    if(!code) return;
-                    Promise.all([sha(code), checkNitroCode(raw)]).then(function(r) {
-                        var hh = r[0];
-                        if(NITRO_CODE_HASHES.indexOf(hh) === -1 && !r[1]) { $('s-codeerr').textContent = 'That code is not valid.'; return; }
-                        save('cord_nitro', r[1] ? {code: raw, t: Date.now()} : {h: hh, t: Date.now()});
+                    var raw = $('s-code').value.trim();
+                    if(!raw) return;
+                    if(!/^NITRO[A-Z0-9]{12}$/.test(raw.toUpperCase().replace(/[^A-Z0-9]/g, ''))) { $('s-codeerr').textContent = 'That key is not valid. Nitro keys look like NITRO-XXXX-XXXX-XXXX.'; return; }
+                    $('s-codeerr').textContent = 'Checking...';
+                    osCall('redeemNitro', {code: raw}, 15000).then(function(r) {
+                        if(!r) { $('s-codeerr').textContent = 'Nebula-OS did not answer. Try again.'; return; }
+                        if(r.ok === false || r.error) { $('s-codeerr').textContent = r.message || r.error; return; }
                         nitro = true; showMe(); setHeader(); renderSettings(); toast('Welcome to Nebula Nitro!');
                     });
                 };
