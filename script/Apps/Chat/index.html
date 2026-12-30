@@ -1273,9 +1273,10 @@
         if(!me) { askName(); return; }
         var mine = myTickets().filter(function(t) { return t.uid === myId; })[0];
         if(mine) { openChannel(mine.ch); return; }
+        if(myId === ownerUid) { toast('You are the owner, so you get the tickets. When someone opens one, it shows up under Tickets in your channel list.'); return; }
         var to = staffDks(); delete to[myId];
         var staff = Object.keys(to).slice(0, 20);
-        if(!staff.length) { toast('No staff can get tickets yet. The owner needs to send a message first.'); return; }
+        if(!staff.length) { toast(cfgBusy ? 'The server is still loading. Try again in a few seconds.' : 'No staff can get tickets yet. The owner needs to send a message first.'); return; }
         to[myId] = ident.dk; staff.push(myId);
         var K = crypto.getRandomValues(new Uint8Array(32)), id = rid() + rid(), w = {}, gen = loadGen;
         Promise.all(staff.map(function(u) { return dmCrypto(to[u]).then(function(c) { return encrypt(c.key, K); }).then(function(ct) { w[u] = b64u(ct); }).catch(function() {}); }))
