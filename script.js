@@ -445,7 +445,14 @@ if(!sysConfig.wallpaperFix1) {
     sysConfig.wallpaperFix1 = true;
     localStorage.setItem('nebula_sys_config', JSON.stringify(sysConfig));
 }
-if(sysConfig.idleLock === undefined) sysConfig.idleLock = false; 
+// Lock screen: only after being away a while (10 minutes unless changed in Settings), never while
+// Movies or YouTube is open. One-time move to the new setting: on, and at least 10 minutes.
+if(!sysConfig.lockFix1) {
+    sysConfig.idleLock = true;
+    if(!(parseInt(sysConfig.idleMins, 10) >= 10)) sysConfig.idleMins = '10';
+    sysConfig.lockFix1 = true;
+    localStorage.setItem('nebula_sys_config', JSON.stringify(sysConfig));
+}
 if(sysConfig.redirectConfirm === undefined) sysConfig.redirectConfirm = false; 
 if(!sysConfig.panicKey) sysConfig.panicKey = '`';
 // Default desktop wallpaper: "Minecraft Candy Cane Christmas Window" (online, from the Wallpapers app).
@@ -887,27 +894,53 @@ function updateClock() {
 }
 setInterval(updateClock, 1000);
 
-var idleTime = 0;
-function resetIdle() { idleTime = 0; }
-document.addEventListener('mousemove', resetIdle);
-document.addEventListener('keypress', resetIdle);
-
-setInterval(function() {
-    idleTime++;
-    let scr = document.getElementById('lock-screen');
-    if(sysConfig.idleLock && idleTime >= (parseInt(sysConfig.idleMins, 10) || 3) * 60 && !scr.classList.contains('active')) {
-        if(isMediaPlaying) {
-            idleTime = 0; 
-        } else {
-            isDesktopActive = false;
-            scr.classList.remove('slide-up');
-            scr.classList.add('active');
-            document.getElementById('bg-video').pause();
-            let lv = document.getElementById('lock-video');
-            if(lv.style.display !== 'none') lv.play().catch(function(e){});
-        }
+// ---------- locking when away ----------
+// The last time anyone used Nebula is kept in localStorage too, so reloading within the lock time
+// goes straight back to the desktop (see script/accounts.js).
+var lastActive = Date.now(), lastActiveSaved = 0;
+function lockMs() { return sysConfig.idleLock === false ? 0 : (parseInt(sysConfig.idleMins, 10) || 10) * 60000; }
+window.nebulaLockMs = lockMs;
+function resetIdle() {
+    lastActive = Date.now();
+    if(isDesktopActive && lastActive - lastActiveSaved > 15000) {
+        lastActiveSaved = lastActive;
+        try { localStorage.setItem('nebula_last_active', String(lastActive)); } catch(e) {}
     }
-}, 1000);
+}
+['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart'].forEach(function(t) { document.addEventListener(t, resetIdle, {passive: true, capture: true}); });
+// Activity inside app windows counts too (where the browser lets us see it).
+setInterval(function() {
+    nebulaWindows().forEach(function(w) {
+        try {
+            if(w === window || w.__nebIdleHooked) return;
+            w.__nebIdleHooked = true;
+            ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart'].forEach(function(t) { w.addEventListener(t, resetIdle, {passive: true, capture: true}); });
+        } catch(e) {}
+    });
+}, 2000);
+// Movies and YouTube never lock while their window is open (and not minimized).
+var NO_LOCK_APPS = ['nebula', 'youtube'];
+function watchingVideo() {
+    return NO_LOCK_APPS.some(function(id) {
+        var w = document.getElementById('win-' + id);
+        return w && w.classList.contains('active') && !w.classList.contains('minimized');
+    });
+}
+setInterval(function() {
+    let scr = document.getElementById('lock-screen');
+    let ms = lockMs();
+    if(!ms || scr.classList.contains('active') || !isDesktopActive) return;
+    if(isMediaPlaying || watchingVideo()) { resetIdle(); return; }
+    if(Date.now() - lastActive >= ms) {
+        try { localStorage.setItem('nebula_last_active', '0'); } catch(e) {}
+        isDesktopActive = false;
+        scr.classList.remove('slide-up');
+        scr.classList.add('active');
+        document.getElementById('bg-video').pause();
+        let lv = document.getElementById('lock-video');
+        if(lv.style.display !== 'none') lv.play().catch(function(e){});
+    }
+}, 5000);
 
 window.launchLastPlayed = function() { toggleApp('files'); };
 window.resumeSpotify = function() { toggleApp('term'); };
@@ -1101,13 +1134,9 @@ function openWindow(id) {
                         <label class="switch"><input type="checkbox" id="chk-bg" onchange="window.parent.updateSysSetting('optBg',this.checked)"><span class="slider"></span></label>
                     </div>
                     <div class="setting-card">
-                        <div class="setting-text"><b>Idle Lock Screen</b><small>Locks system when you are away</small></div>
-                        <label class="switch"><input type="checkbox" id="chk-idle" onchange="window.parent.updateSysSetting('idleLock',this.checked)"><span class="slider"></span></label>
-                    </div>
-                    <div class="setting-card">
-                        <div class="setting-text"><b>Lock After</b><small>How long you can be away before it locks</small></div>
-                        <select id="sel-idle" onchange="window.parent.updateSysSetting('idleMins',this.value)">
-                            <option value="1">1 minute</option><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option>
+                        <div class="setting-text"><b>Lock Screen</b><small>Locks after you are away this long. Never while Movies or YouTube is open.</small></div>
+                        <select id="sel-idle" onchange="window.parent.updateSysSetting('idleLock',this.value!=='never'); if(this.value!=='never') window.parent.updateSysSetting('idleMins',this.value)">
+                            <option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="never">Never</option>
                         </select>
                     </div>
                     <div class="setting-card">
@@ -1139,7 +1168,6 @@ function openWindow(id) {
                     <script>
                         var prefs = window.parent.sysConfig;
                         document.getElementById('chk-bg').checked = prefs.optBg;
-                        document.getElementById('chk-idle').checked = prefs.idleLock;
                         document.getElementById('chk-redir').checked = prefs.redirectConfirm;
                         document.getElementById('cloak-select').value = prefs.cloak || 'none';
                         document.getElementById('panic-input').value = prefs.panicKey;
@@ -1151,7 +1179,7 @@ function openWindow(id) {
                         document.getElementById('chk-fps').checked = !prefs.hideFps;
                         document.getElementById('chk-dnd').checked = !!prefs.dnd;
                         document.getElementById('chk-bat').checked = prefs.batAlerts !== false;
-                        document.getElementById('sel-idle').value = prefs.idleMins || '3';
+                        document.getElementById('sel-idle').value = prefs.idleLock === false ? 'never' : (prefs.idleMins || '10');
                         document.getElementById('panic-url').value = prefs.panicUrl || '';
                         document.getElementById('chk-pad').checked = prefs.padOff !== true;
                         document.getElementById('sel-padspeed').value = prefs.padSpeed || '1';

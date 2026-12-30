@@ -504,6 +504,7 @@
 
     function afterIn() {
         drawStartUser();
+        try { localStorage.setItem('nebula_last_active', String(Date.now())); } catch (e) {}
         var a = current();
         if (a && a.cloud) { startSync(); setTimeout(function () { cloudPush(false).catch(function () {}); }, 3000); }
         if (a && window.showNotification) setTimeout(function () { showNotification('Welcome back, ' + esc(a.name) + '!', 'You are signed in.', {app: 'Accounts', icon: 'fa-user'}); }, 700);
@@ -678,6 +679,7 @@
 
     window.nebulaLock = function () {
         closePower(); closeStart();
+        try { localStorage.setItem('nebula_last_active', '0'); } catch (e) {}   // reloading must not skip the lock
         var scr = document.getElementById('lock-screen');
         scr.classList.remove('slide-up');
         if (window.showLockScreen) showLockScreen(); else scr.classList.add('active');
@@ -896,7 +898,10 @@
         drawStartUser();
         var ca = current(); if (ca && ca.cloud) startSync();
         var r = reg();
-        if (just && just === (r.active || 'guest')) setTimeout(function () { realUnlock.apply(window); afterIn(); }, 400);
+        if (just && just === (r.active || 'guest')) { setTimeout(function () { realUnlock.apply(window); afterIn(); }, 400); return; }
+        // Used within the lock time (or locking is off): go straight back to the desktop.
+        var last = +localStorage.getItem('nebula_last_active') || 0, ms = window.nebulaLockMs ? nebulaLockMs() : 600000;
+        if (r.active && byId(r, r.active) && last && (!ms || Date.now() - last < ms)) setTimeout(function () { realUnlock.apply(window); afterIn(); }, 400);
     });
     if (document.readyState !== 'loading') drawStartUser();
 })();
