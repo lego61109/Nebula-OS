@@ -116,16 +116,16 @@
     </div>
 
     <div class="card" id="perkcard">
-        <h2>Premium &amp; Nitro <span class="st" id="stPerk"></span></h2>
+        <h2>Nebula Nitro <span class="st" id="stPerk"></span></h2>
         <p class="help" id="perkHelp"></p>
-        <div class="row" id="perkRow"><input type="text" id="perkKey" placeholder="PREM-XXXX-XXXX-XXXX or NITRO-XXXX-XXXX-XXXX" maxlength="24" autocomplete="off" spellcheck="false"><button id="perkGo">Use key</button></div>
+        <div class="row" id="perkRow"><input type="text" id="perkKey" placeholder="NITRO-XXXX-XXXX-XXXX" maxlength="24" autocomplete="off" spellcheck="false"><button id="perkGo">Use key</button></div>
         <div class="msg" id="mPerk"></div>
     </div>
 
     <div class="card hidden" id="keycard">
         <h2>Keys <span class="st on">Owner</span></h2>
-        <p class="help">Make a key for each buyer. A key works once: it unlocks Premium or Nitro on the username account that uses it, on any computer. Only you can see this.</p>
-        <div class="row"><select id="kKind"><option value="premium">Nebula Premium</option><option value="nitro">Nebula Nitro</option></select><input type="text" id="kNote" placeholder="Note (who it's for, optional)" maxlength="40"><button id="kMake">Make key</button></div>
+        <p class="help">Make a key for each buyer. A Nitro key works once: it unlocks Nitro in Chat on the username account that uses it, on any computer. Only you can see this.</p>
+        <div class="row"><select id="kKind" hidden><option value="nitro">Nebula Nitro</option></select><input type="text" id="kNote" placeholder="Note (who it's for, optional)" maxlength="40"><button id="kMake">Make key</button></div>
         <div id="kOut"></div>
         <div class="msg" id="mKey"></div>
         <div class="row"><b style="font-size:14px">All keys</b><span class="msg" id="kCount" style="flex:1"></span><button class="ghost" id="kRefresh">Refresh</button></div>
@@ -308,17 +308,16 @@
         call('newCode', { old: old() }).then(function(r) { busy(b, false); if(res('mCode')(r)) { showCode(r.code); return draw(); } }).catch(function(e) { busy(b, false); err('mCode')(e); });
     };
 
-    // ---- Premium & Nitro ----
+    // ---- Nebula Nitro ----
     function drawPerks() {
         return call('perks').then(function(p) {
             if(!p) return;
-            var have = [p.premium && 'Premium', p.nitro && 'Nitro'].filter(Boolean);
-            $('stPerk').textContent = have.length ? have.join(' + ') : 'None';
-            $('stPerk').className = 'st' + (have.length ? ' on' : '');
+            $('stPerk').textContent = p.nitro ? 'On' : 'Off';
+            $('stPerk').className = 'st' + (p.nitro ? ' on' : '');
             $('perkHelp').textContent = !p.cloud ? 'Keys are kept on username accounts. Add a username below first, then use your key here.'
-                : (p.premium && p.nitro) ? 'You have Nebula Premium and Nebula Nitro on this account, on any computer you sign into. Thanks!'
-                : 'Got a key? Type it here. It unlocks ' + (p.premium ? 'Nitro' : p.nitro ? 'Premium' : 'Premium or Nitro') + ' on this account, on any computer.';
-            $('perkRow').classList.toggle('hidden', !p.cloud || (p.premium && p.nitro));
+                : p.nitro ? 'You have Nebula Nitro in Chat on this account, on any computer you sign into. Thanks!'
+                : 'Got a Nitro key? Type it here. It unlocks Nitro in Chat on this account, on any computer.';
+            $('perkRow').classList.toggle('hidden', !p.cloud || p.nitro);
             $('keycard').classList.toggle('hidden', !p.admin);
             if(p.admin && !drawPerks.listed) { drawPerks.listed = true; listKeys(); }
         });
@@ -331,7 +330,7 @@
             busy(b, false);
             if(!res('mPerk')(r)) return;
             $('perkKey').value = '';
-            say('mPerk', (r.perk === 'nitro' ? 'Nebula Nitro' : 'Nebula Premium') + ' is now on your account. Enjoy!', 'good');
+            say('mPerk', 'Nebula Nitro is now on your account. Enjoy!', 'good');
             return drawPerks();
         }).catch(function(e) { busy(b, false); err('mPerk')(e); });
     };

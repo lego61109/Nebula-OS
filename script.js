@@ -34,149 +34,17 @@ var _SYSTEM_PATHS = ["C:/Windows/System32/kernel32.dll", "/var/www/html/nebula-o
 })();
 
 
-// ---------- Nebula Premium ($5 one-time) ----------
-// Kept inside script.js (not its own file) so a cached index.html can never load this
-// script without it.
-// YouTube, Nebula AI, every wallpaper and full-length music need Premium.
-// Free users get a few wallpapers and 30-second song previews.
-//
-// How a sale works: the buyer scans the QR code (Cash App $Jdvl23, $5), then opens a support
-// ticket in Chat (#support) with the payment screenshot and their username, and you send them a key. Cash App cannot
-// tell this page that a payment went through, so the key is what unlocks Premium.
-//
-// Keys are made by the owner in the Account app (Keys card). Each key works once and unlocks
-// Premium on the username account that uses it (see script/accounts.js).
-// Older shared codes: browsers that already used one keep Premium; they can't be used again.
-var PREMIUM_CODE_HASHES = [
-    'cf1f7d55a41e5e8736e09e9eb329cbbf9238b80d11d0f2ad4ec6201848ed9f94'
-];
-var PREMIUM_PRICE = '$5';
-var PREMIUM_CASHTAG = '$Jdvl23';
-var PREMIUM_PAY_URL = 'https://cash.app/$Jdvl23/5';
-// Apps that need Premium to open.
-var PREMIUM_APPS = {youtube: 'YouTube', ai: 'Nebula AI'};
-// How many wallpapers in the Wallpapers app are free, and how long free song previews are.
-var FREE_WALLPAPERS = 6;
-var FREE_SONG_SECONDS = 30;
-
-// The paywall's styles live here (not in style.css) so it looks right even if an older
-// style.css is served from jsDelivr's cache.
-(function() {
-    var st = document.createElement('style');
-    st.id = 'premium-paywall-css';
-    st.textContent = "#premium-paywall { position: fixed; inset: 0; z-index: 2147483000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-family: 'Rajdhani', sans-serif; }\n#premium-paywall.open { display: flex; }\n#premium-paywall .pw-card { position: relative; width: min(560px, 92vw); max-height: 92vh; overflow-y: auto; background: #0e0e12; color: #f5f5f7; border: 1px solid #2c2c36; border-radius: 18px; padding: 26px 28px 22px; box-shadow: 0 30px 80px rgba(0,0,0,0.6); }\n#premium-paywall .pw-x { position: absolute; top: 12px; right: 14px; background: none; border: none; color: #888; font-size: 26px; cursor: pointer; line-height: 1; }\n#premium-paywall .pw-x:hover { color: #fff; }\n#premium-paywall .pw-tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: 2px; color: #fff; background: linear-gradient(90deg, #00d632, #00a827); padding: 3px 10px; border-radius: 20px; }\n#premium-paywall h2 { font-size: 26px; margin: 10px 0 4px; }\n#premium-paywall .pw-sub { color: #a5a5ae; font-size: 15px; margin: 0 0 16px; }\n#premium-paywall .pw-body { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }\n#premium-paywall .pw-qr { flex-shrink: 0; display: block; background: #fff; border-radius: 12px; padding: 6px; }\n#premium-paywall .pw-qr img { display: block; width: 170px; height: 170px; }\n#premium-paywall .pw-steps { flex: 1; min-width: 200px; margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.5; }\n#premium-paywall .pw-steps a { color: #00d632; }\n#premium-paywall .pw-form { display: flex; gap: 10px; margin-top: 18px; }\n#premium-paywall .pw-form input { flex: 1; min-width: 0; background: #1a1a20; color: #fff; border: 1px solid #333; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 16px; letter-spacing: 1px; text-transform: uppercase; outline: none; }\n#premium-paywall .pw-form input:focus { border-color: #00d632; }\n#premium-paywall .pw-form button { background: #00d632; color: #000; border: none; border-radius: 10px; padding: 0 20px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }\n#premium-paywall .pw-msg { min-height: 20px; margin-top: 8px; font-size: 14px; color: #a5a5ae; }\n#premium-paywall .pw-msg.ok { color: #00d632; }\n#premium-paywall .pw-msg.bad { color: #ff5a5a; }";
-    (document.head || document.documentElement).appendChild(st);
-})();
-
-var NebulaPremium = (function() {
-    var KEY = 'nebula_premium_v1';
-
-    function isPremium() {
-        try {
-            // A Premium key redeemed on the signed-in account (works on any computer)...
-            if(window.NebulaAccounts && NebulaAccounts.perks && NebulaAccounts.perks().premium) return true;
-            // ...or an older unlock code used in this browser.
-            var v = JSON.parse(localStorage.getItem(KEY) || 'null');
-            return !!(v && PREMIUM_CODE_HASHES.indexOf(v.h) !== -1);
-        } catch(e) { return false; }
+// ---------- Nebula Premium (removed) ----------
+// Everything that used to need Premium (YouTube, Nebula AI, every wallpaper, full-length music)
+// is free now. Apps still ask "premium: status", so the answer is always yes.
+var NebulaPremium = {
+    isPremium: function() { return true; },
+    requiresPremium: function() { return false; },
+    bridge: {
+        status: function() { return {premium: true}; },
+        paywall: function() { return true; }
     }
-
-    // Resolves to true, false (not valid) or a message to show.
-    function redeem(code) {
-        code = String(code || '').trim().toUpperCase();
-        if(!code) return Promise.resolve(false);
-        // New one-use keys: PREM-XXXX-XXXX-XXXX, kept on the account.
-        if(/^PREM/.test(code.replace(/[^A-Z0-9]/g, ''))) {
-            if(!window.NebulaAccounts || !NebulaAccounts.redeemKey) return Promise.resolve('Sign in first, then use the key.');
-            return NebulaAccounts.redeemKey({code: code}).then(function(r) { return r && r.ok ? true : (r && r.message) || false; });
-        }
-        // Older shared codes still work where they were already used (see isPremium), but can't be
-        // used again: every new buyer gets their own one-use key.
-        return Promise.resolve(false);
-    }
-
-    var box = null;
-    function build() {
-        box = document.createElement('div');
-        box.id = 'premium-paywall';
-        box.innerHTML =
-            '<div class="pw-card" role="dialog" aria-modal="true" aria-labelledby="pw-title">' +
-                '<button class="pw-x" aria-label="Close">&times;</button>' +
-                '<div class="pw-tag">NEBULA PREMIUM</div>' +
-                '<h2 id="pw-title">Unlock <span id="pw-what">everything</span></h2>' +
-                '<p class="pw-sub">One-time payment of <b>' + PREMIUM_PRICE + '</b>. Unlocks YouTube, Nebula AI, every wallpaper and full-length music.</p>' +
-                '<div class="pw-body">' +
-                    '<a class="pw-qr" href="' + PREMIUM_PAY_URL + '" target="_blank" rel="noopener"><img src="script/cashapp-qr.svg" alt="QR code to pay ' + PREMIUM_PRICE + ' to ' + PREMIUM_CASHTAG + ' on Cash App"></a>' +
-                    '<ol class="pw-steps">' +
-                        '<li>Scan the QR code with your phone camera, or <a href="' + PREMIUM_PAY_URL + '" target="_blank" rel="noopener">open Cash App</a>.</li>' +
-                        '<li>Send <b>' + PREMIUM_PRICE + '</b> to <b>' + PREMIUM_CASHTAG + '</b>.</li>' +
-                        '<li>Open <a href="#" class="pw-chat">Chat</a>, go to <b>#support</b> and click <b>Open a ticket</b>. Send a screenshot of your payment and your Nebula username to get your key.</li>' +
-                        '<li>Type the key below. It unlocks Premium on your account, on any computer.</li>' +
-                    '</ol>' +
-                '</div>' +
-                '<form class="pw-form"><input id="pw-code" type="text" placeholder="PREM-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" aria-label="Unlock key"><button type="submit">Unlock</button></form>' +
-                '<div class="pw-msg" id="pw-msg" aria-live="polite"></div>' +
-            '</div>';
-        document.body.appendChild(box);
-        box.addEventListener('click', function(e) { if(e.target === box) hide(); });
-        box.querySelector('.pw-x').addEventListener('click', hide);
-        box.querySelector('.pw-chat').addEventListener('click', function(e) { e.preventDefault(); hide(); openChatApp(); });
-        box.querySelector('.pw-form').addEventListener('submit', function(e) {
-            e.preventDefault();
-            var msg = document.getElementById('pw-msg');
-            msg.className = 'pw-msg';
-            msg.textContent = 'Checking...';
-            redeem(document.getElementById('pw-code').value).then(function(ok) {
-                if(ok === true) {
-                    msg.classList.add('ok');
-                    msg.textContent = 'Premium unlocked. Enjoy!';
-                    var then = box._then;
-                    box._then = null;
-                    setTimeout(function() { hide(); if(then) then(); }, 900);
-                } else {
-                    msg.classList.add('bad');
-                    msg.textContent = typeof ok === 'string' ? ok : 'That code is not valid.';
-                }
-            }).catch(function() {
-                msg.classList.add('bad');
-                msg.textContent = 'Could not check the code in this browser.';
-            });
-        });
-    }
-
-    // Open Chat (installing it first if needed) so the buyer can open a support ticket.
-    function openChatApp() {
-        if(window.APP_BRIDGE && APP_BRIDGE.store && installedApps.indexOf('chat') === -1) APP_BRIDGE.store.install('chat');
-        if(window.openWindow) openWindow('chat');
-    }
-
-    // Show the paywall. "what" names the thing being unlocked; "then" runs after a successful unlock.
-    function show(what, then) {
-        if(!box) build();
-        document.getElementById('pw-what').textContent = what || 'everything';
-        document.getElementById('pw-msg').textContent = '';
-        document.getElementById('pw-code').value = '';
-        box._then = then || null;
-        box.classList.add('open');
-        setTimeout(function() { document.getElementById('pw-code').focus(); }, 50);
-    }
-    function hide() { if(box) box.classList.remove('open'); }
-
-    // Bridge for app iframes (Wallpapers, Music): status and opening the paywall.
-    var bridge = {
-        status: function() { return {premium: isPremium(), freeWallpapers: FREE_WALLPAPERS, freeSongSeconds: FREE_SONG_SECONDS}; },
-        paywall: function(what) { show(typeof what === 'string' ? what : 'everything'); return true; }
-    };
-
-    return {isPremium: isPremium, redeem: redeem, show: show, hide: hide, bridge: bridge, requiresPremium: function(id) { return !!PREMIUM_APPS[id]; }};
-})();
-
-// Let apps know when Premium is unlocked, so a locked wallpaper list or song preview can refresh.
-document.addEventListener('nebula-premium', function() {
-    document.querySelectorAll('#windows-layer iframe').forEach(function(f) {
-        try { f.contentWindow.postMessage({nebula: 'premium', premium: true}, '*'); } catch(e) {}
-    });
-});
+};
 
 var _devBuildVer = "3.0.1";
 
@@ -218,19 +86,19 @@ var STORE_CATALOG = {
         description: 'Thousands of free movies with trending, top rated and new releases. Movies play right inside the app through Nebula Proxy.'
     },
     'youtube': {
-        title: 'YouTube', subtitle: 'Premium · Watch videos', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '24 KB', age: '4+',
+        title: 'YouTube', subtitle: 'Watch videos', category: 'Apps', developer: 'Nebula-OS', version: '1.0', size: '24 KB', age: '4+',
         path: 'script/Apps/YouTube/index.html', icon: 'script/Apps/YouTube/icon.svg', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture',
-        description: 'Needs Nebula Premium ($5 one-time).\n\nSearch and watch YouTube videos. Videos play right inside the app through Nebula Proxy, even where YouTube is blocked.'
+        description: 'Search and watch YouTube videos. Videos play right inside the app through Nebula Proxy, even where YouTube is blocked.'
     },
     'ai': {
-        title: 'Nebula AI', subtitle: 'Premium · Chat with AI', category: 'Apps', developer: 'Nebula-OS', version: '1.1', size: '24 KB', age: '12+',
+        title: 'Nebula AI', subtitle: 'Chat with AI', category: 'Apps', developer: 'Nebula-OS', version: '1.1', size: '24 KB', age: '12+',
         path: 'script/Apps/AI/index.html', icon: 'script/Apps/AI/icon.png', allow: 'clipboard-write',
-        description: 'Needs Nebula Premium ($5 one-time).\n\nAsk questions, get help with homework, write stories and ask about pictures. Works with no key, or use your own free key from Gemini, Groq, OpenRouter, Mistral, Cerebras, Hugging Face or Cohere.'
+        description: 'Ask questions, get help with homework, write stories and ask about pictures. Works with no key, or use your own free key from Gemini, Groq, OpenRouter, Mistral, Cerebras, Hugging Face or Cohere.'
     },
     'term': {
         title: 'Spotify', subtitle: 'Nebula Music', category: 'Apps', developer: 'Nebula-OS', version: '2.0', size: '44 KB', age: '4+',
         path: 'script/Apps/Spotify/index.html', icon: 'https://cdn.pixabay.com/photo/2016/10/22/00/15/spotify-1759471_1280.jpg',
-        description: 'Nebula Music: search and play songs (30-second previews for free, full songs with Nebula Premium), with trending playlists for every genre.'
+        description: 'Nebula Music: search and play songs (full songs), with trending playlists for every genre.'
     },
     'chat': {
         title: 'Chat', subtitle: 'Servers, DMs and chat', category: 'Apps', developer: 'Nebula-OS', version: '3.0', size: '120 KB', age: '13+',
@@ -393,7 +261,7 @@ window.addEventListener('message', function(e) {
     for(let i = 0; i < frames.length; i++) {
         if(frames[i].contentWindow === e.source) appId = frames[i].id.replace('frame-', '');
     }
-    // The premium API (status + paywall) is open to every app window.
+    // The premium API (always "yes" now) is open to every app window.
     if(!appId || (appId !== m.api && m.api !== 'premium')) return;
     let api = APP_BRIDGE[m.api];
     if(!api || typeof api[m.method] !== 'function') return;
@@ -1021,11 +889,6 @@ function toggleApp(id) {
 }
 
 function openWindow(id) {
-    // YouTube and Nebula AI need Nebula Premium.
-    if(NebulaPremium.requiresPremium(id) && !NebulaPremium.isPremium()) {
-        NebulaPremium.show((APPS[id] || STORE_CATALOG[id] || {}).title, function() { openWindow(id); });
-        return;
-    }
     let m = document.getElementById('start-menu');
     if(m) {
         m.classList.remove('open');

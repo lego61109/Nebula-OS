@@ -2,7 +2,7 @@
 // Accounts live in this browser only. Each account keeps its own desktop, apps, settings,
 // chat identity and app data: the signed-in account's data sits in the normal storage keys,
 // everyone else's is packed into one storage entry per account and swapped in at sign-in.
-// Premium and Nitro are bought for the device, so they stay shared by every account.
+// Older Premium and Nitro unlocks were for the device, so they stay shared by every account.
 (function () {
     var REG = 'nebula_accounts';            // {list: [{id, name, color, salt, hash, made}], active: id|null}
     var BOX = 'nebula_acct_data_';          // + account id (or 'guest'): that account's packed data
@@ -328,7 +328,8 @@
     }
 
 
-    // ---------- Premium and Nitro keys (one use each, kept on the account) ----------
+    // ---------- Nitro keys (one use each, kept on the account) ----------
+    // (Nebula Premium was removed; its keys can no longer be made or used.)
     // The owner (ADMIN_UIDS, also named in the database rules) makes keys in the Account app; they
     // are stored at keys/<id>. A signed-in username account redeems one: the key is marked as used
     // by that account and the perk is saved at perks/<uid>, so it works on any computer it signs
@@ -370,7 +371,7 @@
     // Redeem a key on the signed-in account. Resolves to {ok, perk} or {ok: false, message}.
     function redeemKey(code) {
         var k = keyId(code), a = current();
-        if (!k) return Promise.resolve(fail('That is not a valid key.'));
+        if (!k || k.perk !== 'nitro') return Promise.resolve(fail('That is not a valid Nitro key.'));
         if (!a || !a.cloud) return Promise.resolve(fail('Sign in with a username account first (Account app > Username), then use the key.'));
         if (perksOf(a)[k.perk]) return Promise.resolve(fail('This account already has ' + KEY_KIND[k.perk].name + '.'));
         var upd = {};
@@ -909,7 +910,7 @@
         makeKey: function (arg) {
             var a = me().a, kind = KEY_KIND[arg && arg.perk];
             if (!isAdmin(a)) return Promise.resolve(fail('Only the owner can make keys.'));
-            if (!kind) return Promise.resolve(fail('Pick Premium or Nitro.'));
+            if (!kind || arg.perk !== 'nitro') return Promise.resolve(fail('Only Nitro keys can be made.'));
             var id = kind.id + randomKeyBody(), note = String(arg.note || '').slice(0, 40);
             var rec = {k: kind.p, m: {'.sv': 'timestamp'}}; if (note) rec.note = note;
             return fbToken(a).then(function (tok) { return dbCall('PUT', '/keys/' + id, rec, tok); })
