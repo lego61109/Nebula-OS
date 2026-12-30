@@ -333,7 +333,7 @@
     // are stored at keys/<id>. A signed-in username account redeems one: the key is marked as used
     // by that account and the perk is saved at perks/<uid>, so it works on any computer it signs
     // into. The database rules make sure each key is used once and only by the account it names.
-    var ADMIN_UIDS = [];   // the owner's account id(s): filled in once the owner has a username account
+    var ADMIN_UIDS = ['T8OFBxuUIFMJPK5YmoFuPGasuwc2'];   // the owner's account id (username: nebula)
     var KEY_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     var KEY_KIND = {premium: {p: 'p', pre: 'PREM', id: 'P', name: 'Nebula Premium'}, nitro: {p: 'n', pre: 'NITRO', id: 'N', name: 'Nebula Nitro'}};
     // "PREM-ABCD-EFGH-JKLM" -> {id: "PABCDEFGHJKLM", perk: "premium"}; null if it is not one of these keys.

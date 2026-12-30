@@ -147,9 +147,9 @@
       }
     },
     "keys": {
-      ".read": "auth != null && auth.uid == 'OWNER_UID'",
+      ".read": "auth != null && auth.uid == 'T8OFBxuUIFMJPK5YmoFuPGasuwc2'",
       "$id": {
-        ".write": "auth != null && (auth.uid == 'OWNER_UID' || (data.exists() && !data.child('u').exists() && auth.provider == 'password' && newData.child('u').val() == auth.uid && newData.child('k').val() == data.child('k').val() && newData.child('m').val() == data.child('m').val() && newData.child('note').val() == data.child('note').val()))",
+        ".write": "auth != null && (auth.uid == 'T8OFBxuUIFMJPK5YmoFuPGasuwc2' || (data.exists() && !data.child('u').exists() && auth.provider == 'password' && newData.child('u').val() == auth.uid && newData.child('k').val() == data.child('k').val() && newData.child('m').val() == data.child('m').val() && newData.child('note').val() == data.child('note').val()))",
         ".validate": "newData.hasChildren(['k', 'm']) && $id.matches(/^[PN][A-Z0-9]{12}$/)",
         "k": {
           ".validate": "newData.val() == 'p' || newData.val() == 'n'"
@@ -176,7 +176,7 @@
     },
     "perks": {
       "$uid": {
-        ".read": "auth != null && (auth.uid == $uid || auth.uid == 'OWNER_UID')",
+        ".read": "auth != null && (auth.uid == $uid || auth.uid == 'T8OFBxuUIFMJPK5YmoFuPGasuwc2')",
         "$perk": {
           ".write": "auth != null && auth.uid == $uid && auth.provider == 'password' && !data.exists() && newData.isString() && newData.parent().parent().parent().child('keys').child(newData.val()).child('u').val() == auth.uid && (($perk == 'premium' && newData.parent().parent().parent().child('keys').child(newData.val()).child('k').val() == 'p') || ($perk == 'nitro' && newData.parent().parent().parent().child('keys').child(newData.val()).child('k').val() == 'n'))",
           ".validate": "$perk == 'premium' || $perk == 'nitro'"
