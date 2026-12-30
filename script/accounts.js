@@ -347,47 +347,15 @@
         chosen = id !== undefined && id !== null ? id : r.active;
         if (chosen && !byId(r, chosen)) chosen = null;
         if (!chosen && r.list.length) chosen = r.list[0].id;   // signing in is required: no Guest
-        if (mode === 'signup') drawCreate();
-        else if (!r.list.length) { if (mode === 'signin') drawCloudSignIn(); else drawCreate(); }
-        else drawSignIn();
+        // Only two screens: sign in (username + password) and sign up.
+        if (mode === 'signup' || (!mode && !r.list.length)) drawCreate();
+        else drawCloudSignIn();
         document.getElementById('lock-screen').classList.add('acc-open');
     }
     function hidePanel() { document.getElementById('lock-screen').classList.remove('acc-open'); }
 
-    function drawOthers(onSignUp) {
-        var r = reg();
-        var h = '';
-        r.list.forEach(function (a) {
-            if (a.id === chosen) return;
-            h += '<button class="acc-pick" data-id="' + a.id + '">' + avatar(a, 'sm') + '<span>' + esc(a.name) + '</span></button>';
-        });
-        if (onSignUp !== 'cloud' && r.list.length < MAX) h += '<button class="acc-pick acc-cloud"><div class="acc-av sm add"><i class="fas fa-at"></i></div><span>Sign in with username</span></button>';
-        if (!onSignUp && r.list.length < MAX) h += '<button class="acc-pick acc-add"><div class="acc-av sm add"><i class="fas fa-plus"></i></div><span>Sign up</span></button>';
-        var box = panel.querySelector('.acc-others');
-        box.innerHTML = h;
-        box.querySelectorAll('.acc-pick').forEach(function (b) {
-            b.onclick = function () { if (b.classList.contains('acc-add')) drawCreate(); else if (b.classList.contains('acc-cloud')) drawCloudSignIn(); else { chosen = b.dataset.id || null; drawSignIn(); } };
-        });
-    }
-
-    function drawSignIn() {
-        var r = reg(), a = chosen ? byId(r, chosen) : null;
-        var main = panel.querySelector('.acc-main');
-        var needPw = a && a.hash;
-        main.innerHTML = avatar(a, 'lg') + '<div class="acc-name">' + (a ? esc(a.name) : 'Guest') + '</div>' +
-            (a && a.cloud ? '<div class="acc-user">@' + esc(a.cloud.u) + '</div>' : '') +
-            (needPw
-                ? '<form class="acc-row"><input type="password" class="acc-in" placeholder="Password" autocomplete="current-password" maxlength="64"><button class="acc-go" title="Sign in"><i class="fas fa-arrow-right"></i></button></form>'
-                : '<form class="acc-row"><button class="acc-btn">Sign in</button></form>') +
-            '<div class="acc-msg"></div>' +
-            (needPw ? '<button type="button" class="acc-link" id="acc-forgot">Forgot password?</button>' : '');
-        if (needPw) main.querySelector('#acc-forgot').onclick = function () { if (a.cloud) drawForgotCloud(a.cloud.u); else drawForgot(a); };
-        var f = main.querySelector('form');
-        f.onsubmit = function (e) { e.preventDefault(); signIn(a, needPw ? main.querySelector('.acc-in').value : ''); };
-        var inp = main.querySelector('.acc-in');
-        setTimeout(function () { (inp || main.querySelector('.acc-btn')).focus(); }, 50);
-        drawOthers();
-    }
+    // The side list of accounts is gone: there are only the sign-in and sign-up screens.
+    function drawOthers() { panel.querySelector('.acc-others').innerHTML = ''; }
 
     function msg(t, bad) { var m = panel.querySelector('.acc-msg'); if (m) { m.textContent = t; m.classList.toggle('bad', !!bad); } }
 
@@ -493,7 +461,7 @@
                 '<div class="acc-codehelp">This account has no recovery code, so its password cannot be reset. ' +
                 'If you remember it later, sign in and make a recovery code in the Account app.</div>' +
                 '<button class="acc-btn ghost" id="acc-back">Back</button>';
-            main.querySelector('#acc-back').onclick = drawSignIn;
+            main.querySelector('#acc-back').onclick = drawCloudSignIn;
             return;
         }
         main.innerHTML = avatar(a, 'lg') + '<div class="acc-name">Reset password</div>' +
@@ -503,7 +471,7 @@
             '<input class="acc-in" id="acc-np2" type="password" placeholder="Type the new password again" maxlength="64" autocomplete="new-password">' +
             '<div class="acc-row2"><button type="button" class="acc-btn ghost" id="acc-back">Back</button><button class="acc-btn">Reset password</button></div>' +
             '</form><div class="acc-msg">Type the recovery code you got when you made this account.</div>';
-        main.querySelector('#acc-back').onclick = drawSignIn;
+        main.querySelector('#acc-back').onclick = drawCloudSignIn;
         main.querySelector('form').onsubmit = function (e) {
             e.preventDefault();
             var c = main.querySelector('#acc-rc').value, p = main.querySelector('#acc-np').value, p2 = main.querySelector('#acc-np2').value;
@@ -554,10 +522,19 @@
             '</form><div class="acc-msg">Sign in with your username on any computer.</div>' +
             '<button type="button" class="acc-link" id="acc-forgot">Forgot password?</button>';
         main.querySelector('#acc-toup').onclick = drawCreate;
-        main.querySelector('#acc-forgot').onclick = function () { drawForgotCloud(normUser(main.querySelector('#acc-u').value)); };
+        var last = chosen ? byId(reg(), chosen) : null;
+        if (last) main.querySelector('#acc-u').value = last.cloud ? last.cloud.u : last.name;
+        main.querySelector('#acc-forgot').onclick = function () {
+            var typed = main.querySelector('#acc-u').value, loc = localByName(typed);
+            if (loc) { chosen = loc.id; drawForgot(loc); } else drawForgotCloud(normUser(typed));
+        };
         main.querySelector('form').onsubmit = function (e) {
             e.preventDefault();
-            var u = normUser(main.querySelector('#acc-u').value), pw = main.querySelector('#acc-pw').value;
+            var typed = main.querySelector('#acc-u').value, u = normUser(typed), pw = main.querySelector('#acc-pw').value;
+            // A username account already in this browser, or an older account made only in this browser.
+            var here = null; reg().list.forEach(function (x) { if (x.cloud && x.cloud.u === u) here = x; });
+            var loc = here ? null : localByName(typed);
+            if (here || loc) { chosen = (here || loc).id; return signIn(here || loc, pw); }
             if (userErr(u)) return msg('Type your username.', true);
             if (!pw) return msg('Type your password.', true);
             if (busy) return;
@@ -571,6 +548,13 @@
         setTimeout(function () { main.querySelector('#acc-u').focus(); }, 50);
         drawOthers('cloud');
     }
+    // An older account made only in this browser, found by its name.
+    function localByName(name) {
+        var n = String(name || '').trim().toLowerCase(), hit = null;
+        if (!n) return null;
+        reg().list.forEach(function (x) { if (!x.cloud && x.name.toLowerCase() === n) hit = x; });
+        return hit;
+    }
     function drawForgotCloud(user) {
         var main = panel.querySelector('.acc-main');
         main.innerHTML = '<div class="acc-av lg add"><i class="fas fa-key"></i></div><div class="acc-name">Reset password</div>' +
@@ -582,7 +566,7 @@
             '<div class="acc-row2"><button type="button" class="acc-btn ghost" id="acc-back">Back</button><button class="acc-btn">Reset password</button></div>' +
             '</form><div class="acc-msg">Type the recovery code you got when you made your account.</div>';
         main.querySelector('#acc-u').value = user || '';
-        main.querySelector('#acc-back').onclick = function () { if (chosen && byId(reg(), chosen)) drawSignIn(); else drawCloudSignIn(); };
+        main.querySelector('#acc-back').onclick = drawCloudSignIn;
         main.querySelector('form').onsubmit = function (e) {
             e.preventDefault();
             var u = normUser(main.querySelector('#acc-u').value), c = main.querySelector('#acc-rc').value;
@@ -620,7 +604,7 @@
             (fromGuest ? '<label class="acc-chk"><input type="checkbox" id="acc-keep" checked> Keep my current desktop, apps and settings</label>' : '') +
             '<div class="acc-row2"><button type="button" class="acc-btn ghost" id="acc-cancel">I have an account</button><button class="acc-btn">Sign up</button></div>' +
             '</form><div class="acc-msg">Free. Sign in with your username and password on any computer; your desktop, apps and settings come with you.</div>';
-        main.querySelector('#acc-cancel').onclick = function () { if (reg().list.length) { if (!chosen) chosen = reg().list[0].id; drawSignIn(); } else drawCloudSignIn(); };
+        main.querySelector('#acc-cancel').onclick = drawCloudSignIn;
         main.querySelector('form').onsubmit = function (e) {
             e.preventDefault();
             var typed = main.querySelector('#acc-n').value.trim(), u = normUser(typed);
