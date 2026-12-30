@@ -63,9 +63,10 @@
             return r.json();
         }, function (e) { if (!/HTTP/.test(e.message)) reachable = false; throw e; });
     }
+    // The database's number is the real one: use it even if this browser remembers a bigger one.
     function setTotal(n) {
         n = Math.floor(+n || 0);
-        if (n > total && n < 1e7) { total = n; try { localStorage.setItem(TOTAL_KEY, String(total)); } catch (e) {} }
+        if (n >= 0 && n < 1e7) { total = n; try { localStorage.setItem(TOTAL_KEY, String(total)); } catch (e) {} }
     }
 
     function online() {
@@ -96,7 +97,7 @@
     }
     function countMe() {
         call('GET', '/stats/total').then(function (cur) {
-            var n = cur == null ? Math.max(total, 0) + 1 : +cur + 1;
+            var n = cur == null ? (total > 0 && total < 2000 ? total : 0) + 1 : +cur + 1;
             return call('PUT', '/stats/total', null, n).then(function () {
                 setTotal(n); NebulaAccounts.markCounted(); draw();
             });
@@ -142,7 +143,7 @@
             });
             draw();
         });
-        call('GET', '/stats/total').then(function (n) { if (n != null) { setTotal(n); draw(); } }).catch(function () {});
+        call('GET', '/stats/total').then(function (n) { if (n != null) setTotal(n); draw(); }).catch(function () {});
     }
     // Now and then, someone removes old slots so the database doesn't fill up.
     function cleanup() {
@@ -160,7 +161,11 @@
         token().catch(function () { reachable = false; }).then(function () {
             beat(); count(); draw();
             call('GET', '/stats/total').then(function (n) {
-                if (n == null && total > 0) return call('PUT', '/stats/total', null, total).catch(function () {});   // carry over the old total
+                if (n == null) {
+                    if (total > 2000) setTotal(0);       // a number nobody can have reached yet
+                    if (total > 0) return call('PUT', '/stats/total', null, total).catch(function () {});   // carry over the old total
+                    return;
+                }
                 setTotal(n); draw();
             }).catch(function () {});
         });
