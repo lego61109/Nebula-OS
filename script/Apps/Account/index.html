@@ -39,7 +39,6 @@
     .pw { display: none; }
     .needpw .pw { display: block; }
     .hidden { display: none !important; }
-    #xferCode { width: 100%; height: 90px; resize: none; background: #0b0b10; border: 1px dashed #4a4a58; border-radius: 10px; color: var(--text); padding: 10px 12px; font-family: Consolas, "Courier New", monospace; font-size: 12px; word-break: break-all; outline: none; }
     .av.pic { font-size: 0; }
     #av { cursor: pointer; position: relative; }
     #av::after { content: "Change"; position: absolute; inset: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s; }
@@ -121,17 +120,6 @@
         <div class="msg" id="mCloud"></div>
     </div>
 
-    <div class="card" id="xfercard">
-        <h2>Use on another browser</h2>
-        <p class="help">Accounts are saved only in this browser. To sign in somewhere else (another computer, browser or Chrome profile), make a transfer code here. Then on the other browser click <b>Sign in</b> on the lock screen and paste it, or open the file. It brings your desktop, apps and settings as they are now.</p>
-        <div class="row"><button class="ghost" id="mkXfer">Make transfer code</button></div>
-        <div id="xferBox" class="hidden">
-            <textarea id="xferCode" readonly spellcheck="false"></textarea>
-            <div class="row" style="margin-top:8px"><button id="xferCopy">Copy</button><button class="ghost" id="xferSave">Download as file</button></div>
-        </div>
-        <div class="msg" id="mXfer"></div>
-    </div>
-
     <div class="card">
         <h2>Delete account</h2>
         <p class="help">Deletes this account and everything saved in it (desktop, apps, chat), including its username and online copy. This cannot be undone.</p>
@@ -185,7 +173,7 @@
                 $('sw').appendChild(b);
             });
             $('nm').textContent = i.name;
-            $('sub').textContent = (i.user ? '@' + i.user + ' · works on any computer' : 'Saved in this browser (move it with a transfer code)') + (i.made ? ' · made ' + new Date(i.made).toLocaleDateString() : '');
+            $('sub').textContent = (i.user ? '@' + i.user + ' · works on any computer' : 'Only in this browser: add a username below to use it anywhere') + (i.made ? ' · made ' + new Date(i.made).toLocaleDateString() : '');
             if(document.activeElement !== $('name')) $('name').value = i.name;
             $('stPw').textContent = i.hasPassword ? 'On' : 'Off';
             $('stPw').className = 'st' + (i.hasPassword ? ' on' : ' warn');
@@ -199,7 +187,6 @@
             $('stCloud').className = 'st' + (i.user ? ' on' : '');
             $('cloudOn').classList.toggle('hidden', !i.user);
             $('cloudOff').classList.toggle('hidden', !!i.user);
-            $('xfercard').classList.toggle('hidden', !!i.user);
             if(i.user) {
                 $('cUser').textContent = i.user;
                 $('cSync').textContent = i.syncT ? 'Last saved ' + new Date(i.syncT).toLocaleString() + '.' : '';
@@ -291,30 +278,6 @@
     $('newCode').onclick = function() {
         var b = this; busy(b, true); say('mCode', 'Making a code…');
         call('newCode', { old: old() }).then(function(r) { busy(b, false); if(res('mCode')(r)) { showCode(r.code); return draw(); } }).catch(function(e) { busy(b, false); err('mCode')(e); });
-    };
-
-    $('mkXfer').onclick = function() {
-        var b = this; busy(b, true); say('mXfer', 'Making a transfer code…');
-        call('transfer', { old: old() }).then(function(r) {
-            busy(b, false);
-            if(!res('mXfer')(r)) return;
-            $('xferBox').classList.remove('hidden');
-            $('xferCode').value = r.code;
-            say('mXfer', (r.hasPassword
-                ? 'Your password is needed to use this code, so keep your password safe.'
-                : 'This account has no password, so anyone with this code can use it. Set a password above first to protect it.') +
-                (r.skipped ? ' ' + r.skipped + ' very large app save' + (r.skipped > 1 ? 's were' : ' was') + ' left out.' : ''), r.hasPassword ? 'good' : 'bad');
-        }).catch(function(e) { busy(b, false); err('mXfer')(e); });
-    };
-    $('xferCopy').onclick = function() {
-        var b = this, code = $('xferCode').value;
-        (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(function() { b.textContent = 'Copied!'; }, function() { $('xferCode').select(); b.textContent = 'Press Ctrl+C'; });
-    };
-    $('xferSave').onclick = function() {
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([$('xferCode').value], { type: 'text/plain' }));
-        a.download = 'nebula-account-' + ((info && info.name) || 'transfer').replace(/[^a-z0-9]+/gi, '-') + '.txt';
-        document.body.appendChild(a); a.click(); a.remove();
     };
 
     $('goCloud').onclick = function() {
