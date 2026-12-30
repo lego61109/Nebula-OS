@@ -143,7 +143,7 @@
     "stats": {
       "total": {
         ".read": true,
-        ".write": "auth != null && newData.isNumber() && ((!data.exists() && newData.val() >= 1 && newData.val() <= 100000) || newData.val() == data.val() + 1)"
+        ".write": "auth != null && newData.isNumber() && ((!data.exists() && newData.val() >= 1 && newData.val() <= 2000) || newData.val() == data.val() + 1)"
       }
     }
   }
