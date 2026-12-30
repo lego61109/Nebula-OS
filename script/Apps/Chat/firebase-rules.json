@@ -111,6 +111,40 @@
           ".validate": false
         }
       }
+    },
+    "on": {
+      ".read": "auth != null",
+      "$slot": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "t"
+        ],
+        "$acc": {
+          ".write": "auth != null && (newData.exists() ? (!data.exists() || data.child('a').val() == auth.uid) : (data.child('a').val() == auth.uid || data.child('t').val() < now - 900000))",
+          ".validate": "newData.hasChildren(['a', 'n', 'c', 't']) && $slot.matches(/^[0-9]{6,9}$/) && $acc.matches(/^[A-Za-z0-9_-]{1,32}$/)",
+          "a": {
+            ".validate": "newData.val() == auth.uid"
+          },
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "c": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "t": {
+            ".validate": "newData.val() == now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "stats": {
+      "total": {
+        ".read": true,
+        ".write": "auth != null && newData.isNumber() && ((!data.exists() && newData.val() >= 1 && newData.val() <= 100000) || newData.val() == data.val() + 1)"
+      }
     }
   }
 }
