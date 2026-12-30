@@ -40,8 +40,8 @@ var _SYSTEM_PATHS = ["C:/Windows/System32/kernel32.dll", "/var/www/html/nebula-o
 // YouTube, Nebula AI, every wallpaper and full-length music need Premium.
 // Free users get a few wallpapers and 30-second song previews.
 //
-// How a sale works: the buyer scans the QR code (Cash App $Jdvl23, $5), then sends the
-// payment screenshot and their username on Discord, and you send them a key. Cash App cannot
+// How a sale works: the buyer scans the QR code (Cash App $Jdvl23, $5), then opens a support
+// ticket in Chat (#support) with the payment screenshot and their username, and you send them a key. Cash App cannot
 // tell this page that a payment went through, so the key is what unlocks Premium.
 //
 // Keys are made by the owner in the Account app (Keys card). Each key works once and unlocks
@@ -53,7 +53,6 @@ var PREMIUM_CODE_HASHES = [
 var PREMIUM_PRICE = '$5';
 var PREMIUM_CASHTAG = '$Jdvl23';
 var PREMIUM_PAY_URL = 'https://cash.app/$Jdvl23/5';
-var PREMIUM_DISCORD = 'https://discord.gg/bQCRJgtC74';
 // Apps that need Premium to open.
 var PREMIUM_APPS = {youtube: 'YouTube', ai: 'Nebula AI'};
 // How many wallpapers in the Wallpapers app are free, and how long free song previews are.
@@ -111,7 +110,7 @@ var NebulaPremium = (function() {
                     '<ol class="pw-steps">' +
                         '<li>Scan the QR code with your phone camera, or <a href="' + PREMIUM_PAY_URL + '" target="_blank" rel="noopener">open Cash App</a>.</li>' +
                         '<li>Send <b>' + PREMIUM_PRICE + '</b> to <b>' + PREMIUM_CASHTAG + '</b>.</li>' +
-                        '<li>Send your payment screenshot and your Nebula username on <a href="' + PREMIUM_DISCORD + '" target="_blank" rel="noopener">Discord</a> to get your key.</li>' +
+                        '<li>Open <a href="#" class="pw-chat">Chat</a>, go to <b>#support</b> and click <b>Open a ticket</b>. Send a screenshot of your payment and your Nebula username to get your key.</li>' +
                         '<li>Type the key below. It unlocks Premium on your account, on any computer.</li>' +
                     '</ol>' +
                 '</div>' +
@@ -121,6 +120,7 @@ var NebulaPremium = (function() {
         document.body.appendChild(box);
         box.addEventListener('click', function(e) { if(e.target === box) hide(); });
         box.querySelector('.pw-x').addEventListener('click', hide);
+        box.querySelector('.pw-chat').addEventListener('click', function(e) { e.preventDefault(); hide(); openChatApp(); });
         box.querySelector('.pw-form').addEventListener('submit', function(e) {
             e.preventDefault();
             var msg = document.getElementById('pw-msg');
@@ -142,6 +142,12 @@ var NebulaPremium = (function() {
                 msg.textContent = 'Could not check the code in this browser.';
             });
         });
+    }
+
+    // Open Chat (installing it first if needed) so the buyer can open a support ticket.
+    function openChatApp() {
+        if(window.APP_BRIDGE && APP_BRIDGE.store && installedApps.indexOf('chat') === -1) APP_BRIDGE.store.install('chat');
+        if(window.openWindow) openWindow('chat');
     }
 
     // Show the paywall. "what" names the thing being unlocked; "then" runs after a successful unlock.

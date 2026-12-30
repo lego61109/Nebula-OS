@@ -701,7 +701,7 @@
     //   node -e "console.log(require('crypto').createHash('sha256').update('NITRO-ABCD-1234').digest('hex'))"
     // and add the printed hash below. Everything runs in the browser, so it can be got around.
     var NITRO_CODE_HASHES = ['5403fda4a4e3d84e443ee5758514fed7e209a74734c9529721fbbfd87372425b'];
-    var NITRO_PRICE = '$5', NITRO_CASHTAG = '$Jdvl23', NITRO_PAY_URL = 'https://cash.app/$Jdvl23/5', NITRO_QR = '../../cashapp-qr.svg', NITRO_DISCORD = 'https://discord.gg/bQCRJgtC74';
+    var NITRO_PRICE = '$5', NITRO_CASHTAG = '$Jdvl23', NITRO_PAY_URL = 'https://cash.app/$Jdvl23/5', NITRO_QR = '../../cashapp-qr.svg';
 
     var $ = function(id) { return document.getElementById(id); };
     var log = $('log'), text = $('text');
@@ -2994,7 +2994,7 @@
                 (nitro ? '<div class="have"><b>&#10024; You have Nebula Nitro.</b> Thanks for supporting Nebula! Pick a name style in <a href="#" id="s-goprof" style="color:#8ab4ff">Profile</a>.</div>' :
                 '<div class="buy"><a class="qr" href="' + NITRO_PAY_URL + '" target="_blank" rel="noopener"><img src="' + NITRO_QR + '" alt="QR code to pay ' + NITRO_PRICE + ' to ' + NITRO_CASHTAG + ' on Cash App"></a>' +
                     '<ol><li>Scan the QR code with your phone, or <a href="' + NITRO_PAY_URL + '" target="_blank" rel="noopener">open Cash App</a>.</li><li>Send <b>' + NITRO_PRICE + '</b> to <b>' + NITRO_CASHTAG + '</b> with the note <b>Nitro</b>.</li>' +
-                    '<li>Send your payment screenshot on <a href="' + NITRO_DISCORD + '" target="_blank" rel="noopener">Discord</a> with your Nebula username to get your Nitro key.</li><li>Type the key below. Nitro stays on your account, on any computer.</li></ol></div>' +
+                    '<li>Go to <b>#support</b> and click <b>Open a ticket</b>. Send a screenshot of your payment and your Nebula username to get your Nitro key.</li><li>Type the key below. Nitro stays on your account, on any computer.</li></ol></div>' +
                 '<h4>Nitro key</h4><div class="code"><input type="text" id="s-code" placeholder="NITRO-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" ><button class="btn" id="s-redeem">Redeem</button></div><div class="err" id="s-codeerr"></div>');
         }
         box.innerHTML = h;
