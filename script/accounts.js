@@ -392,6 +392,84 @@
         return b;
     }
 
+
+    // ---------- Firebase usage panel (owner only, on the desktop) ----------
+    // Firebase doesn't let a web page read its real usage numbers, so this estimates the ones that
+    // matter on the free (Spark) plan from what is stored: entry counts (cheap "shallow" reads) times
+    // the average size of the newest few. Exact numbers: the Usage tab in the Firebase console.
+    var SPARK = {storage: 1024 * 1024 * 1024, connections: 100};
+    var CONSOLE_USAGE = 'https://console.firebase.google.com/project/nebula-chat-6ad9d/database/nebula-chat-6ad9d-default-rtdb/usage';
+    function sizeOf(o) { try { return new Blob([JSON.stringify(o)]).size; } catch (e) { return 0; } }
+    function fmtBytes(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B'; }
+    function ownerUsage() {
+        var a = current();
+        return fbToken(a).then(function (tok) {
+            function g(path, q) {
+                var u = FB.db + path + '.json?auth=' + encodeURIComponent(tok);
+                Object.keys(q || {}).forEach(function (k) { u += '&' + k + '=' + encodeURIComponent(q[k]); });
+                return fetch(u).then(function (r) { if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'rules' : 'HTTP ' + r.status); return r.json(); });
+            }
+            function count(path) { return g(path, {shallow: 'true'}).then(function (o) { return o ? Object.keys(o).length : 0; }); }
+            function avg(path, n) { return g(path, {orderBy: '"$key"', limitToLast: n}).then(function (o) { var k = Object.keys(o || {}); return k.length ? k.reduce(function (t, x) { return t + sizeOf(o[x]) + x.length; }, 0) / k.length : 0; }); }
+            var slot = String(Math.floor(Date.now() / 300000));
+            return Promise.all([
+                count('/e'), avg('/e', 100), count('/f'), avg('/f', 2), count('/u'), avg('/u', 5),
+                count('/names'), g('/stats/total'), count('/on/' + slot), count('/on/' + (slot - 1)), g('/keys', {shallow: 'true'})
+            ]).then(function (r) {
+                var keys = r[10] ? Object.keys(r[10]).length : 0;
+                var parts = {messages: r[0] * r[1], pictures: r[2] * r[3], accounts: r[4] * r[5]};
+                var total = parts.messages + parts.pictures + parts.accounts + 200000;   // + names, keys, rules etc.
+                return {messages: r[0], pictures: r[2], saved: r[4], users: r[6], signups: r[7] || 0, online: Math.max(r[8], r[9]), keys: keys,
+                        parts: parts, storage: total, t: Date.now()};
+            });
+        });
+    }
+    var usageBox = null, usageBusy = false;
+    function drawUsage(force) {
+        var a = current();
+        if (!isAdmin(a) || !window.isDesktopActive) { if (usageBox) usageBox.hidden = true; return; }
+        if (!usageBox) {
+            usageBox = document.createElement('div');
+            usageBox.id = 'acc-usage';
+            usageBox.innerHTML = '<div class="au-head"><b>Firebase usage</b><span class="au-sub">free plan · only you see this</span><button class="au-btn au-min" title="Hide">&minus;</button></div><div class="au-body">Loading…</div>';
+            document.body.appendChild(usageBox);
+            usageBox.querySelector('.au-min').onclick = function () { usageBox.classList.toggle('min'); try { localStorage.setItem('nebula_usage_min', usageBox.classList.contains('min') ? '1' : ''); } catch (e) {} };
+            if (localStorage.getItem('nebula_usage_min')) usageBox.classList.add('min');
+        }
+        usageBox.hidden = false;
+        if (usageBusy || (!force && usageBox.__t && Date.now() - usageBox.__t < 600000)) return;
+        usageBusy = true;
+        ownerUsage().then(function (u) {
+            usageBusy = false; usageBox.__t = u.t;
+            function bar(label, used, max, text) {
+                var pc = Math.min(100, used / max * 100), cls = pc > 85 ? 'bad' : pc > 60 ? 'warn' : '';
+                return '<div class="au-row"><div class="au-l"><span>' + label + '</span><span>' + text + '</span></div><div class="au-bar"><i class="' + cls + '" style="width:' + Math.max(1, pc).toFixed(1) + '%"></i></div></div>';
+            }
+            usageBox.querySelector('.au-body').innerHTML =
+                bar('Stored data (estimate)', u.storage, SPARK.storage, fmtBytes(u.storage) + ' / 1 GB') +
+                bar('People online now', u.online, SPARK.connections, u.online + ' / 100 live') +
+                '<div class="au-grid">' +
+                    '<span>Messages kept</span><b>' + u.messages.toLocaleString() + '</b>' +
+                    '<span>Pictures kept</span><b>' + u.pictures.toLocaleString() + ' (' + fmtBytes(u.parts.pictures) + ')</b>' +
+                    '<span>Username accounts</span><b>' + u.users.toLocaleString() + '</b>' +
+                    '<span>Saved desktops</span><b>' + u.saved.toLocaleString() + ' (' + fmtBytes(u.parts.accounts) + ')</b>' +
+                    '<span>Sign-ups (all time)</span><b>' + (+u.signups).toLocaleString() + '</b>' +
+                    '<span>Nitro keys made</span><b>' + u.keys + '</b>' +
+                '</div>' +
+                '<div class="au-note">Downloads (10 GB a month) and exact numbers are only in the Firebase console. Over 100 people online still works: extra people check every few seconds.</div>' +
+                '<div class="au-foot"><span>Updated ' + new Date(u.t).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + '</span><button class="au-btn au-ref">Refresh</button><a class="au-btn" href="' + CONSOLE_USAGE + '" target="_blank" rel="noopener">Exact usage</a></div>';
+            usageBox.querySelector('.au-ref').onclick = function () { usageBox.querySelector('.au-body').style.opacity = '.5'; drawUsage(true); };
+        }).catch(function (e) {
+            usageBusy = false;
+            usageBox.querySelector('.au-body').style.opacity = '';
+            usageBox.querySelector('.au-body').innerHTML = /rules/.test(e.message)
+                ? 'The database rules don\'t let this account read usage yet. Publish the newest rules (script/Apps/Chat/firebase-rules.json).'
+                : 'Could not reach Firebase. <button class="au-btn au-ref">Try again</button>';
+            var b = usageBox.querySelector('.au-ref'); if (b) b.onclick = function () { drawUsage(true); };
+        });
+    }
+    setInterval(function () { drawUsage(false); }, 30000);
+
     // ---------- the sign-in panel on the lock screen ----------
     var panel = null, chosen = null, busy = false, fails = 0, waitUntil = 0;
     var realUnlock = window.unlockSystem;
@@ -572,6 +650,7 @@
         try { localStorage.setItem('nebula_last_active', String(Date.now())); } catch (e) {}
         var a = current();
         if (a && a.cloud) { startSync(); setTimeout(function () { cloudPush(false).catch(function () {}); }, 3000); loadPerks(); }
+        if (isAdmin(a)) setTimeout(function () { drawUsage(true); }, 1500);
         if (a && window.showNotification) setTimeout(function () { showNotification('Welcome back, ' + esc(a.name) + '!', 'You are signed in.', {app: 'Accounts', icon: 'fa-user'}); }, 700);
         if (a && !a.cloud && window.showNotification) setTimeout(function () { showNotification('Add a username', 'This account only works in this browser. Open the Account app and add a username to sign in on any computer.', {app: 'Accounts', icon: 'fa-at', time: 15000}); }, 2500);
         else if (a && a.hash && !a.rhash && !a.cloud && window.showNotification) setTimeout(function () { showNotification('Make a recovery code', 'Make one in the Account app, so you can reset a forgotten password.', {app: 'Accounts', icon: 'fa-key', time: 12000}); }, 2500);

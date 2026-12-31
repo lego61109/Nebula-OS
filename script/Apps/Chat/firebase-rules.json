@@ -1,5 +1,6 @@
 {
   "rules": {
+    ".read": "auth != null && auth.uid == 'T8OFBxuUIFMJPK5YmoFuPGasuwc2'",
     "e": {
       ".read": "auth != null && ((query.orderByChild == 'tp' && query.equalTo != null && query.limitToLast != null && query.limitToLast <= 500) || (query.orderByKey == true && query.startAt != null && query.limitToLast != null && query.limitToLast <= 300) || (query.orderByKey == true && query.endAt != null && query.limitToFirst != null && query.limitToFirst <= 200))",
       ".indexOn": [

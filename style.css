@@ -982,3 +982,26 @@ input:checked + .slider:before { transform: translateX(20px); background-color: 
 .tbp-name small { color: #999; }
 .tbp-dot { width: 8px; height: 8px; border-radius: 50%; background: #23a55a; box-shadow: 0 0 6px #23a55a; }
 .tbp-note { color: #aaa; font-size: 12px; padding: 4px 0 8px; }
+
+/* Firebase usage panel: owner only, on the desktop under the windows */
+#acc-usage { position: fixed; top: 16px; right: 16px; width: 300px; z-index: 20; background: rgba(18,18,24,.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 12px 14px; color: #eee; font: 13px 'Segoe UI', system-ui, sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+#acc-usage[hidden] { display: none; }
+#acc-usage .au-head { display: flex; align-items: baseline; gap: 8px; }
+#acc-usage .au-head b { font-size: 14px; }
+#acc-usage .au-sub { flex: 1; color: #999; font-size: 11px; }
+#acc-usage.min .au-body { display: none; }
+#acc-usage .au-body { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; transition: opacity .2s; }
+#acc-usage .au-l { display: flex; justify-content: space-between; margin-bottom: 4px; }
+#acc-usage .au-l span:last-child { color: #bbb; }
+#acc-usage .au-bar { height: 7px; background: rgba(255,255,255,.1); border-radius: 4px; overflow: hidden; }
+#acc-usage .au-bar i { display: block; height: 100%; background: #4cd98a; border-radius: 4px; }
+#acc-usage .au-bar i.warn { background: #ffb14a; }
+#acc-usage .au-bar i.bad { background: #ff5a5a; }
+#acc-usage .au-grid { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; color: #bbb; }
+#acc-usage .au-grid b { color: #fff; font-weight: 600; text-align: right; }
+#acc-usage .au-note { color: #888; font-size: 11px; line-height: 1.4; }
+#acc-usage .au-foot { display: flex; align-items: center; gap: 6px; color: #888; font-size: 11px; }
+#acc-usage .au-foot span { flex: 1; }
+#acc-usage .au-btn { background: rgba(255,255,255,.1); color: #fff; border: none; border-radius: 6px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; text-decoration: none; }
+#acc-usage .au-btn:hover { background: rgba(255,255,255,.2); }
+#acc-usage .au-min { padding: 0 8px; font-size: 15px; line-height: 20px; }
